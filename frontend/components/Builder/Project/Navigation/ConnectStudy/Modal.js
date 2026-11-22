@@ -1,10 +1,8 @@
 import { useState } from "react";
-import Link from "next/link";
 import useTranslation from "next-translate/useTranslation";
 
-import LinkClass from "./LinkClass";
 import Collaborators from "../../../../Global/Collaborators";
-import { StyledLinkedProjects } from "../../../../styles/StyledProject";
+import LinkedBoardPeople from "../../../shared/LinkedBoardPeople";
 import Button from "../../../../DesignSystem/Button";
 import IconButton from "../../../../DesignSystem/IconButton";
 import Modal from "../../../../DesignSystem/Modal";
@@ -12,10 +10,6 @@ import {
   CONNECT_FACEPILE_CHEVRON_BUTTON_STYLE,
   ConnectFacepileChevron,
 } from "../ConnectFacepile";
-
-function isAdminUser(user) {
-  return (user?.permissions || []).some((p) => p?.name === "ADMIN");
-}
 
 export default function ConnectModal({
   study,
@@ -73,26 +67,7 @@ export default function ConnectModal({
           </>
         }
       >
-        {isAdminUser(user) && (
-          <p>
-            {t("connectStudyModal.studyAuthor", {
-              username:
-                study?.author?.username ||
-                t("connectStudyModal.noAuthor", {}, { default: "No Author" }),
-            })}{" "}
-            (
-            <em>
-              {t("connectStudyModal.adminInfo", {}, {
-                default: "This information is visible only for ADMIN",
-              })}
-            </em>
-            )
-          </p>
-        )}
-        <h2 className="MH-Type-Title-Small">
-          {t("connectStudyModal.linkedClass", {}, { default: "Linked class" })}
-        </h2>
-        <LinkClass study={study} handleChange={handleChange} />
+        <LinkedBoardPeople studyId={study?.id} placement="author" />
         <h2 className="MH-Type-Title-Small">
           {t("connectStudyModal.studyCollaborators", {}, {
             default: "Study collaborators",
@@ -103,38 +78,10 @@ export default function ConnectModal({
           collaborators={collaborators}
           handleChange={handleChange}
         />
-        {study?.title && (
-          <StyledLinkedProjects>
-            <h2 className="MH-Type-Title-Small">
-              {t("connectStudyModal.linkedProjects", {}, {
-                default: "Linked projects",
-              })}
-            </h2>
-            <p>
-              {t("connectStudyModal.linkedProjectsDescription", {
-                title: study?.title,
-              })}
-            </p>
-            <div>
-              {(study?.proposal || []).map((project) => (
-                <div className="project" key={project?.id}>
-                  <div>{project?.title}</div>
-                  <Link
-                    href={{
-                      pathname: "/builder/projects",
-                      query: { selector: project?.id },
-                    }}
-                    target="_blank"
-                  >
-                    {t("connectStudyModal.openInNewTab", {}, {
-                      default: "Open in a new tab",
-                    })}
-                  </Link>
-                </div>
-              ))}
-            </div>
-          </StyledLinkedProjects>
-        )}
+        <LinkedBoardPeople
+          studyId={study?.id}
+          collaboratorIds={collaborators}
+        />
       </Modal>
     </>
   );

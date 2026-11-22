@@ -13,20 +13,18 @@ import {
 } from "../../../../Mutations/DataSourceBlock";
 import { matchStudySources } from "../../../../Visuals/Helpers/studySources";
 
-import DataSourcesPanel from "./Panel";
+import DataSourcesTopBarButton from "./TopBarButton";
 import LinkDataSourceModal from "./LinkModal";
 
 /**
- * Owns the study's linked data sources end to end: the persistent bottom-left
- * panel (always visible — linking real-time devices into a study is a big
- * commitment, not something to bury in a menu tab) and the link-a-source
- * modal it opens. Settings for one linked source live in the side panel
+ * Owns the study's linked data sources end to end: the "External datasource"
+ * button in the canvas top bar and the link-a-source modal it opens. Settings for one linked source live in the side panel
  * instead (Builder.js swaps DataSources/Settings in, like a block's panel),
  * so opening them here just hands the selection up and gets out of the way.
  *
  * Visual blocks on the canvas read from devices, and a visual only reacts
  * once the study links them, so the devices they need that the study hasn't
- * linked yet are suggested in the panel, to be linked in one click.
+ * linked yet are suggested in the link modal, to be linked in one click.
  */
 export default function DataSources({
   study,
@@ -127,20 +125,18 @@ export default function DataSources({
 
   return (
     <>
-      <DataSourcesPanel
+      <DataSourcesTopBarButton
         sources={sources}
-        suggestions={suggestions}
-        isLinking={isLinking}
-        selectedSourceId={dataSourceSettingsId}
-        onLinkSuggestions={linkSuggestions}
         onOpenLink={() => setLinkModalOpen(true)}
-        onOpenSettings={openSettings}
       />
       <LinkDataSourceModal
         open={isLinkModalOpen}
         user={user}
         sources={sources}
         selectedSourceId={dataSourceSettingsId}
+        suggestions={suggestions}
+        isLinking={isLinking}
+        onLinkSuggestions={linkSuggestions}
         onClose={() => setLinkModalOpen(false)}
         onAddSource={addSource}
         onRemoveSource={removeSource}

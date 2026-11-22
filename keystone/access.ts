@@ -4,6 +4,15 @@ import { permissionsList } from "./schemas/fields";
 import { ListAccessArgs, Session } from "./types";
 import { Prisma } from "@prisma/client";
 import { requestScope } from "./lib/requestScope";
+const {
+  canSeeSimulatedDatasets,
+  datasourceReadWhere,
+} = require("./lib/datasourceAccess");
+const {
+  journalTeamWhere,
+  journalListFilters,
+  JOURNAL_PARENT,
+} = require("./lib/journalAccess");
 
 export function isSignedIn({ session }: ListAccessArgs) {
   return !!session; // if undefinened, return false
@@ -178,7 +187,7 @@ export async function studyEditorFilter({ session, context }: ListAccessArgs) {
  * study is linked to or whose students author it (class dashboards assign
  * students to studies and change submission status).
  */
-function studyUpdateWhere(me: string) {
+export function studyUpdateWhere(me: string) {
   const staffClass = { some: classStaffSome(me) };
   return {
     OR: [
@@ -251,6 +260,7 @@ const ACCESS_INPUT_MODELS = new Set([
   "Assignment",
   "Homework",
   "Study",
+  "VizJournal",
 ]);
 const WRITE_ACTIONS = new Set([
   "create",
@@ -289,6 +299,18 @@ async function findIds(context: any, listKey: string, where: any) {
   return rows.map((row: { id: string }) => String(row.id));
 }
 
+/**
+ * Ids of the studies the session user may edit (studyUpdateWhere), whose
+ * participants' data and results they may therefore read.
+ */
+function researcherStudyIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "researcherStudies", () =>
+    findIds(context, "Study", studyUpdateWhere(String(me)))
+  );
+}
+
 /** Ids of classes where the session user is creator, co-teacher or mentor. */
 export function staffClassIds(context: any): Promise<string[]> {
   const me = context?.session?.itemId;
@@ -316,6 +338,180 @@ async function memberClassIds(context: any): Promise<string[]> {
     studentClassIds(context),
   ]);
   return [...new Set([...staff, ...student])];
+}
+
+/**
+ * Data Journal datasets (Datasource) the session user may read: public ones,
+ * ones shared with a class they belong to, and their own through authorship,
+ * a study they research or a board they work on. See lib/datasourceAccess.js.
+ */
+export async function datasourceQueryFilter({
+  session,
+  context,
+}: ListAccessArgs) {
+  if (!session?.itemId) return false;
+  if (isAdmin({ session })) return true;
+  const [studyIds, staffIds, memberIds] = await Promise.all([
+    researcherStudyIds(context),
+    staffClassIds(context),
+    memberClassIds(context),
+  ]);
+  return datasourceReadWhere({
+    me: String(session.itemId),
+    studyIds,
+    staffClassIds: staffIds,
+    memberClassIds: memberIds,
+    canSeeSimulated: canSeeSimulatedDatasets(session),
+  });
+}
+
+/**
+ * Ids of the journal collections (VizJournal) whose team the session user is
+ * on: the study's researchers or the board's team. See lib/journalAccess.js.
+ */
+function teamJournalIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "teamJournals", async () => {
+    const [studyIds, staffIds] = await Promise.all([
+      researcherStudyIds(context),
+      staffClassIds(context),
+    ]);
+    return findIds(
+      context,
+      "VizJournal",
+      journalTeamWhere({
+        me: String(me),
+        studyIds,
+        staffClassIds: staffIds,
+      })
+    );
+  });
+}
+
+type JournalList = "VizJournal" | "VizPart" | "VizChapter" | "VizSection";
+
+/**
+ * Read ("read") or change ("write") filter for one Data Journal list. Admins
+ * see everything; users with the RESEARCHER permission read everything (the
+ * Research dashboard counts journals), like they read all classes.
+ */
+function journalFilter(list: JournalList, mode: "read" | "write") {
+  return async ({ session, context }: ListAccessArgs) => {
+    if (!session?.itemId) return false;
+    if (isAdmin({ session })) return true;
+    if (mode === "read" && isResearcher({ session })) return true;
+    const ids = await teamJournalIds(context);
+    return journalListFilters(ids)[list][mode];
+  };
+}
+
+/**
+ * Access for a Data Journal list: signed-in users only, reading their team's
+ * journals plus admin-marked templates, changing their team's journals only.
+ */
+export function journalListAccess(list: JournalList) {
+  return {
+    operation: {
+      query: isSignedIn,
+      create: isSignedIn,
+      update: isSignedIn,
+      delete: isSignedIn,
+    },
+    filter: {
+      query: journalFilter(list, "read"),
+      update: journalFilter(list, "write"),
+      delete: journalFilter(list, "write"),
+    },
+  };
+}
+
+/** Field access for flags that publish a journal to everyone: admins only. */
+export const adminOnlyFieldAccess = {
+  create: ({ session }: ListAccessArgs) => isAdmin({ session }),
+  update: ({ session }: ListAccessArgs) => isAdmin({ session }),
+};
+
+/**
+ * validateInput for the Data Journal lists: what a new or moved item hangs
+ * from must be something the caller may change. A journal collection must
+ * link to a study the caller researches or a board they work on; a journal,
+ * workspace or component must connect to a parent their team owns. Nested
+ * creates carry no connect and are covered by the parent's own check.
+ */
+export function journalParentGuard(list: JournalList) {
+  return async ({
+    operation,
+    inputData,
+    context,
+    addValidationError,
+  }: any) => {
+    if (operation !== "create" && operation !== "update") return;
+    const session = context.session;
+    if (!session?.itemId || isAdmin({ session })) return;
+    const me = String(session.itemId);
+    const sudo = context.sudo();
+
+    if (list === "VizJournal") {
+      const studyId = inputData?.study?.connect?.id;
+      const projectId = inputData?.project?.connect?.id;
+      if (operation === "create" && !studyId && !projectId) {
+        addValidationError(
+          "A journal collection must belong to a study or project you work on."
+        );
+        return;
+      }
+      if (studyId) {
+        const ok = await sudo.query.Study.count({
+          where: {
+            AND: [{ id: { equals: String(studyId) } }, studyUpdateWhere(me)],
+          },
+        });
+        if (!ok) {
+          addValidationError(
+            "Only people working on this study can add a journal to it."
+          );
+        }
+      }
+      if (projectId) {
+        const staffIds = await staffClassIds(context);
+        const ok = await sudo.query.ProposalBoard.count({
+          where: {
+            AND: [
+              { id: { equals: String(projectId) } },
+              {
+                OR: [
+                  ...authorOrCollaboratorWhere(me).OR,
+                  { usedInClass: { id: { in: staffIds } } },
+                  { templateForClasses: { some: { id: { in: staffIds } } } },
+                ],
+              },
+            ],
+          },
+        });
+        if (!ok) {
+          addValidationError(
+            "Only people working on this project can add a journal to it."
+          );
+        }
+      }
+      return;
+    }
+
+    const parent = JOURNAL_PARENT[list];
+    const parentId = inputData?.[parent.field]?.connect?.id;
+    if (!parentId) return;
+    const ids = await teamJournalIds(context);
+    const writable = journalListFilters(ids)[parent.list as JournalList].write;
+    const ok = await sudo.query[parent.list].count({
+      where: { AND: [{ id: { equals: String(parentId) } }, writable] },
+    });
+    if (!ok) {
+      addValidationError(
+        "You can only add to journals of a study or project you work on."
+      );
+    }
+  };
 }
 
 /**
@@ -921,9 +1117,8 @@ export function canViewContactEmail(
 /**
  * Participant data (info, generalInfo, studiesInfo: demographics and consent
  * answers) is also visible to the researchers of a study the profile took
- * part in, for Test & Collect: the study's author and collaborators, and the
- * team of its project board (board author and collaborators) — the same
- * people lib/runtime/resultAccess.js lets see the study's datasets.
+ * part in, for Test & Collect: whoever may edit the study (studyUpdateWhere) —
+ * the same people lib/runtime/resultAccess.js lets see the study's datasets.
  */
 export function canViewParticipantData(
   context: any,
@@ -933,20 +1128,90 @@ export function canViewParticipantData(
   if (!me || !profileId) return Promise.resolve(false);
   return memoPerRequest(context, `participantData:${profileId}`, async () => {
     if (await canViewPrivateProfile(context, profileId)) return true;
+    const studyIds = await researcherStudyIds(context);
+    if (studyIds.length === 0) return false;
     const matches = await context.sudo().db.Profile.count({
       where: {
         id: { equals: String(profileId) },
-        participantIn: {
-          some: {
-            OR: [
-              ...authorOrCollaboratorWhere(String(me)).OR,
-              { proposal: { some: authorOrCollaboratorWhere(String(me)) } },
-            ],
-          },
-        },
+        participantIn: { some: { id: { in: studyIds } } },
       },
     });
     return matches > 0;
+  });
+}
+
+/**
+ * Guest records (age, zip code, answers, and the code that identifies a guest)
+ * are visible to admins and the people who see the guest's results, the same
+ * ones as lib/runtime/resultAccess.js: whoever may edit a study the guest took
+ * part in (studyUpdateWhere) and the authors of the tasks the guest ran. Guests have no session; their
+ * run pages read their own record with guestForRun (mutations/participantRun).
+ *
+ * The visible guests are looked up once per request, starting from the
+ * viewer's studies and authored results (indexed columns), not from the Guest
+ * table. The same rule written as a Guest where clause (participantIn /
+ * datasets / summaryResults / dataSourceRecords `some`) made Postgres check
+ * every guest against those tables: 30 s to 5 min per request in production
+ * (Nov 2026), long enough to exhaust the connection pool for everyone.
+ */
+export async function canViewGuestData(
+  context: any,
+  guestId: string | null | undefined
+): Promise<boolean> {
+  const session = context?.session;
+  const me = session?.itemId;
+  if (!me || !guestId) return false;
+  if (isAdmin({ session })) return true;
+  const ids = await asIdSet(visibleGuestIds(context, String(me)));
+  return ids.has(String(guestId));
+}
+
+// Set views of cachedIds lookups, so callers that check many ids against one
+// lookup don't scan the list each time. Keyed by the lookup's promise, which
+// cachedIds replaces when a write clears the request's cache.
+const idSets = new WeakMap<Promise<string[]>, Promise<Set<string>>>();
+
+function asIdSet(lookup: Promise<string[]>): Promise<Set<string>> {
+  let set = idSets.get(lookup);
+  if (!set) {
+    set = lookup.then((ids) => new Set(ids));
+    idSets.set(lookup, set);
+  }
+  return set;
+}
+
+/** Ids of the guests whose data `me` may read (see canViewGuestData). */
+function visibleGuestIds(context: any, me: string): Promise<string[]> {
+  return cachedIds(context, "visibleGuests", async () => {
+    const studyIds = await researcherStudyIds(context);
+    const ids = new Set<string>();
+    const add = (rows: { id: string | null }[]) =>
+      rows.forEach((row) => row.id && ids.add(String(row.id)));
+    add(
+      await context.prisma.$queryRaw(Prisma.sql`
+        SELECT "guest" AS "id" FROM "Dataset"
+        WHERE "guest" IS NOT NULL AND ("taskAuthor" = ${me} OR "assetAuthor" = ${me})
+        UNION
+        SELECT "guest" FROM "SummaryResult"
+        WHERE "guest" IS NOT NULL AND ("taskAuthor" = ${me} OR "assetAuthor" = ${me})
+      `)
+    );
+    // Chunked to stay well under database bind-parameter limits.
+    for (let i = 0; i < studyIds.length; i += 5000) {
+      const inChunk = Prisma.join(studyIds.slice(i, i + 5000));
+      add(
+        await context.prisma.$queryRaw(Prisma.sql`
+          SELECT "A" AS "id" FROM "_Guest_participantIn" WHERE "B" IN (${inChunk})
+          UNION
+          SELECT "guest" FROM "Dataset" WHERE "study" IN (${inChunk})
+          UNION
+          SELECT "guest" FROM "SummaryResult" WHERE "study" IN (${inChunk})
+          UNION
+          SELECT "guest" FROM "StudyDataSourceRecord" WHERE "study" IN (${inChunk})
+        `)
+      );
+    }
+    return [...ids];
   });
 }
 

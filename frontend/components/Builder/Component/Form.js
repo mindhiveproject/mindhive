@@ -4,6 +4,8 @@ import useTranslation from "next-translate/useTranslation";
 
 import Button from "../../DesignSystem/Button";
 import IconButton from "../../DesignSystem/IconButton";
+import MessageCard from "../../DesignSystem/MessageCard";
+import { TrashIcon } from "../../DesignSystem/Icons";
 
 import { StyledBuilderArea } from "../../styles/StyledBuilder";
 import StyledTaskBuilder from "../../styles/StyledTaskBuilder";
@@ -16,8 +18,11 @@ import Sharing from "./Sharing";
 import Template from "./Template/Main";
 import JsPsychArchive from "./Template/JsPsychArchive";
 import JsPsychVersion from "./Template/JsPsychVersion";
+import SharedTemplateNotice from "./Template/SharedTemplateNotice";
 import TaskPreview from "../../Tasks/Preview/Main";
+import ShareTaskModal from "../../Tasks/Share/ShareTaskModal";
 import { getLocalizedField } from "../../../lib/i18nContent";
+import { blockRelation } from "../../../lib/blockOwnership";
 
 export default function ComponentForm({
   user,
@@ -32,17 +37,25 @@ export default function ComponentForm({
   close,
   isInStudyBuilder,
   openPreview,
+  onDeleteFromCanvas,
 }) {
   const { t } = useTranslation("builder");
   const router = useRouter();
   const { locale } = router;
   const title = getLocalizedField(inputs, "title", locale);
   const taskType = inputs?.taskType?.toLowerCase();
+  // the author's original task (the one in the task bank), on its own page
+  const isOwnOriginal =
+    !!inputs?.id && !!blockRelation(inputs, user?.id) && !inputs?.copiedFrom?.id;
 
   const [tab, setTab] = useState(
     isTemplateAuthor ? "template" : isInStudyBuilder ? "parameters" : "basic",
   );
   const [isFullscreenPreviewOpen, setIsFullscreenPreviewOpen] = useState(false);
+  const [isShareOpen, setIsShareOpen] = useState(false);
+  // Your own saved task (not a study's copy) can be shared as a copy.
+  const canShareCopy = isOwnOriginal && !isInStudyBuilder;
+  const openShare = canShareCopy ? () => setIsShareOpen(true) : undefined;
 
   const handlePreview = async () => {
     if (openPreview) {
@@ -90,6 +103,7 @@ export default function ComponentForm({
       {tab === "sharing" && (
         <Sharing
           task={inputs}
+          onShareCopy={openShare}
           handleChange={handleChange}
           handleMultipleUpdate={handleMultipleUpdate}
           loading={loading}
@@ -109,6 +123,19 @@ export default function ComponentForm({
           error={error}
         />
       )}
+
+      {tab === "template" &&
+        inputs?.runtimeType !== "JSPSYCH" &&
+        !isInStudyBuilder &&
+        isTemplateAuthor &&
+        inputs?.id &&
+        inputs?.template?.id && (
+          <SharedTemplateNotice
+            key={inputs.template.id}
+            task={inputs}
+            onForked={(template) => template && handleMultipleUpdate({ template })}
+          />
+        )}
 
       {tab === "template" && inputs?.runtimeType !== "JSPSYCH" && (
         <Template
@@ -135,6 +162,30 @@ export default function ComponentForm({
                 <Button variant="tonal" type="button" onClick={handlePreview}>
                   {t("viewer.preview", { taskType }, {
                     default: "Preview {{taskType}}",
+                  })}
+                </Button>
+              ) : null}
+              {onDeleteFromCanvas ? (
+                <Button
+                  variant="subtle"
+                  type="button"
+                  onClick={onDeleteFromCanvas}
+                  style={{
+                    background: "var(--MH-Theme-Danger-Light)",
+                    color: "var(--MH-Theme-Danger-Dark)",
+                  }}
+                  leadingIcon={
+                    <TrashIcon
+                      style={{
+                        color: "var(--MH-Theme-Danger-Dark)",
+                        width: "20px",
+                        height: "20px",
+                      }}
+                    />
+                  }
+                >
+                  {t("blockPanel.deleteFromCanvas", {}, {
+                    default: "Delete",
                   })}
                 </Button>
               ) : null}
@@ -170,7 +221,27 @@ export default function ComponentForm({
         openFullscreenPreview={inputs?.id ? handlePreview : undefined}
         isTemplateAuthor={isTemplateAuthor}
         close={close}
+        onShareCopy={openShare}
       />
+      {canShareCopy && (
+        <ShareTaskModal
+          open={isShareOpen}
+          onClose={() => setIsShareOpen(false)}
+          task={inputs}
+          user={user}
+        />
+      )}
+      {isOwnOriginal && (
+        <div className="originalTaskNotice" style={{ margin: "16px 24px 0" }}>
+          <MessageCard
+            variant="information"
+            message={t("originalTask.pageNotice", {}, {
+              default:
+                "This is your original task template. Other people's studies run their own copy, so your changes here don't reach them. Blocks in your own studies that still use the original will update.",
+            })}
+          />
+        </div>
+      )}
       {buildArea}
     </StyledTaskBuilder>
   );

@@ -1,6 +1,8 @@
 import { useQuery } from "@apollo/client";
 import { useMemo } from "react";
 
+import useRefetchOnFocus from "../useRefetchOnFocus";
+
 import {
   CLASS_DASHBOARD_MENTORS_QUERY,
   CLASS_DASHBOARD_PROJECTS_QUERY,
@@ -49,12 +51,17 @@ export function groupByStudent(
     collaborators: withRoles(study.collaborators),
   }));
 
+  // A project also belongs to its author, who is not always among its
+  // collaborators.
   const byCollaborator = (items) => {
     const map = new Map();
     for (const item of items) {
-      for (const collaborator of item.collaborators) {
-        if (!map.has(collaborator.id)) map.set(collaborator.id, []);
-        map.get(collaborator.id).push(item);
+      const memberIds = new Set(
+        [item.author?.id, ...item.collaborators.map((c) => c.id)].filter(Boolean)
+      );
+      for (const memberId of memberIds) {
+        if (!map.has(memberId)) map.set(memberId, []);
+        map.get(memberId).push(item);
       }
     }
     return map;
@@ -72,9 +79,19 @@ export function groupByStudent(
 export default function useClassDashboardData(classId) {
   const options = { variables: { classId }, skip: !classId };
   const roster = useQuery(CLASS_ROSTER_QUERY, options);
-  const projects = useQuery(CLASS_DASHBOARD_PROJECTS_QUERY, options);
-  const studies = useQuery(CLASS_DASHBOARD_STUDIES_QUERY, options);
+  // Projects and studies come as JSON, not normalized ProposalBoards and
+  // Studies: edits made on other pages don't reach the cache, so show the
+  // cached copy and refresh it on every visit.
+  const jsonOptions = { ...options, fetchPolicy: "cache-and-network" };
+  const projects = useQuery(CLASS_DASHBOARD_PROJECTS_QUERY, jsonOptions);
+  const studies = useQuery(CLASS_DASHBOARD_STUDIES_QUERY, jsonOptions);
   const mentors = useQuery(CLASS_DASHBOARD_MENTORS_QUERY, options);
+  // Students submit and finish milestones from their own screens: refresh
+  // when the teacher comes back to this page.
+  useRefetchOnFocus(
+    ["CLASS_DASHBOARD_PROJECTS_QUERY", "CLASS_DASHBOARD_STUDIES_QUERY"],
+    { skip: !classId }
+  );
 
   const ready = Boolean(
     roster.data && projects.data && studies.data && mentors.data
@@ -85,8 +102,8 @@ export default function useClassDashboardData(classId) {
         ? {
             profiles: groupByStudent(
               roster.data.profiles,
-              projects.data.proposalBoards,
-              studies.data.studies,
+              projects.data.classDashboardProjects,
+              studies.data.classDashboardStudies,
               new Set(mentors.data.profiles.map((profile) => profile.id))
             ),
           }

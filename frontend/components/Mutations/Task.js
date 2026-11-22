@@ -117,3 +117,22 @@ export const UPDATE_TASK_I18N = gql`
     }
   }
 `;
+
+// the signed-in user's own copy of a task, for a study block
+export const COPY_TASK_FOR_STUDY = gql`
+  mutation COPY_TASK_FOR_STUDY($id: ID!) {
+    copyTaskForStudy(id: $id) {
+      id
+      title
+    }
+  }
+`;
+
+// Removes one of the user's unused task copies ("My versions" in the builder).
+export const DELETE_TASK = gql`
+  mutation DELETE_TASK($id: ID!) {
+    deleteTask(where: { id: $id }) {
+      id
+    }
+  }
+`;

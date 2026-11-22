@@ -1,10 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/router";
 import { useQuery } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import clsx from "clsx";
 
-import Widget from "./Widget";
 import Menu from "./Menu";
+import { OPEN_STUDY_STATUS_EVENT } from "../../shared/studyDataCollection/StudyStageChip";
 import Component from "./Component/Main";
 import DataSources from "./DataSources/Main";
 import DataSourceSettings from "./DataSources/Settings";
@@ -13,12 +14,15 @@ import TaskPreview from "../../../Tasks/Preview/Main";
 import { StyledCanvasBuilder } from "../../../styles/StyledBuilder";
 import Modal from "./Modal/Main";
 import StudyPreview from "../../../Studies/Preview/Main";
+import StudyTitle from "./StudyTitle";
 
 import InDev from "../../../Global/InDev";
 import { GET_CLASSES } from "../../../Queries/Classes";
 import StudyConnector from "../../../Projects/StudyConnector/Main";
 import Button from "../../../DesignSystem/Button";
 import IconButton from "../../../DesignSystem/IconButton";
+import MessageCard from "../../../DesignSystem/MessageCard";
+import { FeedbackIcon } from "../../../DesignSystem/Icons";
 
 export default function Builder({
   query,
@@ -27,16 +31,19 @@ export default function Builder({
   project,
   handleChange,
   handleMultipleUpdate,
-  engine,
+  // what the panels need from the canvas (Storm or React Flow, see
+  // canvasAdapter.js); renderCanvas(panelOpeners) draws it
+  canvas,
+  renderCanvas,
   addFunctions,
   markStudyChanged,
   isCanvasLocked,
   canUndo,
   undoCanvas,
-  onBeforeCanvasMutation,
-  onAfterCanvasMutation,
-  onModelReplaced,
-  persistStudy,
+  // optional: shown in the top bar (e.g. who else is editing)
+  topBarExtras = null,
+  // optional: told which block is open in the side panel (id or null)
+  onPanelNodeChange,
 }) {
   const { t } = useTranslation("builder");
   const [node, setNode] = useState(null);
@@ -66,15 +73,52 @@ export default function Builder({
   // the user to the Study Flow tab.
   const [menuTab, setMenuTab] = useState("addBlock");
 
-  if (isCanvasLocked && engine?.getModel()) {
-    engine.getModel().setLocked(true);
+  // The header's stage chip (StudyStageChip) opens Settings → Study status,
+  // directly or through `?panel=status` from another tab.
+  const router = useRouter();
+  useEffect(() => {
+    const showStatus = () => {
+      setSidepanelMode("default");
+      setMenuTab("study");
+      // After the Settings tab renders and its cards load (they shift the
+      // section down).
+      setTimeout(() => {
+        document
+          .getElementById("studyStatus")
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 300);
+    };
+    window.addEventListener(OPEN_STUDY_STATUS_EVENT, showStatus);
+    if (router.query?.panel === "status") {
+      showStatus();
+      const { panel, ...rest } = router.query;
+      router.replace({ pathname: router.pathname, query: rest }, undefined, {
+        shallow: true,
+      });
+    }
+    return () => window.removeEventListener(OPEN_STUDY_STATUS_EVENT, showStatus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [router.query?.panel]);
+
+  // The Storm canvas reacts to keys and drags anywhere on the page; it is
+  // paused while a side panel is in use (React Flow needs none of this)
+  if (isCanvasLocked) {
+    canvas?.setInteractionLocked?.(true);
   }
 
   const unlockCanvasIfEditable = () => {
-    if (!isCanvasLocked && engine?.getModel()) {
-      engine.getModel().setLocked(false);
+    if (!isCanvasLocked) {
+      canvas?.setInteractionLocked?.(false);
     }
   };
+
+  const panelNodeId =
+    sidepanelMode === "block" || sidepanelMode === "design"
+      ? node?.getID?.() ?? node?.options?.id ?? null
+      : null;
+  useEffect(() => {
+    onPanelNodeChange?.(panelNodeId);
+  }, [panelNodeId]); // eslint-disable-line react-hooks/exhaustive-deps -- report changes only
 
   const openComponentModal = ({
     node,
@@ -139,36 +183,38 @@ export default function Builder({
     setMenuTab("flow");
   };
 
+  // Same result as selecting the block and pressing Backspace: the block and
+  // its links leave the canvas (one undo step); its task is kept.
+  const deleteNodeFromCanvas = () => {
+    if (isCanvasLocked || !node) return;
+    canvas?.removeNode(node);
+    closeComponentModal();
+  };
+
   const openBlockPreview = useCallback(() => {
     setIsPreviewOpen(true);
   }, []);
 
   const updateCanvas = ({ task, operation }) => {
     if (isCanvasLocked) return; // Prevent updates when locked
-    const model = engine?.model;
-    const nodes = model.getNodes() || [];
-    const componentID = node?.options?.componentID;
-    const testId = node?.options?.testId;
-    // use componentID to update multiple nodes with the same task
-    nodes.forEach((n) => {
-      if (
-        (operation === "create" &&
-          n?.options?.componentID === componentID &&
-          n?.options?.testId === testId) ||
-        (operation === "update" &&
-          n?.options?.componentID === componentID &&
-          n?.options?.testId === testId)
-      ) {
-        n.updateOptions({
-          componentID: task?.id,
-          name: task?.title,
-          details: addFunctions.shorten(task?.description),
-          subtitle: addFunctions.shorten(task?.subtitle),
-          askDataUsageQuestion: task?.askDataUsageQuestion,
-        });
+    // the blocks showing this block's task (same task and version) all
+    // follow the edit
+    canvas?.updateTaskNodes(
+      {
+        componentID: node?.options?.componentID,
+        testId: node?.options?.testId,
+      },
+      {
+        componentID: task?.id,
+        name: task?.title,
+        details: addFunctions.shorten(task?.description),
+        subtitle: addFunctions.shorten(task?.subtitle),
+        askDataUsageQuestion: task?.askDataUsageQuestion,
+        // the node now holds its own copy, so editing it again updates
+        // that copy instead of copying the original once more
+        ...(operation === "create" ? { createCopy: false } : {}),
       }
-    });
-    engine.repaintCanvas();
+    );
     markStudyChanged();
   };
 
@@ -211,35 +257,34 @@ export default function Builder({
     );
   }
 
-  const needsStartingPoint =
-    engine?.model &&
-    !engine.model
-      .getNodes()
-      .filter((n) => n?.options?.type === "my-anchor").length;
-  // Only task nodes carry a componentID.
-  const canvasTaskIds = [
-    ...new Set(
-      (engine?.model?.getNodes() || [])
-        .map((n) => n?.options?.componentID)
-        .filter(Boolean)
-    ),
-  ].sort();
+  const needsStartingPoint = !!canvas?.isReady && !canvas.hasStartingPoint();
+  // Blocks on the canvas; the data sources panel suggests the devices their
+  // visuals need.
+  const canvasTaskIds = canvas?.getTaskIds?.() || [];
 
   return (
     <StyledCanvasBuilder>
       {isCanvasLocked && (
+        // Pinned to the canvas, clear of the side panel (whose Settings tab
+        // holds the study status controls).
         <div className="lockedMessageOverlay">
-          <h3>{t("builder.studyBuilderLocked", {}, { default: "Study Builder Locked" })}</h3>
-          <p>
-            {t(
-              "builder.lockedMessage",
-              {},
-              {
-                default:
-                  "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
-              }
-            )}
-          </p>
+          <MessageCard
+            variant="warning"
+            message={
+              <>
+                <strong>
+                  {t("builder.studyBuilderLocked", {}, {
+                    default: "Study Builder Locked",
+                  })}
+                </strong>
+                {". "}
+                {t("builder.lockedMessage", {}, {
+                  default:
+                    "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
+                })}
+              </>
+            }
+          />
         </div>
       )}
       <div
@@ -247,17 +292,11 @@ export default function Builder({
         id="board"
         // onContextMenu={(e) => e.preventDefault()}
       >
-        <Widget
-          engine={engine}
-          studyId={study?.id}
-          openComponentModal={openComponentModal}
-          openDesignSettings={openDesignSettings}
-          openStudyPreview={openStudyPreview}
-          isCanvasLocked={isCanvasLocked}
-          onBeforeCanvasMutation={onBeforeCanvasMutation}
-          onAfterCanvasMutation={onAfterCanvasMutation}
-          onModelReplaced={onModelReplaced}
-        />
+        {renderCanvas?.({
+          openComponentModal,
+          openDesignSettings,
+          openStudyPreview,
+        })}
         <div
           className={clsx(
             "sidepanel",
@@ -272,7 +311,7 @@ export default function Builder({
           >
             <Menu
               user={user}
-              engine={engine}
+              canvas={canvas}
               addFunctions={lockedAddFunctions}
               study={study}
               handleChange={handleChange}
@@ -296,8 +335,11 @@ export default function Builder({
               updateCanvas={updateCanvas}
               addFunctions={lockedAddFunctions}
               node={node}
+              sharesTask={!!canvas?.sharesTask(node)}
               onOpenPreview={openBlockPreview}
-              persistStudy={persistStudy}
+              onDeleteFromCanvas={
+                isCanvasLocked ? undefined : deleteNodeFromCanvas
+              }
             />
           )}
           {sidepanelMode === "design" && node && (
@@ -305,7 +347,7 @@ export default function Builder({
               key={node?.getID?.() || node?.options?.id || "design"}
               user={user}
               node={node}
-              engine={engine}
+              canvas={canvas}
               close={() => closeDesignSettings()}
               markStudyChanged={markStudyChanged}
               study={study}
@@ -321,59 +363,78 @@ export default function Builder({
             />
           )}
         </div>
-        {physiologicalDataEnabled && (
-          <DataSources
-            study={study}
-            user={user}
-            canvasTaskIds={canvasTaskIds}
-            dataSourceSettingsId={dataSourceSettingsId}
-            onOpenSettings={openDataSourceSettings}
-          />
-        )}
-        <div className="boardTopActions">
-          <Button
-            id="commentButton"
-            type="button"
-            variant="filled"
-            style={{ background: "#5D5763" }}
-            onClick={lockedAddFunctions.addComment}
-            disabled={isCanvasLocked}
-          >
-            {t("builder.addComment", {}, { default: "Add a comment" })}
-          </Button>
-          {needsStartingPoint && (
-            <Button
-              type="button"
-              variant="tonal"
-              onClick={lockedAddFunctions.addAnchor}
-              disabled={isCanvasLocked}
-            >
-              {t("builder.addStartingPoint", {}, {
-                default: "Add starting point",
-              })}
-            </Button>
-          )}
-          {typeof undoCanvas === "function" &&
-            canUndo &&
-            !isCanvasLocked && (
-              <IconButton
-                id="undoButton"
-                type="button"
-                variant="text"
-                onClick={undoCanvas}
-                ariaLabel={t("builder.undo", {}, { default: "Undo" })}
-                title={t("builder.undo", {}, { default: "Undo" })}
-                icon={
-                  <img
-                    src="/assets/tiptapIcons/undo.svg"
-                    alt=""
-                    width="24"
-                    height="24"
-                  />
-                }
-              />
+        {!isPreviewOpen && (
+          <div
+            className={clsx(
+              "boardTopBar",
+              (sidepanelMode === "block" || sidepanelMode === "design") &&
+                "boardTopBar--wideSidepanel"
             )}
-        </div>
+          >
+            <StudyTitle
+              study={study}
+              projectId={project?.id}
+              disabled={isCanvasLocked}
+              onSaved={(title) =>
+                handleChange?.({ target: { name: "title", value: title } })
+              }
+            />
+            <div className="boardTopActions">
+              {topBarExtras}
+              {typeof undoCanvas === "function" &&
+                canUndo &&
+                !isCanvasLocked && (
+                  <IconButton
+                    id="undoButton"
+                    type="button"
+                    variant="text"
+                    onClick={undoCanvas}
+                    ariaLabel={t("builder.undo", {}, { default: "Undo" })}
+                    title={t("builder.undo", {}, { default: "Undo" })}
+                    icon={
+                      <img
+                        src="/assets/tiptapIcons/undo.svg"
+                        alt=""
+                        width="24"
+                        height="24"
+                      />
+                    }
+                  />
+                )}
+              <Button
+                id="commentButton"
+                type="button"
+                variant="subtle"
+                onClick={lockedAddFunctions.addComment}
+                disabled={isCanvasLocked}
+                leadingIcon={(<FeedbackIcon style={{ width: "20px", height: "20px" }} />)}
+              >
+                {t("builder.addComment", {}, { default: "Add a comment" })}
+              </Button>
+              {physiologicalDataEnabled && (
+                <DataSources
+                  study={study}
+                  user={user}
+                  canvasTaskIds={canvasTaskIds}
+                  dataSourceSettingsId={dataSourceSettingsId}
+                  onOpenSettings={openDataSourceSettings}
+                />
+              )}
+              {needsStartingPoint && (
+                <Button
+                  type="button"
+                  variant="tonal"
+                  onClick={lockedAddFunctions.addAnchor}
+                  disabled={isCanvasLocked}
+                >
+                  {t("builder.addStartingPoint", {}, {
+                    default: "Add starting point",
+                  })}
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {isPreviewOpen && componentId && (

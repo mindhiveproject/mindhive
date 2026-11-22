@@ -77,6 +77,48 @@ export const CLASS_JOIN_PREVIEW = gql`
   }
 `;
 
+// The student class page: only what its header and Studies tab read. The
+// Projects, Assignments and Opportunities tabs load their own data. GET_CLASS
+// is the teacher's query: on a large class its roster (every member's email,
+// each checked by a per-profile access query, plus each student's boards)
+// took ~21 s for a student, who only ever sees nulls for those emails.
+export const STUDENT_CLASS_QUERY = gql`
+  query STUDENT_CLASS_QUERY($code: String!) {
+    class(where: { code: $code }) {
+      id
+      title
+      description
+      code
+      creator {
+        id
+        username
+      }
+      mentors {
+        id
+        username
+      }
+      studies {
+        id
+        slug
+        title
+        author {
+          id
+          username
+        }
+        collaborators {
+          id
+          username
+        }
+        participantsCount
+        createdAt
+      }
+      settings
+      createdAt
+      updatedAt
+    }
+  }
+`;
+
 export const GET_CLASS = gql`
   query GET_CLASS($code: String!) {
     class(where: { code: $code }) {
@@ -122,6 +164,18 @@ export const GET_CLASS = gql`
             title
           }
         }
+        authorOfProposal {
+          id
+          title
+          isMain
+          usedInClass {
+            id
+          }
+          clonedFrom {
+            id
+            title
+          }
+        }
       }
       mentors {
         id
@@ -141,10 +195,11 @@ export const GET_CLASS = gql`
           id
           username
         }
-        participants {
-          id
-        }
+        participantsCount
         createdAt
+        status
+        dataCollectionStatus
+        dataCollectionOpenForParticipation
       }
       networks {
         id
@@ -238,55 +293,16 @@ export const CLASS_ROSTER_QUERY = gql`
   }
 `;
 
+// The class's project boards with their sections and cards, collaborators,
+// study and reviews, loaded by the backend in one query per relation
+// (keystone/lib/classDashboard.js). Through proposalBoards { ... } Keystone
+// resolved each board's and each section's relations on its own: ~1,400
+// database queries per view for a large class. Plain JSON, so it isn't kept
+// in sync with ProposalBoard edits elsewhere: useClassDashboardData refetches
+// it on mount, and the dashboard's mutations refetch it.
 export const CLASS_DASHBOARD_PROJECTS_QUERY = gql`
   query CLASS_DASHBOARD_PROJECTS_QUERY($classId: ID!) {
-    proposalBoards(where: { usedInClass: { id: { equals: $classId } } }) {
-      id
-      title
-      isMain
-      sections {
-        id
-        cards {
-          id
-          type
-          settings
-        }
-      }
-      milestoneStatus
-      submitProposalStatus
-      submitProposalOpenForComments
-      peerFeedbackStatus
-      peerFeedbackOpenForComments
-      projectReportStatus
-      projectReportOpenForComments
-      usedInClass {
-        id
-      }
-      clonedFrom {
-        id
-      }
-      collaborators {
-        id
-        username
-      }
-      study {
-        id
-        title
-        status
-        collaborators {
-          id
-          username
-        }
-        dataCollectionStatus
-        dataCollectionOpenForParticipation
-      }
-      reviews {
-        stage
-        milestone {
-          key
-        }
-      }
-    }
+    classDashboardProjects(classId: $classId)
   }
 `;
 
@@ -321,20 +337,38 @@ export const CLASS_DASHBOARD_MENTORS_QUERY = gql`
   }
 `;
 
+// The class's teaching team (teacher, co-teachers, mentors) who hold a mentor
+// or teacher permission: the people a teacher can add as a study's mentors.
+export const CLASS_TEACHING_STAFF_QUERY = gql`
+  query CLASS_TEACHING_STAFF_QUERY($ids: [ID!]) {
+    profiles(
+      where: {
+        AND: [
+          { id: { in: $ids } }
+          {
+            permissions: {
+              some: { name: { in: ["MENTOR", "TEACHER"] } }
+            }
+          }
+        ]
+      }
+      orderBy: { username: asc }
+    ) {
+      id
+      username
+      firstName
+      lastName
+    }
+  }
+`;
+
+// The class's studies with their classes and collaborators, loaded by the
+// backend with one class access check for all studies
+// (keystone/lib/classDashboard.js) instead of one per study. Plain JSON, like
+// CLASS_DASHBOARD_PROJECTS_QUERY.
 export const CLASS_DASHBOARD_STUDIES_QUERY = gql`
   query CLASS_DASHBOARD_STUDIES_QUERY($classId: ID!) {
-    studies(where: { classes: { some: { id: { equals: $classId } } } }) {
-      id
-      title
-      classes {
-        id
-        title
-      }
-      collaborators {
-        id
-        username
-      }
-    }
+    classDashboardStudies(classId: $classId)
   }
 `;
 
@@ -394,6 +428,47 @@ export const GET_MENTOR_CLASSES = gql`
       title
       code
       createdAt
+    }
+  }
+`;
+// Students of a class warned that their identity will be removed after two
+// years without a sign-in (DOE data agreement), as [{ id, date }]. The class's
+// teacher and co-teachers only (keystone/mutations/classDeidentificationNotices).
+export const CLASS_DEIDENTIFICATION_NOTICES = gql`
+  query CLASS_DEIDENTIFICATION_NOTICES($classId: ID!) {
+    classDeidentificationNotices(classId: $classId)
+  }
+`;
+
+// Whether the class supervises its studies' data collection itself, without
+// a project board template (keystone/mutations/studyDataCollection.ts).
+const CLASS_DATA_COLLECTION_FIELDS = `
+  classId
+  enabled
+  canManage
+  templateBoards {
+    id
+    title
+  }
+  carryOverCollecting
+  carryOverFinished
+  turnOffKeep
+  turnOffStaysLocked
+  turnOffSelfManaged
+`;
+
+export const CLASS_DATA_COLLECTION = gql`
+  query CLASS_DATA_COLLECTION($classId: ID!) {
+    classDataCollection(classId: $classId) {
+      ${CLASS_DATA_COLLECTION_FIELDS}
+    }
+  }
+`;
+
+export const SET_CLASS_DATA_COLLECTION = gql`
+  mutation SET_CLASS_DATA_COLLECTION($classId: ID!, $enabled: Boolean!) {
+    setClassDataCollection(classId: $classId, enabled: $enabled) {
+      ${CLASS_DATA_COLLECTION_FIELDS}
     }
   }
 `;

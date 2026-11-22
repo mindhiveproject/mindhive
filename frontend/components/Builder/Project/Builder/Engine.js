@@ -1,5 +1,6 @@
 import { useState, useEffect, useReducer, useRef, useCallback } from "react";
 import useTranslation from "next-translate/useTranslation";
+import { useApolloClient } from "@apollo/client";
 
 import uniqid from "uniqid";
 
@@ -24,13 +25,20 @@ import { DesignModel } from "./Diagram/models/DesignModel";
 
 import Navigation from "../Navigation/Main";
 import Builder from "./Builder";
+import Widget from "./Widget";
+import { createStormCanvas } from "./canvasAdapter";
 import { setCycleWarningHandler } from "../../shared/diagramCycle";
 import CycleLinkPreventedModal from "../../shared/CycleLinkPreventedModal";
+import VersionChoiceModal from "./VersionChoiceModal";
 import {
   configureStrictDiagramLinks,
 } from "../../shared/strictDiagramLinks";
 import { isStudyLocked } from "../../../../lib/studyLock";
 import useAutoSave from "../../../../lib/useAutoSave";
+import { MY_TASK_VERSION_USAGE, TASK_OWNERSHIP } from "../../../Queries/Task";
+import { COPY_TASK_FOR_STUDY } from "../../../Mutations/Task";
+import { STUDY_DATA_SOURCES } from "../../../Queries/DataSourceBlock";
+import { UPDATE_STUDY_DATA_SOURCE } from "../../../Mutations/DataSourceBlock";
 
 export default function Engine({
   query,
@@ -418,6 +426,143 @@ export default function Engine({
     };
   };
 
+  const apolloClient = useApolloClient();
+
+  // Points a block just added to the canvas at the user's own copy of its
+  // task, so later edits to the original (by its author) never change this
+  // study. Blocks of a task the user built themselves keep the original unless
+  // `always` is set ("Create a copy"); the Study Builder never edits that
+  // original either, see Component/Wrapper.js. The user's own versions are
+  // reused when unused, otherwise the user picks (VersionChoiceModal).
+  // Version choice dialog: resolves with "copy" or "cancel".
+  const [versionChoice, setVersionChoice] = useState(null);
+  const askVersionChoice = (details) =>
+    new Promise((resolve) => {
+      setVersionChoice({ ...details, resolve });
+    });
+  const chooseVersion = (choice) => {
+    versionChoice?.resolve?.(choice);
+    setVersionChoice(null);
+  };
+
+  // Where one of the user's versions is used, besides the block just added:
+  // other blocks on this canvas, other studies' saved diagrams, and whether
+  // it holds collected data.
+  const getVersionUsage = async (task, node) => {
+    const onCanvas = engine
+      .getModel()
+      .getNodes()
+      .some(
+        (other) =>
+          other?.getID?.() !== node.getID() &&
+          other?.options?.componentID === task.id
+      );
+    const { data } = await apolloClient.query({
+      query: MY_TASK_VERSION_USAGE,
+      variables: { userId: user?.id, taskIds: [task.id] },
+      fetchPolicy: "network-only",
+    });
+    const usedIn = (data?.studies || [])
+      .filter(
+        (other) =>
+          other?.id !== study?.id &&
+          typeof other?.diagram === "string" &&
+          other.diagram.includes(task.id)
+      )
+      .map((other) => other.title);
+    const hasData = (data?.tasks?.[0]?.datasetsCount || 0) > 0;
+    return {
+      usedIn,
+      onCanvas,
+      hasData,
+      used: onCanvas || hasData || usedIn.length > 0,
+    };
+  };
+
+  const giveNodeOwnTask = async (node, { always = false } = {}) => {
+    const originalId = node?.options?.componentID;
+    if (!originalId) return;
+    try {
+      const { data } = await apolloClient.query({
+        query: TASK_OWNERSHIP,
+        variables: { id: originalId },
+        fetchPolicy: "network-only",
+      });
+      const task = data?.task;
+      const owns =
+        task?.author?.id === user?.id ||
+        (task?.collaborators || []).some((c) => c?.id === user?.id);
+      const isOwnCopy = !!task?.copiedFrom?.id && !task?.public;
+      if (owns && !always && !isOwnCopy) return;
+
+      // One of the user's own versions: reuse it when nothing else uses it,
+      // otherwise ask. A task never ends up behind two study blocks.
+      if (owns && isOwnCopy && !always) {
+        const usage = await getVersionUsage(task, node);
+        if (!usage.used) return;
+        const choice = await askVersionChoice({ title: task?.title, ...usage });
+        if (choice === "cancel") {
+          if (engine.getModel().getNode(node.getID())) {
+            node.remove();
+            engine.repaintCanvas();
+            markStudyChanged();
+            forceUpdate();
+          }
+          return;
+        }
+      }
+
+      const res = await apolloClient.mutate({
+        mutation: COPY_TASK_FOR_STUDY,
+        variables: { id: originalId },
+      });
+      const copyId = res?.data?.copyTaskForStudy?.id;
+      // The new copy belongs in the panel's "My versions" list right away.
+      apolloClient.refetchQueries({ include: ["MY_TASKS"] }).catch(() => {});
+      // the block may have been removed while the copy was being made
+      if (!copyId || !engine.getModel().getNode(node.getID())) return;
+      node.updateOptions({ componentID: copyId, createCopy: false });
+      engine.repaintCanvas();
+      markStudyChanged();
+      forceUpdate();
+    } catch (error) {
+      alert(
+        t(
+          "engine.copyFailed",
+          {},
+          {
+            default:
+              "This block could not get its own copy of the task. Remove it and add it again.",
+          }
+        )
+      );
+    }
+  };
+
+  // Opens the settings panel of a block that was just added, so the user
+  // sees right away what the block needs (e.g. a design block's conditions).
+  // Skipped if the block was removed in the meantime.
+  const openNodeSettings = (node) => {
+    const eng = engineRef.current || engine;
+    if (!node || isCanvasLockedRef.current) return;
+    if (!eng?.getModel?.()?.getNode?.(node.getID())) return;
+    if (node.options?.type === "design") {
+      eng.openDesignSettings?.({ node });
+    } else if (node.options?.componentID) {
+      eng.openComponentModal?.({
+        node,
+        isEditorOpen: true,
+        isInfoOpen: false,
+        isPreviewOpen: false,
+      });
+    }
+  };
+
+  // A dropped or added task block first gets the study's own copy of its
+  // task, then opens on that copy (never on the original).
+  const onTaskNodeAdded = (node, options) =>
+    giveNodeOwnTask(node, options).finally(() => openNodeSettings(node));
+
   const addComponentToCanvas = ({
     name,
     details,
@@ -439,7 +584,6 @@ export default function Engine({
           testId: uniqid.time(),
           taskType,
           subtitle: `${t("engine.copy", "COPY")} ${shorten(subtitle)}`,
-          createCopy: true,
         });
       } else {
         newNode = new TaskModel({
@@ -460,7 +604,110 @@ export default function Engine({
       newNode.setPosition(point);
       engine.getModel().addNode(newNode);
       forceUpdate();
+      onTaskNodeAdded(newNode, { always: !!createCopy });
     });
+  };
+
+  // Data sources limited to some blocks (`scope: { steps: [...] }`) that run
+  // during `sourceBlockId` also run during `newBlockId`, so a duplicated block
+  // records the same way as the one it was made from.
+  const copyBlockDataSources = async (sourceBlockId, newBlockId) => {
+    if (!study?.id) return;
+    try {
+      const { data } = await apolloClient.query({
+        query: STUDY_DATA_SOURCES,
+        variables: { studyId: study.id },
+        fetchPolicy: "network-only",
+      });
+      const rows = (data?.studyDataSources || []).filter(
+        (row) =>
+          Array.isArray(row.scope?.steps) &&
+          row.scope.steps.includes(sourceBlockId) &&
+          !row.scope.steps.includes(newBlockId)
+      );
+      await Promise.all(
+        rows.map((row) =>
+          apolloClient.mutate({
+            mutation: UPDATE_STUDY_DATA_SOURCE,
+            variables: {
+              id: row.id,
+              data: {
+                scope: { ...row.scope, steps: [...row.scope.steps, newBlockId] },
+              },
+            },
+          })
+        )
+      );
+    } catch (error) {
+      console.error("Could not add the duplicated block to its data sources", error);
+    }
+  };
+
+  // Blocks whose duplicate is being made, so a double click makes only one
+  const duplicatingRef = useRef(new Set());
+
+  // Puts a copy of a task block on the canvas, with the parameters set on
+  // that block: the block's own task is copied first (copyTaskForStudy), then
+  // the new block points at that copy, so editing one block never changes the
+  // other. The new block is placed next to the original and is not linked to
+  // anything, so it stays out of the study flow until the user connects it.
+  const duplicateNode = async (node) => {
+    if (isCanvasLockedRef.current) {
+      alert(t("engine.studyLocked", {}, { default: "The study has been locked" }));
+      return;
+    }
+    const sourceTaskId = node?.options?.componentID;
+    const sourceBlockId = node?.getID?.();
+    if (!sourceTaskId || !sourceBlockId) return;
+    if (duplicatingRef.current.has(sourceBlockId)) return;
+    duplicatingRef.current.add(sourceBlockId);
+    try {
+      let copyId;
+      try {
+        const res = await apolloClient.mutate({
+          mutation: COPY_TASK_FOR_STUDY,
+          variables: { id: sourceTaskId },
+        });
+        copyId = res?.data?.copyTaskForStudy?.id;
+      } catch (error) {
+        console.error(error);
+      }
+      if (!copyId) {
+        alert(
+          t(
+            "engine.duplicateFailed",
+            {},
+            { default: "This block could not be duplicated. Please try again." }
+          )
+        );
+        return;
+      }
+      const eng = engineRef.current || engine;
+      if (!eng || isCanvasLockedRef.current) return;
+
+      let newNode;
+      withHistorySnapshot(() => {
+        newNode = new TaskModel({
+          color: node.color || "white",
+          name: node.options?.name,
+          details: node.options?.details,
+          componentID: copyId,
+          testId: uniqid.time(),
+          taskType: node.options?.taskType,
+          subtitle: node.options?.subtitle,
+          askDataUsageQuestion: node.options?.askDataUsageQuestion,
+        });
+        const { x = 0, y = 0 } = node.getPosition?.() || {};
+        newNode.setPosition(x + 40, y + 40);
+        eng.getModel().addNode(newNode);
+      });
+      if (!newNode) return;
+      forceUpdate();
+      eng.repaintCanvas?.();
+      await copyBlockDataSources(sourceBlockId, newNode.getID());
+    } finally {
+      duplicatingRef.current.delete(sourceBlockId);
+    }
   };
 
   const addStudyTemplateToCanvas = ({ study: templateStudy }) => {
@@ -539,8 +786,9 @@ export default function Engine({
   const addDesignToCanvas = ({ name, details, conditions }) => {
     if (isCanvasLocked)
       return alert(t("engine.studyLocked", "The study has been locked"));
+    let newNode;
     withHistorySnapshot(() => {
-      const newNode = new DesignModel({
+      newNode = new DesignModel({
         name,
         details,
         conditions,
@@ -554,6 +802,7 @@ export default function Engine({
       engine.getModel().addNode(newNode);
       forceUpdate();
     });
+    openNodeSettings(newNode);
   };
 
   const onBeforeCanvasMutation = () => {
@@ -576,6 +825,10 @@ export default function Engine({
 
   const addFunctions = {
     addComponentToCanvas,
+    duplicateNode,
+    giveNodeOwnTask,
+    onTaskNodeAdded,
+    openNodeSettings,
     addStudyTemplateToCanvas,
     addComment,
     addAnchor,
@@ -693,7 +946,6 @@ export default function Engine({
       diagram,
       descriptionInProposalCardId: study?.descriptionInProposalCardId,
       tags: study?.tags?.map((tag) => ({ id: tag?.id })) || [],
-      status: study?.status,
       createVersion,
     });
   };
@@ -787,6 +1039,32 @@ export default function Engine({
     handleMultipleUpdate(props);
   };
 
+  const canvas = createStormCanvas({
+    engine,
+    onBeforeCanvasMutation,
+    onAfterCanvasMutation,
+  });
+
+  const renderCanvas = ({
+    openComponentModal,
+    openDesignSettings,
+    openStudyPreview,
+  }) => (
+    <Widget
+      engine={engine}
+      studyId={study?.id}
+      openComponentModal={openComponentModal}
+      openDesignSettings={openDesignSettings}
+      openStudyPreview={openStudyPreview}
+      onBeforeCanvasMutation={onBeforeCanvasMutation}
+      onAfterCanvasMutation={onAfterCanvasMutation}
+      onModelReplaced={onModelReplaced}
+      onTaskNodeAdded={addFunctions.onTaskNodeAdded}
+      onDuplicateNode={addFunctions.duplicateNode}
+      onDesignNodeAdded={addFunctions.openNodeSettings}
+    />
+  );
+
   return (
     <>
       <Navigation
@@ -824,21 +1102,19 @@ export default function Engine({
         study={study}
         handleChange={handleStudyChange}
         handleMultipleUpdate={handleStudyMultipleUpdate}
-        engine={engine}
+        canvas={canvas}
+        renderCanvas={renderCanvas}
         addFunctions={addFunctions}
         markStudyChanged={markStudyChanged}
         isCanvasLocked={isCanvasLocked}
         canUndo={canUndo}
         undoCanvas={undoCanvas}
-        onBeforeCanvasMutation={onBeforeCanvasMutation}
-        onAfterCanvasMutation={onAfterCanvasMutation}
-        onModelReplaced={onModelReplaced}
-        persistStudy={autoSave}
       />
       <CycleLinkPreventedModal
         open={cycleWarningOpen}
         onClose={() => setCycleWarningOpen(false)}
       />
+      <VersionChoiceModal choice={versionChoice} onChoose={chooseVersion} />
     </>
   );
 }

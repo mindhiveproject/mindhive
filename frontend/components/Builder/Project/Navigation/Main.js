@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client";
 import { useRouter } from "next/router";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
@@ -12,8 +12,14 @@ import ConnectStudyOnly from "../../Study/Navigation/Connect/Main";
 import { PROPOSAL_QUERY } from "../../../Queries/Proposal";
 import { MY_STUDY } from "../../../Queries/Study";
 import StudyOptions from "../../../Studies/Bank/StudyOptions";
+import { useStudyDataCollection } from "../../shared/studyDataCollection/useStudyDataCollection";
+import StudyStageChip, {
+  openStudyStatus,
+} from "../../shared/studyDataCollection/StudyStageChip";
 import Tooltip from "../../../DesignSystem/Tooltip";
+import Popover from "../../../DesignSystem/Popover";
 import Button from "../../../DesignSystem/Button";
+import Chip from "../../../DesignSystem/Chip";
 import IconButton from "../../../DesignSystem/IconButton";
 import Navbar, { NavbarItem } from "../../../DesignSystem/Navbar";
 import { NavigateBackIcon } from "../../../DesignSystem/Icons";
@@ -38,6 +44,7 @@ export default function Navigation({
   isCanvasLocked,
   connectModalOpen,
   onConnectModalOpenChange,
+  presence,
 }) {
   const router = useRouter();
   const { t } = useTranslation("builder");
@@ -71,6 +78,29 @@ export default function Navigation({
       ? project?.title || t("header.myProjectBoard", "My Project Board")
       : study?.title || t("myStudies", "My Studies");
 
+  // In study mode, only show the study title when the study is linked to a
+  // project board.
+  const hideTitle =
+    mode !== "project" &&
+    !((study?.proposal?.length ?? 0) > 0 || !!study?.proposalMain?.id);
+
+  // In project mode the title tooltip also lists the students on the board, so
+  // a teacher can tell at a glance whose project this is.
+  const projectMembers =
+    mode === "project"
+      ? [project?.author, ...(project?.collaborators || [])].filter(
+          (person, i, all) =>
+            person?.username &&
+            all.findIndex(
+              (p) => (p?.id || p?.username) === (person.id || person.username)
+            ) === i
+        )
+      : [];
+  // Hovering the title opens a light popover with the title and student chips.
+  const titleRef = useRef(null);
+  const [membersOpen, setMembersOpen] = useState(false);
+  const closeMembers = useCallback(() => setMembersOpen(false), []);
+
   const tryToLeave = (e) => {
     if (hasStudyChanged) {
       if (!confirm(t("unsavedChangesWarning"))) {
@@ -80,6 +110,19 @@ export default function Navigation({
   };
 
   const studyForNav = mode === "project" ? project?.study : study;
+
+  // Where a class-supervised study stands, next to the title; opens Settings
+  // → Study status in the builder (from another tab, through the builder).
+  const { state: dataCollection } = useStudyDataCollection(studyForNav?.id);
+  const openStatus = () => {
+    if (tab === "builder") {
+      openStudyStatus();
+      return;
+    }
+    router.push(
+      builderHref({ area, selector, tab: "builder", query: { panel: "status" } })
+    );
+  };
 
   // Collapse from the navbar's own width, not the viewport — same pattern as
   // the study-builder side panel (Builder/Project/Builder/Menu.js). Thresholds
@@ -129,11 +172,66 @@ export default function Navigation({
           router.push({ pathname: dashboardBackPath(area) });
         }}
       />
-      <div className="navTitle">
-        <Tooltip content={title} side="bottom" delayMs={650} maxWidth={400}>
-          <span className="studyTitle">{title}</span>
-        </Tooltip>
-      </div>
+      {!hideTitle && (
+        <div className="navTitle">
+          {projectMembers.length > 0 ? (
+            <>
+              <span
+                ref={titleRef}
+                className="studyTitle"
+                onMouseEnter={() => setMembersOpen(true)}
+                onMouseLeave={closeMembers}
+                onFocus={() => setMembersOpen(true)}
+                onBlur={closeMembers}
+                tabIndex={0}
+              >
+                {title}
+              </span>
+              <Popover
+                open={membersOpen}
+                anchorRef={titleRef}
+                onClose={closeMembers}
+                side="bottom"
+                width={320}
+                ariaLabel={title}
+              >
+                <div
+                  className="MH-Type-Body-Small"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 8,
+                    padding: 12,
+                    pointerEvents: "none",
+                  }}
+                >
+                  <span>{title}</span>
+                  <span style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                    {projectMembers.map((person) => (
+                      <Chip
+                        key={person.id || person.username}
+                        variant="static"
+                        tone="default"
+                        label={person.username}
+                        style={{ height: 24, padding: "2px 8px", maxWidth: 200 }}
+                      />
+                    ))}
+                  </span>
+                </div>
+              </Popover>
+            </>
+          ) : (
+            <Tooltip content={title} side="bottom" delayMs={650} maxWidth={400}>
+              <span className="studyTitle">{title}</span>
+            </Tooltip>
+          )}
+        </div>
+      )}
+      {dataCollection ? (
+        <div className="navStudyStage">
+          <StudyStageChip state={dataCollection} onClick={openStatus} />
+        </div>
+      ) : null}
       <div className="builderNavbar" ref={navRef}>
         <Navbar variant="underline" dense hoverUnderline id="menue">
           {navItems.map((item) => {
@@ -187,6 +285,7 @@ export default function Navigation({
               study={project?.study}
               user={user}
               projectId={project?.id}
+              presence={presence}
             />
           ))}
 
@@ -196,6 +295,7 @@ export default function Navigation({
             user={user}
             modalOpen={connectModalOpen}
             onModalOpenChange={onConnectModalOpenChange}
+            presence={presence}
           />
         )}
 
@@ -203,6 +303,15 @@ export default function Navigation({
           user={user}
           study={studyForNav}
           project={mode === "project" ? project : undefined}
+          area={area}
+          hasStudyChanged={hasStudyChanged}
+          linkSection={
+            mode === "project" && tab === "board"
+              ? "study"
+              : ["builder", "page", "collect"].includes(tab)
+              ? "class"
+              : null
+          }
           variant="popover"
         />
 

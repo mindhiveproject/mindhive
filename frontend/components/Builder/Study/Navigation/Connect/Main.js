@@ -8,12 +8,14 @@ import { MY_STUDY, STUDY_PROPOSALS_QUERY } from "../../../../Queries/Study";
 import { UPDATE_STUDY } from "../../../../Mutations/Study";
 
 import ConnectFacepile from "../../../Project/Navigation/ConnectFacepile";
+import { useLinkedBoardPeople } from "../../../shared/LinkedBoardPeople";
 
 export default function Connect({
   study,
   user,
   modalOpen,
   onModalOpenChange,
+  presence,
 }) {
   // save and edit the study information
   const { inputs, handleChange, handleMultipleUpdate, captureFile, clearForm } =
@@ -31,11 +33,6 @@ export default function Connect({
         collaborators: {
           set: (inputs?.collaborators || []).map((col) => ({ id: col?.id })),
         },
-        classes: {
-          set: Array.isArray(inputs?.classes)
-            ? inputs.classes.filter((cl) => cl?.id).map((cl) => ({ id: cl.id }))
-            : [],
-        },
       },
     },
     refetchQueries: [
@@ -45,10 +42,19 @@ export default function Connect({
   });
 
   const collaborators = inputs?.collaborators || [];
+  // The facepile also shows the people on linked project boards, who can
+  // edit the study through their board (read-only in the modal).
+  const { people: boardPeople } = useLinkedBoardPeople(
+    study?.id,
+    collaborators.map((c) => c?.id)
+  );
 
   return (
     <div className="connectArea">
-      <ConnectFacepile collaborators={collaborators}>
+      <ConnectFacepile
+        collaborators={[...collaborators, ...boardPeople]}
+        presence={presence}
+      >
         <ConnectModal
           study={inputs}
           user={user}

@@ -18,6 +18,7 @@ import backfillOpportunityProposalData from "./backfillOpportunityProposalData";
 import backfillOpportunityMultiselectFields from "./backfillOpportunityMultiselectFields";
 import backfillClassNetworkAdmins from "./backfillClassNetworkAdmins";
 import backfillTemplateAssignmentClasses from "./backfillTemplateAssignmentClasses";
+import repairClassTemplateAssignments from "./repairClassTemplateAssignments";
 import backfillTemplateResourcePublishing from "./backfillTemplateResourcePublishing";
 import backfillClassNetworkPublicIds from "./backfillClassNetworkPublicIds";
 import {
@@ -48,10 +49,28 @@ import joinClass from "./joinClass";
 import toggleReviewUpvote from "./toggleReviewUpvote";
 import classJoinPreview from "./classJoinPreview";
 import doeDataSummary from "./doeDataSummary";
+import studyCollectData from "./studyCollectData";
+import {
+  classDataCollection,
+  setClassDataCollection,
+  setStudyDataCollection,
+  studyDataCollection,
+} from "./studyDataCollection";
+import studyResults from "./studyResults";
+import cardAssignmentHomeworks from "./cardAssignmentHomeworks";
+import classDashboardProjects from "./classDashboardProjects";
+import classDashboardStudies from "./classDashboardStudies";
+import classDeidentificationNotices from "./classDeidentificationNotices";
 import {
   canReadDatasourceFile,
   readableDatasetTokens,
 } from "./dataFileAccess";
+import {
+  backfillPublicDatasources,
+  setDatasourceClassSharing,
+} from "./datasourceClassSharing";
+import { backfillComponentDatasources } from "./componentDatasourceBackfill";
+const { loadDatasourceStudyRows } = require("../lib/datasourceStudyRows");
 import {
   deleteDoeData,
   doeExportPerson,
@@ -60,6 +79,7 @@ import {
 import {
   recordStudyConditions,
   updateGuestStudiesInfo,
+  guestForRun,
 } from "./participantRun";
 import markOpportunityReviewNotesRead from "./markOpportunityReviewNotesRead";
 import { reviewConsent, submitConsentForReview } from "./consentReview";
@@ -71,6 +91,16 @@ import seedProfileForms from "./seedProfileForms";
 import seedReviewForms from "./seedReviewForms";
 import seedMissingForms from "./seedMissingForms";
 import duplicateFormDefinition from "./duplicateFormDefinition";
+import copyTaskForStudy from "./copyTaskForStudy";
+import {
+  forkTaskTemplate,
+  respondToTaskShare,
+  shareTask,
+  switchTaskTemplate,
+  taskShareTargets,
+  templateUsage,
+  withdrawTaskShare,
+} from "./taskShare";
 import publishFormDefinition from "./publishFormDefinition";
 import saveClassFormDefinition from "./saveClassFormDefinition";
 import saveBoardReviewFormDefinition from "./saveBoardReviewFormDefinition";
@@ -126,6 +156,12 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
   mergeSchemas({
     schemas: [schema],
     typeDefs: graphql`
+      type RepairClassTemplateAssignmentsResult {
+        boardsScanned: Int!
+        assignmentsSplit: Int!
+        cardsRepointed: Int!
+        homeworkMoved: Int!
+      }
       type ApplyTemplateBoardChangesResult {
         id: ID!
         updatedCloneCount: Int!
@@ -167,7 +203,99 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         draftPreferenceItemIds: [ID!]!
         draftPreferenceId: ID
       }
+      # A study's data-collection lifecycle, shared by every board linked
+      # to it. See keystone/lib/studyDataCollection.js.
+      type StudyDataCollectionPerson {
+        id: ID!
+        username: String
+        boards: [String!]!
+      }
+      type StudyDataCollectionBoard {
+        id: ID!
+        title: String
+        classId: ID
+        classTitle: String
+        milestoneKey: String
+        supervising: Boolean!
+      }
+      type StudyDataCollectionState {
+        studyId: ID!
+        supervised: Boolean!
+        locked: Boolean!
+        stage: String!
+        open: Boolean!
+        canEdit: Boolean!
+        canManage: Boolean!
+        boards: [StudyDataCollectionBoard!]!
+        # The study's classes; supervising: the class follows data
+        # collection itself (no board needed).
+        classes: [StudyDataCollectionClass!]!
+        people: [StudyDataCollectionPerson!]!
+        submittedBy: String
+        submittedAt: String
+        # Newest first: who submitted, finished, reopened, resumed or
+        # opened/closed participation, and when (from the study's logs).
+        history: [StudyDataCollectionEvent!]!
+      }
+      type StudyDataCollectionClass {
+        id: ID!
+        title: String
+        supervising: Boolean!
+      }
+      type StudyDataCollectionEvent {
+        action: String!
+        by: String
+        at: String
+        open: Boolean
+        stage: String
+        confirmed: Boolean!
+        sharedWith: [String!]!
+        # Logged when a teacher turned on the class milestone and the
+        # study's own label was carried over.
+        carriedOver: Boolean!
+      }
+      # Whether a class supervises its studies' data collection itself
+      # (Class.settings.dataCollectionMilestone), and its template boards
+      # that already carry a data-collection milestone.
+      type ClassDataCollectionBoard {
+        id: ID!
+        title: String
+      }
+      type ClassDataCollectionState {
+        classId: ID!
+        enabled: Boolean!
+        canManage: Boolean!
+        templateBoards: [ClassDataCollectionBoard!]!
+        # Studies labelled collecting / finished by their students, which
+        # turning it on submits (and finishes) under the teacher's name.
+        carryOverCollecting: Int!
+        carryOverFinished: Int!
+        # Turning it off: studies another source still supervises, submitted
+        # ones left locked with nothing supervising them, and the rest
+        # (back to self-managed).
+        turnOffKeep: Int!
+        turnOffStaysLocked: Int!
+        turnOffSelfManaged: Int!
+      }
       type Mutation {
+        # The only way to submit, finish, reopen or resume a study's data
+        # collection, open or close its participation, or set the label of a
+        # self-managed study. Updates the study and every linked board's
+        # data-collection milestone together. action: SUBMIT | FINISH |
+        # REOPEN | RESUME | SET_PARTICIPATION | SET_LABEL.
+        setStudyDataCollection(
+          studyId: ID!
+          action: String!
+          open: Boolean
+          stage: String
+          acknowledgedProfileIds: [ID!]
+          # Required (true) to SUBMIT or FINISH: the caller ticked the
+          # confirmation. Recorded in the log with their name and the time.
+          confirmed: Boolean
+        ): StudyDataCollectionState!
+        # Turns the class's own data-collection milestone on or off (class
+        # teachers). On: carries over the studies' labels.
+        setClassDataCollection(classId: ID!, enabled: Boolean!): ClassDataCollectionState!
         startRun(
           taskId: ID!
           studyId: ID!
@@ -267,6 +395,10 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         backfillOpportunityMultiselectFields(limit: Int, dryRun: Boolean): Int!
         backfillClassNetworkAdmins(limit: Int, dryRun: Boolean): Int!
         backfillTemplateAssignmentClasses(dryRun: Boolean): Int!
+        repairClassTemplateAssignments(
+          boardId: ID
+          dryRun: Boolean
+        ): RepairClassTemplateAssignmentsResult!
         backfillTemplateResourcePublishing(dryRun: Boolean): Int!
         addClassNetworkAdmin(
           networkId: ID!
@@ -316,7 +448,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         # Upvote (true) or un-upvote (false) a review as the session user.
         toggleReviewUpvote(reviewId: ID!, upvote: Boolean!): Review
         # Participant run writes (guests and signed-in participants).
-        # Increments Study.components condition counters.
+        # Increments Study.components condition counters. The values are
+        # condition names (labels from clients older than the name counting).
         recordStudyConditions(studyId: ID!, conditionLabels: [String!]!): Boolean
         # Saves a guest's studiesInfo, identified by the guest publicId.
         updateGuestStudiesInfo(publicId: String!, studiesInfo: JSON!): Guest
@@ -363,6 +496,25 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         seedMissingForms: [FormDefinition!]!
         # Clone a FormDefinition + its cards + fields as a new draft.
         duplicateFormDefinition(id: ID!): FormDefinition
+        # The signed-in user's own copy of a task for a study block.
+        copyTaskForStudy(id: ID!): Task
+        # Offer people in a class their own copy of a task (TaskShareInvite).
+        # Staff may pass wholeClass; otherwise recipientIds.
+        shareTask(
+          taskId: ID!
+          classId: ID!
+          wholeClass: Boolean
+          recipientIds: [ID!]
+          message: String
+        ): TaskShareInvite
+        # Accept (make your own copy) or decline a task shared with you.
+        respondToTaskShare(inviteId: ID!, accept: Boolean!): TaskShareInvite
+        # The sender stops a share; copies already made stay.
+        withdrawTaskShare(inviteId: ID!): TaskShareInvite
+        # Give a task its own copy of its template (then copy the files and
+        # call switchTaskTemplate), so template edits stop reaching others.
+        forkTaskTemplate(taskId: ID!): TaskTemplateFork
+        switchTaskTemplate(taskId: ID!, templateId: ID!): Task
         # Teacher wizard: create/update a class-scoped opportunity form
         # with baked-in defaults. Optionally publish in the same call.
         saveClassFormDefinition(input: SaveClassFormDefinitionInput!): FormDefinition
@@ -393,6 +545,21 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         seedMissingMilestones: [Milestone!]!
         # Backfill ProposalBoard.milestoneStatus from legacy columns.
         backfillMilestoneStatus(limit: Int, dryRun: Boolean): Int!
+        # Share Data Journal datasets with a class, or stop sharing them.
+        # Class staff (or admins) only; only datasets the caller can read.
+        # Returns how many datasets changed.
+        setDatasourceClassSharing(
+          datasourceIds: [ID!]!
+          classId: ID!
+          shared: Boolean!
+        ): Int!
+        # Admins: flag datasets of public template journals as isPublic.
+        # Dry run by default; returns the affected dataset ids.
+        backfillPublicDatasources(dryRun: Boolean): [ID!]!
+        # Admins: write into every Data Journal component the dataset it
+        # shows today, so none falls back to another. Dry run by default;
+        # returns counts and a sample of changes.
+        backfillComponentDatasources(dryRun: Boolean): JSON!
         backfillLinkActionCardsToMilestones(limit: Int, dryRun: Boolean): Int!
         # One-shot: lowercase Milestone.key/reviewStage and any
         # FormDefinition.key that starts with review_*. Dry-run by
@@ -402,9 +569,9 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         backfillTicketPermissions(
           dryRun: Boolean
         ): BackfillTicketPermissionsResult!
-        # Monthly DOE de-identification job: warns DOE accounts silent for
-        # 23 months, de-identifies those silent for two years and warned 30
-        # days ago. canRunRetention, or the RETENTION_SECRET for the
+        # DOE de-identification job, run twice a year: warns DOE accounts silent for
+        # 23 months (and emails their class teachers, counts only),
+        # de-identifies those silent for two years and warned 30 days ago. canRunRetention, or the RETENTION_SECRET for the
         # scheduled workflow, which only previews unless autoDeidentify is
         # on. Dry run unless dryRun:false; an admin's real run acts only on
         # the profileIds they approved from a dry run's preview.
@@ -560,6 +727,33 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         isActive: Boolean
         position: Int
       }
+      # A study's Collect page. See lib/studyCollect.js.
+      type StudyCollectStudyRef {
+        id: ID!
+      }
+      type StudyCollectDataset {
+        id: ID!
+        token: String
+        isCompleted: Boolean
+        isIncluded: Boolean
+        studyStatus: String
+        studyVersion: String
+        study: StudyCollectStudyRef
+      }
+      type StudyCollectParticipant {
+        id: ID!
+        publicId: String
+        publicReadableId: String
+        type: String
+        info: JSON
+        generalInfo: JSON
+        studiesInfo: JSON
+        datasets: [StudyCollectDataset!]!
+      }
+      type StudyCollectData {
+        participants: [StudyCollectParticipant!]!
+        guests: [StudyCollectParticipant!]!
+      }
       # Public preview of a class for the join-by-code page.
       type ClassJoinPreview {
         id: ID!
@@ -611,6 +805,10 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
       }
 
       extend type Query {
+        # A study's data-collection state, who shares it and what the caller
+        # may change.
+        studyDataCollection(studyId: ID!): StudyDataCollectionState!
+        classDataCollection(classId: ID!): ClassDataCollectionState!
         runtimeRunContext(runToken: String!): RuntimeRunContext!
         # Lets a jsPsych or p5 task be previewed without starting a run.
         runtimeAssetPreviewToken(taskId: ID!): String!
@@ -646,13 +844,46 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         networkInviteContext(token: String!): NetworkInviteContext
         # Title and teacher of a class, by join code. Public; no roster.
         classJoinPreview(code: String!): ClassJoinPreview
+        # Classes the caller can share this task in, with who they can pick.
+        taskShareTargets(taskId: ID!): [TaskShareTargetClass!]!
+        # Other people's tasks that run this template (its authors only).
+        templateUsage(templateId: ID!): TemplateUsage
         # For the frontend's raw-data routes, run as the caller: which of
         # these dataset tokens they may read, and whether they may read a
         # Data Journal file of a datasource.
         readableDatasetTokens(tokens: [String!]!): [String!]!
+        # A study's participants, guests and results for its Collect page,
+        # checked once: the caller must be able to edit the study.
+        studyCollectData(studyId: ID!): StudyCollectData!
+        # A study's results (runs, summary results, data source records) for
+        # its Collect page and downloads, in the shape GET_STUDY_RESULTS read
+        # under study { ... }. Checked once: the caller must be able to edit
+        # the study. See lib/studyResults.js.
+        studyResults(studyId: ID!): JSON!
+        # Homework of these authors on these assignments, as [{ id settings
+        # assignment { id } author { id } }], for a project card's assignment
+        # status chips. Read under Homework's read filter, without resolving
+        # each row's assignment and author. See lib/cardAssignmentHomeworks.js.
+        cardAssignmentHomeworks(assignmentIds: [ID!]!, authorIds: [ID!]!): JSON!
+        # A class's project boards for its teacher dashboard, in the shape of
+        # proposalBoards { ... } in CLASS_DASHBOARD_PROJECTS_QUERY. The caller
+        # must be able to read the class. See lib/classDashboard.js.
+        classDashboardProjects(classId: ID!): JSON!
+        # A class's studies for its teacher dashboard, in the shape of
+        # studies { ... } in CLASS_DASHBOARD_STUDIES_QUERY; each study's
+        # classes are limited to those the caller may read.
+        classDashboardStudies(classId: ID!): JSON!
+        # Students of a class warned that their identity will be removed, as
+        # [{ id, date }]. The class's teacher and co-teachers, or admins.
+        classDeidentificationNotices(classId: ID!): JSON!
         # The DOE retention switches. canRunRetention only.
         doeRetentionSettings: JSON
         canReadDatasourceFile(datasourceId: ID!, token: String!): Boolean!
+        # The included participant rows of a study dataset, for whoever may
+        # read the dataset (lib/datasourceStudyRows.js). Null when the caller
+        # cannot read it or it does not read a study.
+        datasourceStudyRows(datasourceId: ID!): JSON
+        guestForRun(publicId: String!): JSON
         # Counts of DOE data in a scope: all DOE classes, one school (DBN)
         # or one person. canManageUsers only; no names or ids.
         doeDataSummary(school: String, profileId: ID): JSON
@@ -688,6 +919,30 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         publish: Boolean
         surface: String
       }
+      type TaskShareMember {
+        id: ID!
+        name: String!
+        role: String!
+      }
+      type TaskShareTargetClass {
+        id: ID!
+        title: String
+        code: String
+        role: String
+        canShare: Boolean!
+        canShareWithClass: Boolean!
+        studentCount: Int!
+        members: [TaskShareMember!]!
+      }
+      type TemplateUsage {
+        otherTasks: Int!
+        otherPeople: Int!
+      }
+      type TaskTemplateFork {
+        templateId: ID!
+        slug: String!
+        sourceSlug: String
+      }
       input SaveBoardReviewFormDefinitionInput {
         proposalBoardId: ID!
         definitionId: ID
@@ -701,6 +956,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
     resolvers: {
       Opportunity: opportunityMultiselectResolvers,
       Query: {
+        studyDataCollection,
+        classDataCollection,
         runtimeRunContext,
         runtimeAssetPreviewToken,
         runtimeVisualSource,
@@ -712,9 +969,20 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         resolveMilestonesForBoard,
         networkInviteContext,
         classJoinPreview,
+        taskShareTargets,
+        templateUsage,
         readableDatasetTokens,
+        studyCollectData,
+        studyResults,
+        cardAssignmentHomeworks,
+        classDashboardProjects,
+        classDashboardStudies,
+        classDeidentificationNotices,
         doeRetentionSettings: retentionSettings,
         canReadDatasourceFile,
+        datasourceStudyRows: (_root: unknown, { datasourceId }: any, context: any) =>
+          loadDatasourceStudyRows(context, datasourceId),
+        guestForRun,
         doeDataSummary,
         doeExportPerson,
         doeExportSchool,
@@ -722,6 +990,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         searchConnectUsersCount,
       },
       Mutation: {
+        setStudyDataCollection,
+        setClassDataCollection,
         startRun,
         ingestRunMessage,
         updateRunDataPolicy,
@@ -746,6 +1016,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         backfillOpportunityMultiselectFields,
         backfillClassNetworkAdmins,
         backfillTemplateAssignmentClasses,
+        repairClassTemplateAssignments,
         backfillTemplateResourcePublishing,
         addClassNetworkAdmin,
         addClassNetworkMemberProfile,
@@ -779,6 +1050,12 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         seedReviewForms,
         seedMissingForms,
         duplicateFormDefinition,
+        copyTaskForStudy,
+        shareTask,
+        respondToTaskShare,
+        withdrawTaskShare,
+        forkTaskTemplate,
+        switchTaskTemplate,
         saveClassFormDefinition,
         saveBoardReviewFormDefinition,
         forkReviewFormForBoard,
@@ -787,6 +1064,9 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         seedMilestones,
         seedMissingMilestones,
         backfillMilestoneStatus,
+        setDatasourceClassSharing,
+        backfillPublicDatasources,
+        backfillComponentDatasources,
         backfillLinkActionCardsToMilestones,
         backfillLowercaseKeys,
         backfillTicketPermissions,

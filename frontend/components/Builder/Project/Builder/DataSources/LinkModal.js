@@ -172,6 +172,10 @@ function isFavoritedBy(block, userId) {
  * The visual builder links sources through this same modal. Its copy differs
  * and it has no warning gate, which is all `description` and `warning` are for.
  *
+ * @param {Array} [suggestions] - Devices that visual blocks on the canvas need
+ *   but the study hasn't linked, each `{ key, source, visualTitles }`. Listed
+ *   above the linked sources, linkable one at a time or all at once through
+ *   `onLinkSuggestions(list)`.
  * @param {string} [description] - Replaces the study-flavoured intro line.
  * @param {string|null} [warning] - Replaces the warning note; `null` skips the
  *   warning step and opens straight on the catalog.
@@ -181,6 +185,9 @@ export default function LinkDataSourceModal({
   user,
   sources,
   selectedSourceId,
+  suggestions = [],
+  isLinking = false,
+  onLinkSuggestions,
   onClose,
   onAddSource,
   onRemoveSource,
@@ -335,6 +342,58 @@ export default function LinkDataSourceModal({
               "Add external data sources to collect physiological data while a study is happening.",
           })}
         </p>
+
+        {suggestions.length > 0 && (
+          <div style={SECTION_STYLE}>
+            <div style={HEADER_ROW_STYLE}>
+              <p className="MH-Type-Body-Base" style={SECTION_LABEL_STYLE}>
+                {t("dataSources.needed.heading", {}, {
+                  default: "Visuals in this study need these devices",
+                })}
+              </p>
+              {suggestions.length > 1 && (
+                <Button
+                  variant="tonal"
+                  disabled={isLinking}
+                  onClick={() => onLinkSuggestions(suggestions)}
+                >
+                  {t("dataSources.needed.linkAll", {}, { default: "Link all" })}
+                </Button>
+              )}
+            </div>
+            {suggestions.map((suggestion) => (
+              <div
+                key={suggestion.key}
+                style={ROW_STYLE(
+                  "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+                  "1px solid var(--MH-Theme-Neutrals-Lighter, #F3F3F3)"
+                )}
+              >
+                <div style={ROW_HEADER_STYLE}>
+                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                    <p className="MH-Type-Title-Base" style={ROW_TITLE_STYLE}>
+                      {suggestion.source.label || suggestion.source.block.title}
+                    </p>
+                    <p className="MH-Type-Body-Base" style={ROW_SUBTITLE_STYLE}>
+                      {suggestion.visualTitles.join(", ")}
+                    </p>
+                  </div>
+                  <div style={ROW_ACTIONS_STYLE}>
+                    <IconButton
+                      variant="filled"
+                      tone="tertiary"
+                      icon={<LinkIcon />}
+                      ariaLabel={linkLabel}
+                      title={linkLabel}
+                      disabled={isLinking}
+                      onClick={() => onLinkSuggestions([suggestion])}
+                    />
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
 
         <div style={SECTION_STYLE}>
           <p className="MH-Type-Body-Base" style={SECTION_LABEL_STYLE}>

@@ -225,6 +225,7 @@ const proposalBoardSelection = (cardTextFields) => `
         code
       }
       author {
+        id
         username
       }
       collaborators {
@@ -460,6 +461,10 @@ export const GET_CARD_CONTENT = gql`
         content
         settings
         isPublic
+        isCustom
+        classes {
+          id
+        }
         parent {
           id
         }
@@ -476,6 +481,9 @@ export const GET_CARD_CONTENT = gql`
         content
         public
         author {
+          id
+        }
+        classes {
           id
         }
       }
@@ -796,6 +804,29 @@ export const GET_MY_PROJECT_BOARDS = gql`
       createdAt
       study {
         id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
+      }
+      studyMain {
+        id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
       }
       templateForClasses {
         id
@@ -854,6 +885,29 @@ export const TEACHER_PROJECT_BOARDS = gql`
       createdAt
       study {
         id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
+      }
+      studyMain {
+        id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
       }
       templateForClasses {
         id
@@ -960,6 +1014,7 @@ export const CLASS_PROJECTS_QUERY = gql`
       slug
       description
       isSubmitted
+      isMain
       settings
       author {
         id

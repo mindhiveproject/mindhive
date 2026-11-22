@@ -1,7 +1,18 @@
 import uniqid from "uniqid";
 import { provisionFormDefinitionForMilestone } from "./createTemplateMilestone";
-import { syncClassTemplateBoards } from "./utils/classTemplateBoards";
+import {
+  isClassTemplateBoard,
+  syncClassTemplateBoards,
+} from "./utils/classTemplateBoards";
 import { isAdmin } from "../access";
+
+const { isFirstBoardInClass } = require("../lib/mainProject");
+const { shouldReuseAssignments } = require("../lib/classAssignmentCopies");
+const {
+  shouldCopyResources,
+  collectResourceLinks,
+  classCopySettings,
+} = require("../lib/classResourceCopies");
 
 // Copies run with limited parallelism. Creating every section, card and
 // assignment at once (each insert also access-checks what it connects)
@@ -148,23 +159,18 @@ async function copyProposalBoard(
     }
   }
 
-  // Determine if this should be the first (main) board for this user in the given class
+  // The students' first board in the class starts as their main project.
+  // Counted over the students on the new board, not its author: a teacher who
+  // creates a board for a student is the author but not a member
+  // (lib/mainProject.js).
   let shouldBeMain = false;
   if (classIdUsed) {
     try {
-      const existingBoardsForClassAndAuthor =
-        await context.query.ProposalBoard.findMany({
-          where: {
-            author: { id: { equals: sesh.itemId } },
-            usedInClass: { id: { equals: classIdUsed } },
-          },
-          query: "id",
-          take: 1,
-        });
-
-      // If there are no existing boards authored by this user for this class,
-      // mark the new board as main.
-      shouldBeMain = !existingBoardsForClassAndAuthor.length;
+      shouldBeMain = await isFirstBoardInClass({
+        prisma: context.prisma,
+        classId: classIdUsed,
+        memberIds: [String(sesh.itemId), ...(collaborators || [])],
+      });
     } catch (error) {
       // On any failure, fall back to not setting isMain automatically.
       shouldBeMain = false;
@@ -180,8 +186,8 @@ async function copyProposalBoard(
 
   // Whether the source is a class template depends on its class links, which
   // a caller outside those classes cannot read (they would come back empty
-  // and the copy would duplicate assignments instead of reusing them). Only
-  // the link ids are read, as sudo.
+  // and a student's copy would duplicate assignments instead of reusing
+  // them). Only the link ids are read, as sudo.
   if (template) {
     const links = await context.sudo().query.ProposalBoard.findOne({
       where: { id },
@@ -252,6 +258,11 @@ async function copyProposalBoard(
   // source template's milestone ids (resolved via clonedFrom).
   const isIndependentCopy = !!classIdTemplate || !classIdUsed;
 
+  // A copy into a class template gets its own resource rows (created after
+  // the cards, below) instead of linking the source's; see
+  // shouldCopyResources (lib/classResourceCopies).
+  const copyResources = shouldCopyResources({ classIdTemplate });
+
   // create a new board
   const board = await context.db.ProposalBoard.createOne(
     {
@@ -303,7 +314,7 @@ async function copyProposalBoard(
             }
           : null,
         resources:
-          template?.resources?.length > 0
+          !copyResources && template?.resources?.length > 0
             ? {
                 connect: template.resources.map((resource: any) => ({
                   id: resource.id,
@@ -349,6 +360,15 @@ async function copyProposalBoard(
         board.id
       )
     : new Map<string, string>();
+
+  // Whether this copy reuses the source's assignment rows; see
+  // shouldReuseAssignments (lib/classAssignmentCopies).
+  const reuseAssignments = shouldReuseAssignments({
+    classIdTemplate,
+    sourceIsClassTemplate: isClassTemplateBoard(template),
+  });
+  // Source assignment id → its row and the new cards that link it.
+  const assignmentCopies = new Map<string, { source: any; cardIds: string[] }>();
 
   // create new sections
   await forEachLimited(
@@ -407,8 +427,11 @@ async function copyProposalBoard(
                       },
                     }
                   : {}),
+                // Class template copies link their own resource copies
+                // later; linking the source rows here would also publish
+                // them to the class (ProposalCard beforeOperation hook).
                 resources:
-                  templateCard.resources?.length > 0
+                  !copyResources && templateCard.resources?.length > 0
                     ? {
                         connect: templateCard.resources.map((resource: any) => ({
                           id: resource.id,
@@ -441,26 +464,22 @@ async function copyProposalBoard(
             },
             "id"
           );
+          // Remembered for the resource copies made after all cards exist.
+          templateCard.newId = String(newCard.id);
 
-          // Handle assignments based on whether this is a student copy or teacher copy.
-          // When a teacher copies a platform/admin template into a class template
-          // (classIdTemplate is provided, template.templateForClasses is empty),
-          // any new assignments should be associated with that class so they
-          // immediately appear in the class assignment context.
-          // The assignment writes below run as sudo (approved by the project
+          // Assignments: a student/working copy of a class template links the
+          // template's own rows (the students answer the class's
+          // assignments). Every other copy gets its own rows, created once
+          // per source assignment after all cards exist (below); here we
+          // only record which new cards link each source assignment.
+          // The assignment writes run as sudo (approved by the project
           // owner, 2026-10-06). Every assignment id here came from `template`,
           // which was read as the caller, so it is one the caller may read.
           // Re-checking each id via connect ran the expensive assignment
           // access filter once per link and timed out copies of large boards.
           // sudo keeps the session, so author hooks still credit the caller.
           if (templateCard.assignments?.length > 0) {
-            // Check if the template board is a class template (has templateForClasses set)
-            const isClassTemplate =
-              (template.templateForClasses && template.templateForClasses.length > 0)
-              || (template.templatesForClass && template.templatesForClass.length > 0);
-            
-            if (isClassTemplate) {
-              // Student copying from teacher's template: reuse the same assignment IDs
+            if (reuseAssignments) {
               await context.sudo().db.ProposalCard.updateOne({
                 where: { id: newCard.id },
                 data: {
@@ -470,43 +489,14 @@ async function copyProposalBoard(
                 },
               });
             } else {
-              // Teacher copying from platform template: create new assignments.
-              // If this copy is being used as a class template (classIdTemplate),
-              // also associate the new assignments with that class.
-              await forEachLimited(
-                templateCard.assignments,
-                1,
-                async (a: any) => {
-                  await context.sudo().db.Assignment.createOne(
-                    {
-                      data: {
-                        title: a.title,
-                        content: a.content,
-                        placeholder: a.placeholder,
-                        settings: a.settings,
-                        public: template.isTemplate ? false : a.public,
-                        isTemplate: false,
-                        templateSource: { connect: { id: a.id } },
-                        // carry tags
-                        tags:
-                          a.tags?.length > 0
-                            ? { connect: a.tags.map((t: any) => ({ id: t.id })) }
-                            : undefined,
-                        ...(classIdTemplate
-                          ? {
-                              classes: {
-                                connect: [{ id: classIdTemplate }],
-                              },
-                            }
-                          : {}),
-                        // link to the new card
-                        proposalCards: { connect: [{ id: newCard.id }] },
-                      },
-                    },
-                    "id"
-                  );
-                }
-              );
+              for (const a of templateCard.assignments) {
+                const entry = assignmentCopies.get(a.id) || {
+                  source: a,
+                  cardIds: [] as string[],
+                };
+                entry.cardIds.push(String(newCard.id));
+                assignmentCopies.set(a.id, entry);
+              }
             }
           }
         }
@@ -514,34 +504,98 @@ async function copyProposalBoard(
     }
   );
 
-  // If this copy is being used as a class template (classIdTemplate),
-  // ensure that any resources linked on the template's cards are also
-  // associated with that class via Resource.classes, so they are
-  // immediately visible in the class context (similar to what
-  // applyTemplateBoardChanges and the ProposalBoard hooks do).
-  if (classIdTemplate && template.sections?.length) {
-    const resourceIdsSet = new Set<string>();
-    for (const section of template.sections || []) {
-      for (const card of section.cards || []) {
-        for (const resource of card.resources || []) {
-          if (resource?.id) {
-            resourceIdsSet.add(resource.id);
-          }
-        }
-      }
-    }
-
-    if (resourceIdsSet.size > 0) {
-      const resourceIds = Array.from(resourceIdsSet);
-      await forEachLimited(resourceIds, CARD_CONCURRENCY, async (resourceId) => {
-        await context.db.Resource.updateOne({
-          where: { id: resourceId },
+  // One copy per source assignment, linked to every new card that had it (an
+  // assignment linked on two cards stays one assignment). A copy made into a
+  // class template (classIdTemplate) belongs to that class only and starts
+  // unpublished: the class's staff decide when its students see it. Linking
+  // from the Assignment side skips the ProposalCard hook; the new rows are
+  // already connected to the class.
+  await forEachLimited(
+    [...assignmentCopies.values()],
+    1,
+    async ({ source: a, cardIds }) => {
+      await context.sudo().db.Assignment.createOne(
+        {
           data: {
-            classes: { connect: [{ id: classIdTemplate }] },
+            title: a.title,
+            content: a.content,
+            placeholder: a.placeholder,
+            settings: a.settings,
+            public: classIdTemplate || template.isTemplate ? false : a.public,
+            isTemplate: false,
+            templateSource: { connect: { id: a.id } },
+            // carry tags
+            tags:
+              a.tags?.length > 0
+                ? { connect: a.tags.map((t: any) => ({ id: t.id })) }
+                : undefined,
+            ...(classIdTemplate
+              ? {
+                  classes: {
+                    connect: [{ id: classIdTemplate }],
+                  },
+                }
+              : {}),
+            proposalCards: { connect: cardIds.map((cardId) => ({ id: cardId })) },
           },
-        });
-      });
+        },
+        "id"
+      );
     }
+  );
+
+  // A copy into a class template gets one copy per source resource (linked on
+  // the board itself and/or its cards), owned by the class like its
+  // assignments: author = the caller, linked to the class and published to
+  // its students (as linking a resource on a class template card does), so
+  // the class's staff control its content and publication without touching
+  // the source. `isCustom` + `parent` follow the app's "customize resource"
+  // convention; Resource access lets the class's staff edit such copies.
+  // Written as sudo from the Resource side (no ProposalCard hook); every id
+  // came from `template`, read as the caller. sudo keeps the session, so the
+  // author/collaborators hooks still credit the caller.
+  if (copyResources) {
+    const links = collectResourceLinks(template.sections, template.resources);
+    const sources = links.length
+      ? await context.query.Resource.findMany({
+          where: { id: { in: links.map((l: any) => l.sourceId) } },
+          query:
+            "id title description content settings tags { id } mediaAssetsUsed { id }",
+        })
+      : [];
+    const sourceById = new Map(sources.map((r: any) => [String(r.id), r]));
+
+    await forEachLimited(links, 1, async ({ sourceId, cardIds, onBoard }: any) => {
+      const r: any = sourceById.get(sourceId);
+      if (!r) return;
+      await context.sudo().db.Resource.createOne(
+        {
+          data: {
+            title: r.title,
+            description: r.description,
+            content: r.content,
+            settings: classCopySettings(r.settings, classIdTemplate),
+            isPublic: false,
+            isCustom: true,
+            parent: { connect: { id: sourceId } },
+            classes: { connect: [{ id: classIdTemplate }] },
+            tags:
+              r.tags?.length > 0
+                ? { connect: r.tags.map((t: any) => ({ id: t.id })) }
+                : undefined,
+            mediaAssetsUsed:
+              r.mediaAssetsUsed?.length > 0
+                ? { connect: r.mediaAssetsUsed.map((m: any) => ({ id: m.id })) }
+                : undefined,
+            proposalBoard: onBoard ? { connect: [{ id: board.id }] } : undefined,
+            proposalCards: cardIds.length
+              ? { connect: cardIds.map((id: string) => ({ id })) }
+              : undefined,
+          },
+        },
+        "id"
+      );
+    });
   }
 
   return board;

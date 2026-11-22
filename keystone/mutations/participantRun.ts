@@ -9,7 +9,8 @@ const MAX_LABEL_LENGTH = 200;
 /**
  * Add one to the between-subjects condition counters in Study.components for
  * each condition this participant was assigned to. The counts drive weighted
- * random assignment (Studies/Run/Manager.js selectCondition).
+ * random assignment (frontend/lib/studyConditions.js). The keys are condition
+ * names; `conditionLabels` keeps its name for clients that still send labels.
  */
 export async function recordStudyConditions(
   root: any,
@@ -51,6 +52,23 @@ export async function recordStudyConditions(
     query: "id",
   });
   return true;
+}
+
+/**
+ * A guest participant's own record for the run pages. Guests have no session;
+ * the code in their link identifies them. Limited to what those pages use.
+ */
+export async function guestForRun(
+  root: any,
+  { publicId }: { publicId: string },
+  context: any
+): Promise<any> {
+  if (!publicId) return null;
+  return context.sudo().query.Guest.findOne({
+    where: { publicId },
+    query:
+      "id publicId publicReadableId type studiesInfo participantIn { id } createdAt updatedAt",
+  });
 }
 
 /**

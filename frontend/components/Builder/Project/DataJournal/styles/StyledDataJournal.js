@@ -396,23 +396,45 @@ export const StyledTopNavigation = styled.div`
   border-bottom: 1px solid #e6e6e6;
   background: white;
   padding: 8px;
+  /* Datasets area: the Journals/Datasets tabs and "Add dataset" on the first
+     row; the library filters on their own full-width row below, so they
+     never wrap or clip. */
   &.withDatasetScopes {
     height: auto;
     min-height: 56px;
-    align-items: flex-start;
+    grid-template-rows: auto auto;
+    row-gap: 14px;
     padding-top: 8px;
     padding-bottom: 8px;
+    .leftIconNav {
+      grid-column: 1;
+      grid-row: 1;
+    }
+    .datasetAddSlot {
+      grid-column: 2;
+      grid-row: 1;
+      justify-self: start;
+      display: flex;
+      align-items: center;
+    }
+    .buttons {
+      grid-column: 3;
+      grid-row: 1;
+    }
     .centerColumn {
+      grid-column: 1 / -1;
+      grid-row: 2;
       min-width: 0;
       display: flex;
       align-items: center;
       overflow-x: auto;
-      ${hideScrollbars}
+      padding: 0 4px 2px;
+      scrollbar-width: thin;
     }
     .datasetScopeNavWithAdd {
       display: flex;
-      flex-wrap: wrap;
-      gap: 20px;
+      flex-wrap: nowrap;
+      gap: 16px;
       align-items: center;
       min-width: 0;
     }
@@ -421,10 +443,11 @@ export const StyledTopNavigation = styled.div`
     }
     .datasetScopeNav {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 12px;
       align-items: center;
       min-width: 0;
+      white-space: nowrap;
     }
   }
   .buttons {
@@ -839,6 +862,16 @@ export const StyledDatasetsRoot = styled.div`
     margin: 0 0 16px;
     font: var(--MH-Type-Body-Base);
     letter-spacing: 0;
+    color: #5d5763;
+  }
+
+  .datasets-list-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin: 24px 0 8px;
+    font: var(--MH-Type-Body-Base);
     color: #5d5763;
   }
 
@@ -1952,33 +1985,67 @@ export const StyledDataWorkspace = styled.div`
       }
     }
 
+    .hypvis-corr-field {
+      box-sizing: border-box;
+      width: 100%;
+      padding: 0px 10px;
+    }
+
+    .hypvis-corr-note {
+      margin: 0;
+      padding: 0px 10px;
+      color: var(--MH-Theme-Neutrals-Dark, #625b71);
+    }
+    .hypvis-corr-note--warning {
+      color: var(--MH-Theme-Warning-Dark, #8a4b0f);
+    }
+
+    .hypvis-corr-preview {
+      box-sizing: border-box;
+      width: calc(100% - 20px);
+      margin: 0px 10px;
+      padding: 12px 16px;
+      border-radius: 8px;
+      background: var(--MH-Theme-Primary-Lighter, #f4f8f7);
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+      overflow-wrap: anywhere;
+    }
+
     .fill-in-the-blanks {
       display: flex;
       padding: 0px 10px;
       align-items: center;
       align-content: center;
-      gap: 8px;
+      gap: 10px 6px;
       align-self: stretch;
       flex-wrap: wrap;
 
       .text {
         color: var(--MH-Theme-Neutrals-Black, #171717);
 
-        /* MH-Theme/body/small */
-        font: var(--MH-Type-Body-Base);
+        /* Smaller than body/base so a hypothesis sentence wraps less. */
+        font: 400 14px/20px "Inter", sans-serif;
         font-style: normal;
         letter-spacing: 0;
       }
 
+      /* One blank = a DesignSystem DropdownSelect (portaled, so never clipped). */
       .a-blank {
-        border: none;
-        border-radius: 0px;
-        display: flex;
-        align-items: center;
+        display: inline-flex;
+        flex: 0 1 auto;
+        min-width: 120px;
+        max-width: 100%;
 
-        border-bottom: 1px solid var(--MH-Theme-Primary-Medium, #a3d6db);
-        margin-bottom: -1px;
-        background: var(--MH-Theme-Neutrals-White, #ffffff);
+        .DesignSystem-DropdownSelect {
+          min-width: 120px;
+        }
+
+        .DesignSystem-DropdownSelect-trigger--default {
+          padding: 6px 10px;
+          gap: 4px;
+          font-size: 13px;
+          line-height: 18px;
+        }
       }
     }
 
@@ -2015,15 +2082,16 @@ export const StyledDataWorkspace = styled.div`
         letter-spacing: 0;
       }
 
+      /* One blank = a DesignSystem DropdownSelect (portaled, so never clipped). */
       .a-blank {
-        border: none;
-        border-radius: 0px;
-        display: flex;
-        align-items: center;
+        display: inline-flex;
+        flex: 0 1 auto;
+        min-width: 160px;
+        max-width: 100%;
 
-        border-bottom: 1px solid var(--MH-Theme-Primary-Medium, #a3d6db);
-        margin-bottom: -1px;
-        background: var(--MH-Theme-Neutrals-White, #ffffff);
+        .DesignSystem-DropdownSelect {
+          min-width: 160px;
+        }
       }
     }
   }

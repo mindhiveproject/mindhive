@@ -13,6 +13,7 @@ import { AgGridReact } from "ag-grid-react";
 
 import { UPDATE_RESOURCE, DELETE_RESOURCE, CREATE_RESOURCE, SET_RESOURCE_TEMPLATE_CARDS, mergeResourceSettings, isPublishedToClassId } from "../../../../Mutations/Resource";
 import { GET_CLASS_RESOURCES, GET_RESOURCE } from "../../../../Queries/Resource";
+import { canEditLinkedItem } from "../../../../../lib/linkedItemActions";
 import ConnectResourceToCardModal from "./ConnectResourceToCardModal";
 import BulkActionsModal from "./BulkActionsModal";
 import RowActionsMenu from "../RowActionsMenu";
@@ -24,7 +25,10 @@ import {
   getClassTemplateBoards,
   getClassTemplateBoardTitle,
 } from "../../../../../lib/classTemplateBoards";
-import { isClassTeacherOrMentor as classUserIsTeacherOrMentor } from "../../../../../lib/classTeacherUtils";
+import {
+  isClassTeacher,
+  isClassTeacherOrMentor as classUserIsTeacherOrMentor,
+} from "../../../../../lib/classTeacherUtils";
 import { useClassTablePrefs } from "../useClassTablePrefs";
 
 // Toggle/filter chrome — not a CTA. Keep as local styled button.
@@ -278,6 +282,15 @@ export default function ResourceTab({ resources, myclass, user }) {
 
   const handleOpenPublishConfirm = (resource) => {
     if (!resource?.id) return;
+    if (!isClassTeacher(myclass, user?.id)) {
+      alert(
+        t(
+          "resource.publishTeacherOnly",
+          "Only the class teacher and co-teachers can publish or unpublish resources for students. Ask the class teacher to make this change."
+        )
+      );
+      return;
+    }
     setResourceForPublishModal(resource);
   };
 
@@ -579,13 +592,15 @@ export default function ResourceTab({ resources, myclass, user }) {
     const resource = params?.data;
     const isPublished = getIsPublishedForThisClass(resource);
     const isOwner = resource?.author?.id === user?.id;
-    const isCollaborator = (resource?.collaborators || []).some((c) => c?.id === user?.id);
-    const canEditResource = isOwner || isCollaborator;
+    // Author, collaborators, and the class's staff for its own copies.
+    const canEditResource = canEditLinkedItem(resource, user, "resource");
     const isClassTeacherOrMentor = classUserIsTeacherOrMentor(
       myclass,
       user?.id
     );
     const canManage = isOwner || isClassTeacherOrMentor;
+    // Only the class creator and co-teachers may publish to students.
+    const canPublish = isClassTeacher(myclass, user?.id);
     const isCopying = params?.context?.copyingResourceId === resource?.id;
 
     const items = [
@@ -606,6 +621,15 @@ export default function ResourceTab({ resources, myclass, user }) {
                 ? t("resource.unpublish", "Unpublish")
                 : t("resource.publishToStudents", "Publish to students"),
               onClick: () => {
+                if (!canPublish) {
+                  alert(
+                    t(
+                      "resource.publishTeacherOnly",
+                      "Only the class teacher and co-teachers can publish or unpublish resources for students. Ask the class teacher to make this change."
+                    )
+                  );
+                  return;
+                }
                 const confirmMessage = isPublished
                   ? t("resource.revokeConfirm", "Are you sure you want to unpublish? Students will no longer see this resource.")
                   : t("resource.submitConfirm", "Are you sure you want to publish? Students will see this resource.");
@@ -897,9 +921,10 @@ export default function ResourceTab({ resources, myclass, user }) {
         )}
       </div>
 
-      <div style={{ width: "100%", height: "600px" }}>
-        <div className="ag-theme-quartz" style={{ height: "100%", width: "100%" }}>
+      <div style={{ width: "100%" }}>
+        <div className="ag-theme-quartz" style={{ width: "100%" }}>
           <AgGridReact
+            domLayout="autoHeight"
             ref={gridRef}
             rowData={filteredResources}
             columnDefs={columnDefs}
@@ -931,6 +956,7 @@ export default function ResourceTab({ resources, myclass, user }) {
         onClose={() => setBulkActionsModalOpen(false)}
         selectedResources={selectedResources}
         myclass={myclass}
+        canPublish={isClassTeacher(myclass, user?.id)}
         onSuccess={() => {
           gridRef.current?.api?.deselectAll();
         }}

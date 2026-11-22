@@ -13,7 +13,13 @@ import Card from "../Blocks/Card";
  * Like the task bank, "anyone" is what an admin has published plus your own
  * visuals, and "favorite" is the ones you've starred.
  */
-export default function VisualBlocks({ user, createdBy, search, addFunctions }) {
+export default function VisualBlocks({
+  user,
+  createdBy,
+  search,
+  addFunctions,
+  isCanvasLocked = false,
+}) {
   const { t } = useTranslation("builder");
   const byScope =
     createdBy === "favorite"
@@ -69,6 +75,7 @@ export default function VisualBlocks({ user, createdBy, search, addFunctions }) 
           addFunctions={addFunctions}
           search={search}
           componentType="TASK"
+          isCanvasLocked={isCanvasLocked}
         >
           {visual.dataSources.length > 0 && (
             <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>

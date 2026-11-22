@@ -61,6 +61,9 @@ export const PUBLIC_TASKS = gql`
       featured
       description
       descriptionForParticipants
+      copiedFrom {
+        id
+      }
       author {
         id
       }
@@ -87,6 +90,10 @@ export const MY_TASKS = gql`
       description
       taskType
       runtimeType
+      copiedFrom {
+        id
+        title
+      }
       author {
         id
       }
@@ -96,6 +103,7 @@ export const MY_TASKS = gql`
       }
       parameters
       settings
+      sharedByName
     }
   }
 `;
@@ -113,6 +121,9 @@ export const FAVORITE_TASKS = gql`
       public
       description
       descriptionForParticipants
+      copiedFrom {
+        id
+      }
       author {
         id
       }
@@ -122,6 +133,7 @@ export const FAVORITE_TASKS = gql`
       }
       parameters
       settings
+      sharedByName
     }
   }
 `;
@@ -170,6 +182,12 @@ export const MY_TASK = gql`
   query MY_TASK($id: ID!) {
     task(where: { id: $id }) {
       id
+      copiedFrom {
+        id
+      }
+      author {
+        id
+      }
       title
       i18nContent
       slug
@@ -330,6 +348,9 @@ export const TASK_TO_EDIT = gql`
   query TASK_TO_EDIT($id: ID!) {
     task(where: { id: $id }) {
       id
+      copiedFrom {
+        id
+      }
       title
       i18nContent
       slug
@@ -417,6 +438,50 @@ export const MY_FAVORITE_TASKS = gql`
           i18nContent
         }
       }
+    }
+  }
+`;
+
+// who owns a task, and whether it is a study's copy of another task
+export const TASK_OWNERSHIP = gql`
+  query TASK_OWNERSHIP($id: ID!) {
+    task(where: { id: $id }) {
+      id
+      title
+      public
+      author {
+        id
+      }
+      collaborators {
+        id
+      }
+      copiedFrom {
+        id
+      }
+    }
+  }
+`;
+
+// For the Study Builder's "My versions" view: which of the user's studies
+// still reference each of their task copies (the diagram holds every block,
+// connected or not) and whether a copy already holds collected data.
+export const MY_TASK_VERSION_USAGE = gql`
+  query MY_TASK_VERSION_USAGE($userId: ID!, $taskIds: [ID!]!) {
+    studies(
+      where: {
+        OR: [
+          { author: { id: { equals: $userId } } }
+          { collaborators: { some: { id: { equals: $userId } } } }
+        ]
+      }
+    ) {
+      id
+      title
+      diagram
+    }
+    tasks(where: { id: { in: $taskIds } }) {
+      id
+      datasetsCount
     }
   }
 `;
