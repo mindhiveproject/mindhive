@@ -9,7 +9,7 @@ import {
 
 import { signedInWrites, studyEditorFilter } from "../access";
 // One DataSourceBlock instantiated into one study. The block holds the reusable
-// graph and the declared inputs/outputs; this row holds everything specific to
+// graph (its receivers and outputs); this row holds everything specific to
 // this study's use of it. A study may link several.
 //
 // Write access rides on the study builder, same as StudyVersion — study-level
@@ -40,10 +40,9 @@ export const StudyDataSource = list({
     //   { viewSignal?: boolean,          // participants can see the raw signal
     //     streamToNextBlock?: boolean,   // pass the aggregate on to the next block
     //     recordParticipantData?: boolean, // save the aggregate as part of the dataset
-    //     excludedChannels?: string[],   // "<node>[/<stream>]::<channelIndex>" keys filtered
-    //                                    // out of `block.outputs`, still processed but
+    //     excludedChannels?: string[] }  // "<node>[/<stream>]::<channelIndex>" keys filtered
+    //                                    // out of the block's outputs, still processed but
     //                                    // never aggregated
-    //     advanced?: { [key: string]: unknown } } // keyed by DataSourceBlock.settingsSchema[].key
     settings: json({ defaultValue: {} }),
 
     // Where in the study this source is active:

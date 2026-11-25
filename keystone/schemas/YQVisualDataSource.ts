@@ -55,9 +55,8 @@ export const VisualDataSource = list({
 
     // Per-instance settings, the subset of StudyDataSource.settings that means
     // something outside a study:
-    //   { excludedChannels?: string[],  // "<node>[/<stream>]::<channelIndex>" keys
-    //                                   // hidden from the outputs and the mapping list
-    //     advanced?: { [key: string]: unknown } } // keyed by DataSourceBlock.settingsSchema[].key
+    //   { excludedChannels?: string[] }  // "<node>[/<stream>]::<channelIndex>" keys
+    //                                    // hidden from the outputs and the mapping list
     settings: json({ defaultValue: {} }),
 
     createdAt: timestamp({ defaultValue: { kind: "now" } }),

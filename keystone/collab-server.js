@@ -33,6 +33,7 @@ const Y = require("yjs");
 const Iron = require("@hapi/iron");
 const { PrismaClient } = require("@prisma/client");
 const { documentAccess } = require("./collab/access");
+const { loadVisualFiles, storeVisualFiles } = require("./collab/visualFiles");
 
 const PORT = Number(process.env.COLLAB_PORT || 4445);
 
@@ -177,7 +178,9 @@ const hocuspocus = new Hocuspocus({
       Y.applyUpdate(document, Buffer.from(record.yjsState, "base64"));
     }
     // No yjsState yet: leave empty — the client seeds from HTML or other files
-    
+
+    if (item.name === "visual") await loadVisualFiles(prisma, item.id, document);
+
     return document;
   },
 
@@ -194,8 +197,9 @@ const hocuspocus = new Hocuspocus({
       data.lastTimeEdited = new Date();
     }
 
-    
+
     await prisma[item.name].update({ where: { id: item.id }, data });
+    if (item.name === "visual") await storeVisualFiles(prisma, item.id, document);
   },
 });
 

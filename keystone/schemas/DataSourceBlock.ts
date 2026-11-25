@@ -13,8 +13,8 @@ import { permissions } from "../access";
 const isAdmin = ({ session }: any) =>
   !!session && permissions.canAccessAdminUI({ session });
 
-// A reusable, browsable data source: a stored yq-data processing graph plus the
-// declared inputs it needs and the outputs it produces. This is the catalog
+// A reusable, browsable data source: a stored yq-data processing graph, which
+// names the devices it reads and what it outputs. This is the catalog
 // entry ("Muse Band Power", "Face Tracking" in the builder); a study or a
 // visual instantiates it through a join list (StudyDataSource / VisualDataSource)
 // that holds the per-use configuration.
@@ -74,44 +74,32 @@ export const DataSourceBlock = list({
     isOfficial: checkbox({ defaultValue: false, isFilterable: true }),
     published: checkbox({ defaultValue: false, isFilterable: true }),
 
-    // Declared device slots the catalog UI turns into Connect rows:
-    //   [{ id, receiver, label, required }]
-    // `receiver` names a yq-data BaseReceiver implementation
-    // ("muse" | "emotiv" | "lsl" | "video" | "audio" | "marker" | "file" | ...).
+    // Superseded by `graph.receivers` and `Pipeline.describe()`; read only for
+    // a block stored before its receivers moved into the graph (see
+    // `blockInputs` in frontend/lib/yqOutputs.js). Empty on blocks written now,
+    // and safe to drop once no stored block still uses them.
     inputs: json({ defaultValue: [] }),
-
-    // The terminal streams the graph produces, with their channels — the output
-    // chips in the builder, the live preview and channel exclusion. Matched by
-    // graph node (and stream name when a node emits several), not by stream ID,
-    // which starts with the connected device's runtime ID; see
-    // frontend/lib/yqOutputs.js:
-    //   [{ node, stream?, modality, valueType, samplingRate,
-    //      channels: [{ index, label, unit }] }]
     outputs: json({ defaultValue: [] }),
 
     // A yq-data PipelineGraph, stored verbatim and rehydrated with
-    // `new Pipeline(graph)`:
+    // `new Pipeline(graph)`. The block is this graph and nothing else:
     //   { nodes: [{ id, method, parameters, receiver, stream, label, expects? }],
     //     edges: [{ from: [nodeId], to: [nodeId, port] }],
-    //     record?: { nodes: [nodeId] } }
-    // `record` is the passive "which outputs a session captures" selection the
-    // package carries in the graph itself; only aggregates of those reach the
-    // server. Future: let researchers download the raw values to their computer.
-    // `expects` is what a source node's receiver will announce, so
-    // `Pipeline.describe()` can report it before a device connects; the builder
-    // reads a point stream's landmarks from there to map vector parameters.
+    //     receivers: { [inputId]: { device, label, required, options } },
+    //     outputs?: [{ node, stream? }] }
+    // `receivers` are the device slots the catalog UI turns into Connect rows,
+    // keyed by the id source nodes name in `receiver`. `device` is a yq-data
+    // receiver type ("muse", "face_landmark", "lsl", … — `registeredReceivers()`)
+    // and `options` what it is built with; a study or visual lays its own
+    // `inputBindings[id].options` over them (see
+    // Studies/Run/DataSources/receivers.js).
+    // `outputs` is what leaves the graph — what a visual maps, and the only
+    // thing whose aggregates reach the server — and defaults to its terminal
+    // nodes. What each output carries (its channels) is not stored: it comes
+    // from `Pipeline.describe()`, before a device connects and as one
+    // announces more (see frontend/lib/yqOutputs.js).
     graph: json({ defaultValue: { nodes: [], edges: [] } }),
 
-    // Declares the "Advanced Options" fields the study builder's data source
-    // settings panel renders for an instance of this block — the block
-    // author's exposed properties (window size, correlation method, etc.),
-    // as opposed to the generic per-instance settings (view signal, record,
-    // stream to next block) every block gets for free:
-    //   [{ key, label, type: "number" | "text" | "select",
-    //      unit?, options?: string[], default }]
-    // A StudyDataSource stores the chosen values in its own `settings.advanced`,
-    // keyed by `key`, falling back to `default` when unset.
-    settingsSchema: json({ defaultValue: [] }),
 
     version: integer({ defaultValue: 1 }),
 
