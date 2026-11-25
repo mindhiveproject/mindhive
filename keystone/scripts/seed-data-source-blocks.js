@@ -7,8 +7,9 @@
  * Seeds the yq-data catalog: everything You-Quantified's Data panel offered
  * (Muse, EMOTIV, Face Landmarker, Face Synchrony, Face Emotion, Pose, Video
  * Heart Rate, Audio Volume, Voice Emotion), one block per concept, plus EEG
- * Synchrony and EEG Synchrony (Average). EMOTIV blocks need Cortex credentials per-environment to actually
- * connect (NEXT_PUBLIC_EMOTIV_CLIENT_ID / _SECRET) — the rows seed regardless.
+ * Synchrony and EEG Synchrony (Average), LSL Streams and Arduino. EMOTIV blocks
+ * need Cortex credentials per environment to actually connect
+ * (NEXT_PUBLIC_EMOTIV_CLIENT_ID / _SECRET); the rows seed regardless.
  *
  * LSL Streams and Arduino have no outputs until they connect: a relay or a
  * board says what it carries itself, and the apps read it off the running
@@ -31,11 +32,14 @@
  * block keep pointing at it — how a definition change made here reaches a
  * database that already has the block.
  *
- * `graph` is a Keystone `json()` field but
- * land as plain TEXT columns on SQLite, so they're written pre-stringified
- * there. On Postgres they're real jsonb columns and must be passed as objects —
- * a pre-stringified value gets stored as a JSON *string*, which the frontend
- * then can't iterate.
+ * `--update` also empties the legacy `inputs`/`outputs` columns, which only a
+ * frontend from before the graph carried its receivers still reads. Against a
+ * shared database, run it after that frontend has been replaced.
+ *
+ * `graph` is a Keystone `json()` field. JSON columns land as plain TEXT on
+ * SQLite, so values are written pre-stringified there. On Postgres they're real
+ * jsonb columns and must be passed as objects — a pre-stringified value gets
+ * stored as a JSON *string*, which the frontend then can't iterate.
  */
 
 const { PrismaClient } = require("@prisma/client");
@@ -293,8 +297,6 @@ const BLOCKS = [
     inputs: [
       { id: "eeg", device: "emotiv", label: "EMOTIV headset", required: true },
     ],
-    // Cortex reports the electrode names itself; these are the fallbacks
-    // yq-data uses for the 14-channel EPOC layout.
     graph: {
       nodes: [
         {
@@ -325,7 +327,6 @@ const BLOCKS = [
     inputs: [
       { id: "motion", device: "emotiv", label: "EMOTIV headset", required: true },
     ],
-    // Orientation quaternion, accelerometer and magnetometer.
     graph: {
       nodes: [
         {

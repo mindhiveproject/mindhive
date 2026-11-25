@@ -100,6 +100,11 @@ export const DataSourceBlock = list({
     // announces more (see frontend/lib/yqOutputs.js).
     graph: json({ defaultValue: { nodes: [], edges: [] } }),
 
+    // Deprecated, nothing reads it any more. Kept only because the frontend on
+    // main still selects it: dropping the field before that frontend is
+    // replaced makes every data source query fail validation. Remove it (and
+    // the column) in the release after this one ships.
+    settingsSchema: json({ defaultValue: [] }),
 
     version: integer({ defaultValue: 1 }),
 
