@@ -3,7 +3,7 @@
 import Button from "../../../DesignSystem/Button";
 import Chip from "../../../DesignSystem/Chip";
 import { WaveformIcon, PlugIcon } from "../../../DesignSystem/Icons";
-import { channelKey } from "../../../../lib/yqOutputs";
+import { blockInputs, blockOutputs, channelKey } from "../../../../lib/yqOutputs";
 import CameraCanvas from "./CameraCanvas";
 import CameraSelect from "./CameraSelect";
 import { overlayLayers } from "./receivers";
@@ -167,7 +167,7 @@ export function InputRow({
             <CameraCanvas
               videoElement={videoElement}
               receiver={receiver}
-              layers={overlayLayers(input.receiver)}
+              layers={overlayLayers(input)}
             />
           </div>
           <CameraSelect
@@ -182,10 +182,10 @@ export function InputRow({
 
 function SourceCard({ row, api, onPreview }) {
   const { block } = row;
-  // Fall back to the block's own declared inputs/outputs until the pipeline
-  // hook reports in, so the card doesn't flash empty for the first render.
-  const inputs = block.inputs || [];
-  const outputs = block.outputs || [];
+  // What the block's graph describes, until the pipeline hook reports in, so
+  // the card doesn't flash empty for the first render.
+  const inputs = blockInputs(block);
+  const outputs = blockOutputs(block);
   // Off by default in the builder — most sources measure something the
   // participant isn't meant to see mid-study.
   const canPreview = row.settings?.viewSignal === true;

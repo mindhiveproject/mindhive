@@ -8,7 +8,6 @@
 	"addPageDescription": "Las páginas se colocan junto al resumen, para todo lo que lo saturaría: pasos de configuración, qué significan los parámetros o cómo interpretar lo que dibuja la visualización.",
 	"addPageTitle": "Añadir una página",
 	"addParameter": "Añadir parámetro",
-	"advancedOptions": "Opciones avanzadas",
 	"allowMapping": "Permitir asignación",
 	"allowMappingHelp": "Permite asignar el parámetro a un dispositivo. De lo contrario, se limitará a los controles manuales.",
 	"alreadyMapped": "Este parámetro ya está asignado a una salida.",

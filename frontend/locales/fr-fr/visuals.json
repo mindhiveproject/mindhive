@@ -8,7 +8,6 @@
 	"addPageDescription": "Les pages se placent à côté de la vue d’ensemble, pour tout ce qui l’alourdirait : étapes de configuration, signification des paramètres ou manière de lire ce que dessine la visualisation.",
 	"addPageTitle": "Ajouter une page",
 	"addParameter": "Ajouter un paramètre",
-	"advancedOptions": "Options avancées",
 	"allowMapping": "Autoriser l’association",
 	"allowMappingHelp": "Permet d’associer le paramètre à un appareil. Sinon, il sera limité aux commandes manuelles.",
 	"alreadyMapped": "Ce paramètre est déjà associé à une sortie.",

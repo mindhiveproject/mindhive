@@ -133,6 +133,9 @@ export default function MonacoPythonEditor({
   // JavaScript in a full-height pane, so language and editor options differ.
   language = "python",
   options: optionOverrides,
+  // Leave `value` undefined and bind the editor here for a collaborative file:
+  // a controlled value lagging a keystroke behind would overwrite it.
+  onMount,
 }) {
   const beforeMount = useCallback((monaco) => {
     // Monaco's AMD loader leaves a global `define` with `define.amd` set, so
@@ -190,6 +193,7 @@ export default function MonacoPythonEditor({
         onChange={onChange}
         options={options}
         beforeMount={beforeMount}
+        onMount={onMount}
         loading={monacoInitLoadingPlaceholder(height)}
       />
     </div>

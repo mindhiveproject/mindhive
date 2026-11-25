@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
+import { HocuspocusProvider } from "@hocuspocus/provider";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/router";
 import useTranslation from "next-translate/useTranslation";
@@ -24,7 +25,6 @@ import {
   CREATE_VISUAL_CODE_FILE,
   DELETE_VISUAL_CODE_FILE,
   UPDATE_VISUAL,
-  UPDATE_VISUAL_CODE_FILE,
 } from "../../Mutations/YQVisual";
 import {
   CREATE_VISUAL_DATA_SOURCE,
@@ -38,10 +38,6 @@ import {
   resolveValues,
   writeBindings,
 } from "../Helpers/bindings";
-import {
-  ENTRY_TEMPLATE,
-  PARAMETERS_TEMPLATE,
-} from "../Runtime/buildSketchDocument";
 import ParameterBus from "../Runtime/parameterBus";
 import useVisualDataSources from "../Runtime/useVisualDataSources";
 
@@ -56,6 +52,8 @@ import ParameterDetailPanel from "./Panels/ParameterDetail";
 import DataSourceSettingsPanel from "./Panels/DataSourceSettings";
 import StreamMappingPanel from "./Panels/StreamMapping";
 import CodePanel from "./Panels/Code";
+import { replaceText } from "./textBinding";
+import { collabWsUrl } from "../../../config";
 import SettingsPanel from "./Panels/Settings";
 
 const TABS = [
@@ -260,7 +258,6 @@ export default function VisualBuilder({ query, user }) {
 
   const [updateVisual] = useMutation(UPDATE_VISUAL);
   const [createCodeFile] = useMutation(CREATE_VISUAL_CODE_FILE);
-  const [updateCodeFile] = useMutation(UPDATE_VISUAL_CODE_FILE);
   const [deleteCodeFile] = useMutation(DELETE_VISUAL_CODE_FILE);
   const [createDataSource] = useMutation(CREATE_VISUAL_DATA_SOURCE);
   const [deleteDataSource] = useMutation(DELETE_VISUAL_DATA_SOURCE);
@@ -300,8 +297,7 @@ export default function VisualBuilder({ query, user }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [settingsDirty]);
 
-  // Local drafts of the code files. The server copy is the source of truth on
-  // load; from then on this is, until the debounced save catches up.
+  // The code files, with their content as it stands in the room.
   const [files, setFiles] = useState([]);
   const [runFiles, setRunFiles] = useState([]);
   const [declared, setDeclared] = useState({});
@@ -325,7 +321,6 @@ export default function VisualBuilder({ query, user }) {
   // Preview can be hidden entirely.
   const [logs, setLogs] = useState([]);
 
-  const seededRef = useRef(false);
   const saveTimers = useRef({});
 
   // ── Load ───────────────────────────────────────────────────────────────────
@@ -338,98 +333,63 @@ export default function VisualBuilder({ query, user }) {
     setBindings(readBindings(visual.parameters).bindings);
   }, [visual?.id]);
 
+  // The visual's collaboration room. Every code file is a Y.Text in it, which
+  // the collab server seeds from the file's row when the room loads and writes
+  // back to it on store — the rows are never saved from here. YQ edits the
+  // same texts.
+  const [room, setRoom] = useState(null);
   useEffect(() => {
-    if (!visual) return;
-    if (visual.codeFiles?.length) {
-      const ordered = [...visual.codeFiles].sort((a, b) => a.order - b.order);
-      setFiles(ordered);
-      setRunFiles(ordered);
-      return;
+    if (!visualId) return undefined;
+    const provider = new HocuspocusProvider({
+      url: collabWsUrl,
+      name: `visual:${visualId}`,
+      // Auth travels with the session cookie on the WS upgrade — no token needed.
+      token: "",
+      onSynced: () => setRoom(provider),
+    });
+    return () => {
+      provider.destroy();
+      setRoom(null);
+    };
+  }, [visualId]);
+
+  const fileText = useCallback(
+    (fileId) => room.document.getText(`file:${fileId}`),
+    [room]
+  );
+
+  const fileRows = useMemo(
+    () => [...(visual?.codeFiles || [])].sort((a, b) => a.order - b.order),
+    [visual?.codeFiles]
+  );
+
+  // The rows say which files exist; the room holds what is in them.
+  useEffect(() => {
+    if (!room) return undefined;
+    // A YQ-era visual is given its files as its room loads, after this query
+    // already ran.
+    if (fileRows.length === 0) {
+      refetch().catch(() => {});
+      return undefined;
     }
-    // Never seed off a cache-only render. Creating a file doesn't write into
-    // this query's cached `codeFiles`, so a remount would read the stale empty
-    // list and seed a *second* parameters.js and sketch.js. Waiting for the
-    // network response is what makes "this visual has no files" trustworthy.
-    if (loading || !canEdit || seededRef.current) return;
-    seededRef.current = true;
-    seedFiles();
-  }, [visual?.id, visual?.codeFiles?.length, canEdit, loading]);
-
-  /**
-   * A visual with no child files is either brand new or a YQ-era one whose
-   * source still lives in the `code` file field. Adopt the legacy blob when
-   * there is one so nothing has to be migrated ahead of time, and start from
-   * the templates otherwise.
-   */
-  async function seedFiles() {
-    let entryContent = ENTRY_TEMPLATE;
-    if (visual.code?.url) {
-      try {
-        const response = await fetch(visual.code.url);
-        if (response.ok) entryContent = await response.text();
-      } catch (e) {
-        // Unreachable storage shouldn't stop the editor opening.
-      }
-    }
-
-    const created = await Promise.all([
-      createCodeFile({
-        variables: {
-          data: {
-            visual: { connect: { id: visual.id } },
-            name: "parameters.js",
-            language: "javascript",
-            role: "parameters",
-            order: 0,
-            content: PARAMETERS_TEMPLATE,
-          },
-        },
-      }),
-      createCodeFile({
-        variables: {
-          data: {
-            visual: { connect: { id: visual.id } },
-            name: "sketch.js",
-            language: "javascript",
-            role: "entry",
-            order: 1,
-            content: entryContent,
-          },
-        },
-      }),
-    ]);
-
-    const seeded = created
-      .map((result) => result.data?.createVisualCodeFile)
-      .filter(Boolean);
-    setFiles(seeded);
-    setRunFiles(seeded);
-    // Leave the cache holding the files that now exist, so nothing downstream
-    // reads this visual as empty again.
-    refetch().catch(() => {});
-  }
+    const texts = fileRows.map((row) => fileText(row.id));
+    const snapshot = () =>
+      fileRows.map((row, i) => ({ ...row, content: texts[i].toString() }));
+    const read = () => setFiles(snapshot());
+    read();
+    // The first run shouldn't wait out the run debounce.
+    setRunFiles(snapshot());
+    texts.forEach((text) => text.observe(read));
+    return () => texts.forEach((text) => text.unobserve(read));
+  }, [room, fileRows, fileText, refetch]);
 
   // ── Editing ────────────────────────────────────────────────────────────────
 
+  // Whole-file edits, like the Parameters tab rewriting the declaration. The
+  // Code tab binds its editor to the text directly.
   const updateFile = useCallback(
-    (fileId, content) => {
-      setFiles((current) =>
-        current.map((file) =>
-          file.id === fileId ? { ...file, content } : file
-        )
-      );
-
-      clearTimeout(saveTimers.current[fileId]);
-      saveTimers.current[fileId] = setTimeout(() => {
-        updateCodeFile({
-          variables: {
-            data: { content, lastTimeEdited: new Date().toISOString() },
-            id: fileId,
-          },
-        }).catch(() => {});
-      }, SAVE_DEBOUNCE_MS);
-    },
-    [updateCodeFile]
+    (fileId, content) => replaceText(fileText(fileId), content),
+    [fileText]
   );
 
   /**
@@ -458,20 +418,22 @@ export default function VisualBuilder({ query, user }) {
         },
       });
 
-      const file = created?.createVisualCodeFile;
-      if (file) setFiles((current) => [...current, file]);
-      return file;
+      // The room effect follows the rows, so the new file comes in with them.
+      await refetch().catch(() => {});
+      return created?.createVisualCodeFile;
     },
-    [createCodeFile, files, visualId]
+    [createCodeFile, files, visualId, refetch]
   );
 
   const removeFile = useCallback(
     (fileId) => {
-      clearTimeout(saveTimers.current[fileId]);
       setFiles((current) => current.filter((file) => file.id !== fileId));
-      deleteCodeFile({ variables: { id: fileId } }).catch(() => {});
+      // Its text stays in the room, orphaned; nothing reads it once the row is gone.
+      deleteCodeFile({ variables: { id: fileId } })
+        .then(() => refetch())
+        .catch(() => {});
     },
-    [deleteCodeFile]
+    [deleteCodeFile, refetch]
   );
 
   // Hand the settled files to the frame, separately from the ones being typed
@@ -706,6 +668,7 @@ export default function VisualBuilder({ query, user }) {
       canEdit,
       user,
       files,
+      fileText,
       updateFile,
       addFile,
       removeFile,
@@ -740,6 +703,7 @@ export default function VisualBuilder({ query, user }) {
       canEdit,
       user,
       files,
+      fileText,
       updateFile,
       addFile,
       removeFile,

@@ -8,7 +8,14 @@ import {
   describeReceiver,
   needsVideoElement,
 } from "./receivers";
-import { channelKey, findOutput } from "../../../../lib/yqOutputs";
+import {
+  blockGraph,
+  blockInputs,
+  blockOutputs,
+  channelKey,
+  findOutput,
+  outputsFrom,
+} from "../../../../lib/yqOutputs";
 
 // How many recent samples a raw-signal buffer keeps for the preview canvas.
 const BUFFER_LENGTH = 300;
@@ -21,8 +28,13 @@ const BUFFER_LENGTH = 300;
 // what actually gets saved once a task is running.
 export default function useSourceRuntime(row) {
   const block = row.block;
-  const inputs = block.inputs || [];
-  const outputs = block.outputs || [];
+  const graph = blockGraph(block);
+  const inputs = blockInputs(block);
+  // What the graph describes: known from its receivers before any device
+  // connects, and re-read off the running pipeline's describe() each time a
+  // receiver announces (an LSL relay, an Arduino, a remote peer).
+  const [outputs, setOutputs] = useState(() => blockOutputs(block));
+  const outputsRef = useRef(outputs);
 
   const [inputStatus, setInputStatus] = useState(() =>
     Object.fromEntries(
@@ -43,6 +55,17 @@ export default function useSourceRuntime(row) {
   const buffersRef = useRef(new Map()); // channelKey(output, index) -> Float32Array
   const packetListenersRef = useRef(new Set()); // (output, packet, channelCount) => void
 
+  const refreshOutputs = useCallback(() => {
+    const pipeline = pipelineRef.current;
+    if (!pipeline) return;
+    const next = outputsFrom(graph, pipeline.describe());
+    if (JSON.stringify(next) === JSON.stringify(outputsRef.current)) return;
+    outputsRef.current = next;
+    setOutputs(next);
+    // The graph a block ships with doesn't change under an already-linked row.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row.id]);
+
   // One Pipeline per linked source, built once for this hook's lifetime;
   // receivers attach to it as their inputs connect.
   useEffect(() => {
@@ -51,10 +74,11 @@ export default function useSourceRuntime(row) {
     let subscriptions = [];
 
     async function boot() {
-      const { Pipeline } = await import("yq-data");
+      const { Pipeline } = await import("@mindhive_science/yq-data");
       if (cancelled) return;
-      pipeline = new Pipeline(block.graph);
+      pipeline = new Pipeline(graph);
       pipelineRef.current = pipeline;
+      refreshOutputs();
       setPoints(
         Object.fromEntries(
           pipeline
@@ -65,10 +89,10 @@ export default function useSourceRuntime(row) {
       );
       pipeline.start();
 
-      pipeline.recordTargets().forEach((output, nodeId) => {
+      pipeline.outputs.forEach((output, nodeId) => {
         subscriptions.push(
           output.subscribe((packet) => {
-            const declared = findOutput(outputs, nodeId, packet);
+            const declared = findOutput(outputsRef.current, nodeId, packet);
             if (!declared) return;
             // The packet knows its real layout; a block may list fewer channels.
             const channelCount =
@@ -149,7 +173,7 @@ export default function useSourceRuntime(row) {
 
       let videoElement;
       try {
-        if (needsVideoElement(input.receiver)) {
+        if (needsVideoElement(input.device)) {
           videoElement = document.createElement("video");
           videoElement.muted = true;
           videoElement.playsInline = true;
@@ -164,20 +188,21 @@ export default function useSourceRuntime(row) {
           videoElsRef.current[inputId] = videoElement;
         }
 
-        const { receiver, camera } = await createReceiver(input.receiver, {
-          videoElement,
-          deviceId: cameraIdsRef.current[inputId],
-        });
-        await connectReceiver(input.receiver, receiver);
+        const { receiver, camera } = await createReceiver(
+          input,
+          row.inputBindings?.[input.id],
+          { videoElement, deviceId: cameraIdsRef.current[inputId] }
+        );
+        await connectReceiver(input.device, receiver);
         receiversRef.current[inputId] = receiver;
         if (camera) camerasRef.current[inputId] = camera;
-        // Keyed by the input's own id, not its receiver type — two inputs of
+        // Keyed by the input's own id, not its device type — two inputs of
         // the same device type (e.g. a synchrony block's two Muse headbands)
         // need distinct pipeline slots, and the block's graph names its
         // source nodes' `receiver` after the input id for exactly this reason.
         pipelineRef.current?.attachReceiver(input.id, receiver);
 
-        const deviceLabel = describeReceiver(receiver, input.receiver, camera);
+        const deviceLabel = describeReceiver(receiver, input.device, camera);
         // Camera inputs also report which cameras exist and which one this is.
         const cameraState = videoElement ? await cameraChoices(receiver, camera) : {};
         setInputStatus((s) => ({
@@ -188,7 +213,10 @@ export default function useSourceRuntime(row) {
         // A device can drop on its own — a headband out of range, the LSL relay
         // going away. Receivers report that on `isConnected$`, and some (LSL)
         // come back by themselves, so the status follows it both ways.
-        connectionSubsRef.current[inputId] = receiver.isConnected$?.subscribe(
+        // A relay or a board announces its streams after connecting, and may
+        // announce more later; each announcement can add outputs.
+        const streamsSub = receiver.streams$?.subscribe(() => refreshOutputs());
+        const connectionSub = receiver.isConnected$?.subscribe(
           (isConnected) => {
             setInputStatus((s) => {
               const current = s[inputId];
@@ -202,6 +230,12 @@ export default function useSourceRuntime(row) {
             });
           }
         );
+        connectionSubsRef.current[inputId] = {
+          unsubscribe() {
+            streamsSub?.unsubscribe();
+            connectionSub?.unsubscribe();
+          },
+        };
       } catch (err) {
         camerasRef.current[inputId]?.disconnect?.();
         delete camerasRef.current[inputId];
@@ -215,7 +249,7 @@ export default function useSourceRuntime(row) {
         }));
       }
     },
-    [inputs, release]
+    [inputs, release, refreshOutputs, row.inputBindings]
   );
 
   const disconnect = useCallback(

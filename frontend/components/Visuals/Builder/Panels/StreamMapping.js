@@ -26,7 +26,7 @@ import {
   ROW_STYLE,
   TYPE_STYLE,
 } from "./Parameters";
-import { outputKey } from "../../../../lib/yqOutputs";
+import { blockOutputs, outputKey } from "../../../../lib/yqOutputs";
 
 const SECTION_TITLE_STYLE = {
   margin: 0,
@@ -83,7 +83,7 @@ export default function StreamMappingPanel({ stream }) {
   } = useVisualBuilder();
 
   const source = dataSources.find((row) => row.id === stream.sourceId);
-  const output = source?.block?.outputs?.find(
+  const output = blockOutputs(source?.block).find(
     (entry) => outputKey(entry) === stream.output
   );
   const channel = output?.channels?.find((entry) => entry.index === stream.channel);

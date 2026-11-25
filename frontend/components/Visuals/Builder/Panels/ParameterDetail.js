@@ -43,7 +43,7 @@ import {
 } from "../../Runtime/parametersFile";
 import { ValueControl } from "./Parameters";
 import { StatusIndicator } from "../../../Studies/Run/DataSources/ConnectScreen";
-import { channelKey, outputKey } from "../../../../lib/yqOutputs";
+import { blockOutputs, channelKey, outputKey } from "../../../../lib/yqOutputs";
 
 const ROOT_STYLE = {
   boxSizing: "border-box",
@@ -741,7 +741,7 @@ function StreamPicker({
 
   return dataSources.map((source) => {
     const excluded = new Set(source.settings?.excludedChannels || []);
-    const outputs = (source.block?.outputs || []).filter(
+    const outputs = blockOutputs(source.block).filter(
       (output) => output.valueType !== "categorical"
     );
     // A vector reads a whole point, so it is offered the points of every

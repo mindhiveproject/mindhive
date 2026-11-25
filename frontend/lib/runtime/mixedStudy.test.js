@@ -14,7 +14,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { Readable } = require('node:stream');
 const JSZip = require('jszip');
-const { PostMessageTransport } = require('yq-data');
+const { PostMessageTransport } = require('@mindhive_science/yq-data');
 
 const { createJsPsychUploadHandler } = require('./jspsychUploadHandler');
 const { readStoredManifest } = require('./jspsychArchive');

@@ -8,7 +8,6 @@
 	"addPageDescription": "Pagina’s staan naast het overzicht, voor alles wat het te vol zou maken: installatiestappen, wat de parameters betekenen of hoe je leest wat de visualisatie tekent.",
 	"addPageTitle": "Een pagina toevoegen",
 	"addParameter": "Parameter toevoegen",
-	"advancedOptions": "Geavanceerde opties",
 	"allowMapping": "Koppeling toestaan",
 	"allowMappingHelp": "Maakt het mogelijk de parameter aan een apparaat te koppelen. Anders blijft hij beperkt tot handmatige bediening.",
 	"alreadyMapped": "Deze parameter is al aan een uitvoer gekoppeld.",

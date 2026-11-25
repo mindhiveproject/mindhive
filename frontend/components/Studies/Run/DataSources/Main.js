@@ -14,6 +14,7 @@ import { STUDY_DATA_SOURCES } from "../../../Queries/DataSourceBlock";
 import { SAVE_STUDY_DATA_SOURCE_RECORD } from "../../../Mutations/DataSourceBlock";
 import AggregateRecorder from "../../../../lib/yqAggregateRecorder";
 import useSourceRuntime from "./useSourceRuntime";
+import { blockInputs, useDescribedBlocks } from "../../../../lib/yqOutputs";
 import ConnectScreen from "./ConnectScreen";
 import StatusBar from "./StatusBar";
 import PreviewPanel from "./PreviewPanel";
@@ -119,6 +120,8 @@ export default function StudyDataSourcesRuntime({ study, user, currentStepId, ch
     [data, currentStepId]
   );
 
+  useDescribedBlocks(activeRows.map((row) => row.block));
+
   const [apis, setApis] = useState({});
   const onStatus = useCallback((rowId, api) => {
     setApis((prev) => ({ ...prev, [rowId]: api }));
@@ -133,8 +136,8 @@ export default function StudyDataSourcesRuntime({ study, user, currentStepId, ch
       apis,
       mark: (label, timestamp) => {
         activeRows.forEach((row) => {
-          (row.block.inputs || []).forEach((input) => {
-            if (input.receiver !== "marker") return;
+          blockInputs(row.block).forEach((input) => {
+            if (input.device !== "marker") return;
             apis[row.id]?.getReceiver(input.id)?.mark(label, { timestamp });
           });
         });
@@ -182,7 +185,7 @@ export default function StudyDataSourcesRuntime({ study, user, currentStepId, ch
     const receivers = {};
     activeRows.forEach((row) => {
       const rowReceivers = {};
-      (row.block.inputs || []).forEach((input) => {
+      blockInputs(row.block).forEach((input) => {
         const receiver = apis[row.id]?.getReceiver(input.id);
         if (receiver) rowReceivers[input.id] = receiver;
       });
@@ -207,7 +210,7 @@ export default function StudyDataSourcesRuntime({ study, user, currentStepId, ch
   useEffect(() => {
     if (!gatePassed) return;
     activeRows.forEach((row) => {
-      (row.block.inputs || []).forEach((input) => {
+      blockInputs(row.block).forEach((input) => {
         if (apis[row.id]?.inputStatus[input.id]?.status !== "connected") return;
         const receiver = apis[row.id]?.getReceiver(input.id);
         if (receiver) recorderRef.current.attachReceiver(row.id, input.id, receiver);

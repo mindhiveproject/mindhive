@@ -6,7 +6,7 @@ const {
 } = require('./runtimeProtocol');
 
 async function defaultCreateTransport(port) {
-  const { PostMessageTransport } = await import('yq-data');
+  const { PostMessageTransport } = await import('@mindhive_science/yq-data');
   return new PostMessageTransport({ target: port, source: port });
 }
 

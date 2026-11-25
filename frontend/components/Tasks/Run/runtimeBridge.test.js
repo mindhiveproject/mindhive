@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const vm = require('node:vm');
-const { PostMessageTransport } = require('yq-data');
+const { PostMessageTransport } = require('@mindhive_science/yq-data');
 const {
   PROTOCOL,
   frameClientSource,

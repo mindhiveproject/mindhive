@@ -75,7 +75,7 @@ function InputRow({ input, status, onConnect, onDisconnect, onSelectCamera, vide
           <CameraCanvas
             videoElement={videoElement}
             receiver={receiver}
-            layers={overlayLayers(input.receiver)}
+            layers={overlayLayers(input)}
           />
           <CameraSelect
             status={status}

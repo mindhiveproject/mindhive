@@ -22,7 +22,7 @@ import {
 } from "../../../Studies/Run/DataSources/ConnectScreen";
 import { useVisualBuilder } from "../../Context/VisualBuilderContext";
 import { mappedChannels } from "../../Helpers/bindings";
-import { channelKey, outputKey } from "../../../../lib/yqOutputs";
+import { blockInputs, blockOutputs, channelKey, outputKey } from "../../../../lib/yqOutputs";
 
 const EMPTY_STYLE = {
   display: "flex",
@@ -280,7 +280,7 @@ function DataSourceBlock({ source, api, canEdit, onRemove, onSettings }) {
   const streaming = !!api?.streaming;
 
   const excluded = new Set(source.settings?.excludedChannels || []);
-  const channels = (block.outputs || []).flatMap((output) =>
+  const channels = blockOutputs(block).flatMap((output) =>
     (output.channels || [])
       .map((channel) => ({
         key: channelKey(output, channel.index),
@@ -318,11 +318,11 @@ function DataSourceBlock({ source, api, canEdit, onRemove, onSettings }) {
         </p>
       ) : null}
 
-      {(block.inputs || []).length ? (
+      {blockInputs(block).length ? (
         <>
           <div style={DIVIDER_STYLE} />
           <BlockSection title={t("inputs", "Inputs")}>
-            {block.inputs.map((input) => (
+            {blockInputs(block).map((input) => (
               <InputRow
                 key={input.id}
                 nested

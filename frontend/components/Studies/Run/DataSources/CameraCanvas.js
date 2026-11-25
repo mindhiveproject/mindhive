@@ -44,7 +44,7 @@ export default function CameraCanvas({ videoElement, receiver, layers }) {
     let cancelled = false;
     let stop;
 
-    import("yq-data").then(({ FaceOverlay }) => {
+    import("@mindhive_science/yq-data").then(({ FaceOverlay }) => {
       if (cancelled) return;
       // "cover" to match the object-fit of the canvas below, and the video so the
       // overlay knows the frame's size and can place points inside the crop.

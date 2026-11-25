@@ -8,7 +8,6 @@
 	"addPageDescription": "Pages sit beside the overview, for anything that would crowd it — setup steps, what the parameters mean, or how to read what the visual draws.",
 	"addPageTitle": "Add a page",
 	"addParameter": "Add Parameter",
-	"advancedOptions": "Advanced Options",
 	"allowMapping": "Allow Mapping",
 	"allowMappingHelp": "Lets the parameter be mapped to a device. Otherwise, it will be limited to manual controls.",
 	"alreadyMapped": "This parameter is already mapped to an output.",

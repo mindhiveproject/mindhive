@@ -6,16 +6,13 @@ import useTranslation from "next-translate/useTranslation";
 
 import Panel from "../Panel";
 import Button from "../../../DesignSystem/Button";
-import Checkbox from "../../../DesignSystem/Checkbox";
 import Chip from "../../../DesignSystem/Chip";
-import DropdownSelect from "../../../DesignSystem/DropdownSelect";
 import IconButton from "../../../DesignSystem/IconButton";
-import Input from "../../../DesignSystem/Input";
 import { CheckIcon, CloseIcon, LinkOffIcon } from "../../../DesignSystem/Icons";
 
 import { UPDATE_VISUAL_DATA_SOURCE } from "../../../Mutations/DataSourceBlock";
 import { useVisualBuilder } from "../../Context/VisualBuilderContext";
-import { channelKey } from "../../../../lib/yqOutputs";
+import { blockOutputs, channelKey } from "../../../../lib/yqOutputs";
 
 const SECTION_TITLE_STYLE = {
   margin: 0,
@@ -29,8 +26,6 @@ const HELP_STYLE = {
   color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
 };
 
-const FIELD_STYLE = { display: "flex", flexDirection: "column", gap: 4 };
-
 const CHIPS_STYLE = { display: "flex", flexWrap: "wrap", gap: 4 };
 
 /**
@@ -40,9 +35,8 @@ const CHIPS_STYLE = { display: "flex", flexWrap: "wrap", gap: 4 };
  * These are the study builder's per-source settings (DataSources/Settings.js)
  * minus the ones that only mean something inside a study: recording,
  * streaming to the next block and the participant's signal preview. What is
- * left is which outputs this visual uses and the block's advanced options.
- * Excluding an output hides it from the block card and from every parameter's
- * mapping list.
+ * left is which outputs this visual uses. Excluding an output hides it from
+ * the block card and from every parameter's mapping list.
  */
 export default function DataSourceSettingsPanel({ sourceId }) {
   const { t } = useTranslation("visuals");
@@ -72,18 +66,12 @@ export default function DataSourceSettingsPanel({ sourceId }) {
     patchSettings({ excludedChannels: Array.from(next) });
   };
 
-  const channels = (source.block?.outputs || []).flatMap((output) =>
+  const channels = blockOutputs(source.block).flatMap((output) =>
     (output.channels || []).map((channel) => ({
       key: channelKey(output, channel.index),
       label: channel.label,
     }))
   );
-
-  const advancedFields = source.block?.settingsSchema || [];
-  const advancedValue = (field) =>
-    settings.advanced?.[field.key] ?? field.default ?? "";
-  const setAdvanced = (field, value) =>
-    patchSettings({ advanced: { ...settings.advanced, [field.key]: value } });
 
   return (
     <Panel
@@ -124,52 +112,6 @@ export default function DataSourceSettingsPanel({ sourceId }) {
               );
             })}
           </div>
-        </>
-      ) : null}
-
-      {advancedFields.length ? (
-        <>
-          <h3 style={SECTION_TITLE_STYLE}>
-            {t("advancedOptions", "Advanced Options")}
-          </h3>
-          {advancedFields.map((field) => (
-            <div key={field.key} style={FIELD_STYLE}>
-              <span style={HELP_STYLE}>{field.label}</span>
-              {field.type === "boolean" ? (
-                <Checkbox
-                  checked={advancedValue(field) === true}
-                  disabled={!canEdit}
-                  ariaLabel={field.label}
-                  onChange={(next) => setAdvanced(field, next)}
-                />
-              ) : field.type === "select" ? (
-                <DropdownSelect
-                  portal
-                  value={String(advancedValue(field))}
-                  disabled={!canEdit}
-                  ariaLabel={field.label}
-                  options={(field.options || []).map((option) => ({
-                    value: option,
-                    label: option,
-                  }))}
-                  onChange={(next) => setAdvanced(field, next)}
-                />
-              ) : (
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <Input
-                    type={field.type === "number" ? "number" : "text"}
-                    aria-label={field.label}
-                    value={String(advancedValue(field))}
-                    disabled={!canEdit}
-                    onChange={(next) =>
-                      setAdvanced(field, field.type === "number" ? Number(next) : next)
-                    }
-                  />
-                  {field.unit ? <span style={HELP_STYLE}>{field.unit}</span> : null}
-                </div>
-              )}
-            </div>
-          ))}
         </>
       ) : null}
 

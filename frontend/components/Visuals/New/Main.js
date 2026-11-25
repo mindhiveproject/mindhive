@@ -15,9 +15,19 @@ import { MY_VISUALS } from "../../Queries/YQVisual";
 import {
   COPY_VISUAL,
   CREATE_VISUAL,
+  CREATE_VISUAL_CODE_FILE,
   UPDATE_VISUAL,
 } from "../../Mutations/YQVisual";
 import { EditingFields, sharingDraft, sharingUpdate } from "../Builder/SharingFields";
+import {
+  ENTRY_TEMPLATE,
+  PARAMETERS_TEMPLATE,
+} from "../Runtime/buildSketchDocument";
+
+const STARTER_FILES = [
+  { name: "parameters.js", role: "parameters", order: 0, content: PARAMETERS_TEMPLATE },
+  { name: "sketch.js", role: "entry", order: 1, content: ENTRY_TEMPLATE },
+];
 
 /**
  * The page before a new visual exists, at `/builder/visuals/add`: a name, where
@@ -52,6 +62,7 @@ export default function NewVisual({ user }) {
   });
 
   const [createVisual] = useMutation(CREATE_VISUAL);
+  const [createCodeFile] = useMutation(CREATE_VISUAL_CODE_FILE);
   const [copyVisual] = useMutation(COPY_VISUAL);
   const [updateVisual] = useMutation(UPDATE_VISUAL);
 
@@ -80,13 +91,29 @@ export default function NewVisual({ user }) {
               viewers: { connect: draft.viewers.map((p) => ({ id: p.id })) },
               privacy: draft.privacy,
               participationMode: "sandbox",
-              // A new visual declares its parameters in code; the legacy array
-              // default would be read as a set of YQ-era parameters.
-              parameters: { schemaVersion: 3, bindings: {} },
+              // A new visual declares its parameters in code. The column holds
+              // the bindings, in the array YQ reads too; the builder fills it
+              // from the declaration.
+              parameters: [],
             },
           },
         });
         id = created.data?.createVisual?.id;
+        // Created before anyone opens the visual's room, which seeds the
+        // editors from these rows (keystone/collab/visualFiles.js).
+        await Promise.all(
+          STARTER_FILES.map((file) =>
+            createCodeFile({
+              variables: {
+                data: {
+                  ...file,
+                  language: "javascript",
+                  visual: { connect: { id } },
+                },
+              },
+            })
+          )
+        );
       }
       if (id) router.push(`/builder/visuals/${id}`);
     } finally {

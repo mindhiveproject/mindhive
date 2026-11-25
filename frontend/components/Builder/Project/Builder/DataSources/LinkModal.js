@@ -11,6 +11,7 @@ import Chip from "../../../../DesignSystem/Chip";
 import Input from "../../../../DesignSystem/Input";
 import FavoriteButton from "../../../../DesignSystem/FavoriteButton";
 import {
+  ArrowDropDownIcon,
   CheckIcon,
   CloseIcon,
   LinkIcon,
@@ -21,7 +22,7 @@ import {
 
 import { DATA_SOURCE_BLOCKS } from "../../../../Queries/DataSourceBlock";
 import { MANAGE_FAVORITE_DATA_SOURCE_BLOCKS } from "../../../../Mutations/User";
-import { channelKey } from "../../../../../lib/yqOutputs";
+import { blockOutputs, channelKey, useDescribedBlocks } from "../../../../../lib/yqOutputs";
 
 const HEADER_ROW_STYLE = {
   position: "sticky",
@@ -147,7 +148,7 @@ const SEARCH_ICON_STYLE = {
 // shape into the flat pill list the catalog's "Show Outputs" toggle displays.
 function flattenOutputs(block) {
   const channels = [];
-  (block?.outputs || []).forEach((stream) => {
+  blockOutputs(block).forEach((stream) => {
     (stream?.channels || []).forEach((channel) => {
       channels.push({
         key: channelKey(stream, channel.index),
@@ -156,6 +157,39 @@ function flattenOutputs(block) {
     });
   });
   return channels;
+}
+
+// The modalities a block's outputs span (eeg, video, audio, ...), as stored on
+// each output stream by the seed script's `describe()` pass.
+function modalitiesOf(block) {
+  return new Set(
+    blockOutputs(block).map((stream) => stream?.modality).filter(Boolean)
+  );
+}
+
+// Short sensor names are acronyms (eeg, ecg, ...); the rest read as words.
+function modalityLabel(modality) {
+  return modality.length <= 3
+    ? modality.toUpperCase()
+    : modality.charAt(0).toUpperCase() + modality.slice(1);
+}
+
+// Opens or closes a group of filter chips; the chips follow in their own row.
+function FilterToggle({ label, count, open, onToggle }) {
+  return (
+    <Button
+      variant="subtle"
+      aria-expanded={open}
+      onClick={onToggle}
+      trailingIcon={
+        <ArrowDropDownIcon
+          style={{ transform: open ? "rotate(180deg)" : undefined }}
+        />
+      }
+    >
+      {count > 0 ? `${label} (${count})` : label}
+    </Button>
+  );
 }
 
 function isFavoritedBy(block, userId) {
@@ -172,10 +206,6 @@ function isFavoritedBy(block, userId) {
  * The visual builder links sources through this same modal. Its copy differs
  * and it has no warning gate, which is all `description` and `warning` are for.
  *
- * @param {Array} [suggestions] - Devices that visual blocks on the canvas need
- *   but the study hasn't linked, each `{ key, source, visualTitles }`. Listed
- *   above the linked sources, linkable one at a time or all at once through
- *   `onLinkSuggestions(list)`.
  * @param {string} [description] - Replaces the study-flavoured intro line.
  * @param {string|null} [warning] - Replaces the warning note; `null` skips the
  *   warning step and opens straight on the catalog.
@@ -185,9 +215,6 @@ export default function LinkDataSourceModal({
   user,
   sources,
   selectedSourceId,
-  suggestions = [],
-  isLinking = false,
-  onLinkSuggestions,
   onClose,
   onAddSource,
   onRemoveSource,
@@ -200,6 +227,8 @@ export default function LinkDataSourceModal({
   const [step, setStep] = useState(firstStep);
   const [search, setSearch] = useState("");
   const [filters, setFilters] = useState(() => new Set());
+  const [modalities, setModalities] = useState(() => new Set());
+  const [openGroups, setOpenGroups] = useState(() => new Set());
   const [showOutputs, setShowOutputs] = useState(false);
   const [justLinkedId, setJustLinkedId] = useState(null);
 
@@ -210,6 +239,8 @@ export default function LinkDataSourceModal({
       setStep(firstStep);
       setSearch("");
       setFilters(new Set());
+      setModalities(new Set());
+      setOpenGroups(new Set());
       setShowOutputs(false);
       setJustLinkedId(null);
     }
@@ -230,6 +261,7 @@ export default function LinkDataSourceModal({
 
   const { data } = useQuery(DATA_SOURCE_BLOCKS, { skip: !open });
   const blocks = data?.dataSourceBlocks || [];
+  useDescribedBlocks(blocks);
 
   const [manageFavorite] = useMutation(MANAGE_FAVORITE_DATA_SOURCE_BLOCKS, {
     refetchQueries: [{ query: DATA_SOURCE_BLOCKS }],
@@ -249,14 +281,22 @@ export default function LinkDataSourceModal({
     });
   };
 
-  const toggleFilter = (key) => {
-    setFilters((prev) => {
+  const toggleIn = (setter) => (key) => {
+    setter((prev) => {
       const next = new Set(prev);
       if (next.has(key)) next.delete(key);
       else next.add(key);
       return next;
     });
   };
+  const toggleFilter = toggleIn(setFilters);
+  const toggleModality = toggleIn(setModalities);
+  const toggleGroup = toggleIn(setOpenGroups);
+
+  const allModalities = useMemo(
+    () => [...new Set(blocks.flatMap((block) => [...modalitiesOf(block)]))].sort(),
+    [blocks]
+  );
 
   const filteredBlocks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -269,9 +309,13 @@ export default function LinkDataSourceModal({
         const matchesMine = byMine && block.author?.id === user?.id;
         if (!matchesOfficial && !matchesMine) return false;
       }
+      if (modalities.size) {
+        const blockModalities = modalitiesOf(block);
+        if (![...modalities].some((m) => blockModalities.has(m))) return false;
+      }
       return true;
     });
-  }, [blocks, search, filters, user]);
+  }, [blocks, search, filters, modalities, user]);
 
   if (!open) return null;
 
@@ -342,58 +386,6 @@ export default function LinkDataSourceModal({
               "Add external data sources to collect physiological data while a study is happening.",
           })}
         </p>
-
-        {suggestions.length > 0 && (
-          <div style={SECTION_STYLE}>
-            <div style={HEADER_ROW_STYLE}>
-              <p className="MH-Type-Body-Base" style={SECTION_LABEL_STYLE}>
-                {t("dataSources.needed.heading", {}, {
-                  default: "Visuals in this study need these devices",
-                })}
-              </p>
-              {suggestions.length > 1 && (
-                <Button
-                  variant="tonal"
-                  disabled={isLinking}
-                  onClick={() => onLinkSuggestions(suggestions)}
-                >
-                  {t("dataSources.needed.linkAll", {}, { default: "Link all" })}
-                </Button>
-              )}
-            </div>
-            {suggestions.map((suggestion) => (
-              <div
-                key={suggestion.key}
-                style={ROW_STYLE(
-                  "var(--MH-Theme-Neutrals-White, #FFFFFF)",
-                  "1px solid var(--MH-Theme-Neutrals-Lighter, #F3F3F3)"
-                )}
-              >
-                <div style={ROW_HEADER_STYLE}>
-                  <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-                    <p className="MH-Type-Title-Base" style={ROW_TITLE_STYLE}>
-                      {suggestion.source.label || suggestion.source.block.title}
-                    </p>
-                    <p className="MH-Type-Body-Base" style={ROW_SUBTITLE_STYLE}>
-                      {suggestion.visualTitles.join(", ")}
-                    </p>
-                  </div>
-                  <div style={ROW_ACTIONS_STYLE}>
-                    <IconButton
-                      variant="filled"
-                      tone="tertiary"
-                      icon={<LinkIcon />}
-                      ariaLabel={linkLabel}
-                      title={linkLabel}
-                      disabled={isLinking}
-                      onClick={() => onLinkSuggestions([suggestion])}
-                    />
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
 
         <div style={SECTION_STYLE}>
           <p className="MH-Type-Body-Base" style={SECTION_LABEL_STYLE}>
@@ -477,19 +469,21 @@ export default function LinkDataSourceModal({
             </span>
           </div>
           <div style={FILTERS_ROW_STYLE}>
-            <Chip
-              label={t("dataSources.linkModal.filterOfficial", {}, {
-                default: "Created by MindHive",
+            <FilterToggle
+              label={t("dataSources.linkModal.filterAuthorship", {}, {
+                default: "Created by",
               })}
-              selected={filters.has("official")}
-              onClick={() => toggleFilter("official")}
-              onClose={filters.has("official") ? () => toggleFilter("official") : undefined}
+              count={filters.size}
+              open={openGroups.has("authorship")}
+              onToggle={() => toggleGroup("authorship")}
             />
-            <Chip
-              label={t("dataSources.linkModal.filterMine", {}, { default: "Created by you" })}
-              selected={filters.has("mine")}
-              onClick={() => toggleFilter("mine")}
-              onClose={filters.has("mine") ? () => toggleFilter("mine") : undefined}
+            <FilterToggle
+              label={t("dataSources.linkModal.filterModality", {}, {
+                default: "Modality",
+              })}
+              count={modalities.size}
+              open={openGroups.has("modality")}
+              onToggle={() => toggleGroup("modality")}
             />
             <Chip
               label={t("dataSources.linkModal.filterShowOutputs", {}, {
@@ -500,6 +494,39 @@ export default function LinkDataSourceModal({
               onClose={showOutputs ? () => setShowOutputs(false) : undefined}
             />
           </div>
+          {openGroups.has("authorship") && (
+            <div style={FILTERS_ROW_STYLE}>
+              <Chip
+                label={t("dataSources.linkModal.filterOfficial", {}, {
+                  default: "Created by MindHive",
+                })}
+                selected={filters.has("official")}
+                onClick={() => toggleFilter("official")}
+                onClose={filters.has("official") ? () => toggleFilter("official") : undefined}
+              />
+              <Chip
+                label={t("dataSources.linkModal.filterMine", {}, { default: "Created by you" })}
+                selected={filters.has("mine")}
+                onClick={() => toggleFilter("mine")}
+                onClose={filters.has("mine") ? () => toggleFilter("mine") : undefined}
+              />
+            </div>
+          )}
+          {openGroups.has("modality") && (
+            <div style={FILTERS_ROW_STYLE}>
+              {allModalities.map((modality) => (
+                <Chip
+                  key={modality}
+                  label={modalityLabel(modality)}
+                  selected={modalities.has(modality)}
+                  onClick={() => toggleModality(modality)}
+                  onClose={
+                    modalities.has(modality) ? () => toggleModality(modality) : undefined
+                  }
+                />
+              ))}
+            </div>
+          )}
         </div>
 
         <div style={SECTION_STYLE}>

@@ -5,7 +5,7 @@ import { useQuery } from "@apollo/client";
 
 import { VISUAL_DATA_SOURCES } from "../../Queries/DataSourceBlock";
 import { SourceRuntime } from "../../Studies/Run/DataSources/Main";
-import { outputKey } from "../../../lib/yqOutputs";
+import { blockInputs, outputKey, useDescribedBlocks } from "../../../lib/yqOutputs";
 import {
   bindingFor,
   isStreamMappable,
@@ -27,7 +27,7 @@ export function describeSources(rows, apis) {
       streaming: !!api?.streaming,
       // Every required input connected — what the connect screen gates on.
       ready: !!api?.requiredConnected,
-      inputs: (row.block.inputs || []).map((input) => ({
+      inputs: blockInputs(row.block).map((input) => ({
         id: input.id,
         label: input.label,
         required: !!input.required,
@@ -111,6 +111,7 @@ export default function useVisualDataSources(visualId, bus, declared, bindings) 
     skip: !visualId,
   });
   const sources = useMemo(() => data?.visualDataSources || [], [data]);
+  useDescribedBlocks(sources.map((source) => source.block));
 
   const [reported, setReported] = useState({});
   const onStatus = useCallback((rowId, api) => {

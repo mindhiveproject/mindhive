@@ -8,9 +8,9 @@ import clsx from "clsx";
 import Button from "../../../../DesignSystem/Button";
 import IconButton from "../../../../DesignSystem/IconButton";
 import Checkbox from "../../../../DesignSystem/Checkbox";
-import Chip from "../../../../DesignSystem/Chip";
 import Input from "../../../../DesignSystem/Input";
-import DropdownSelect from "../../../../DesignSystem/DropdownSelect";
+import Radio from "../../../../DesignSystem/Radio";
+import Chip from "../../../../DesignSystem/Chip";
 import { ArrowDropDownIcon, CheckIcon, CloseIcon, EditIcon, LinkOffIcon } from "../../../../DesignSystem/Icons";
 
 import { STUDY_DATA_SOURCES } from "../../../../Queries/DataSourceBlock";
@@ -18,21 +18,84 @@ import {
   UPDATE_STUDY_DATA_SOURCE,
   DELETE_STUDY_DATA_SOURCE,
 } from "../../../../Mutations/DataSourceBlock";
-import { channelKey } from "../../../../../lib/yqOutputs";
+import { blockInputs, blockOutputs, channelKey } from "../../../../../lib/yqOutputs";
 
 const DEFAULT_SETTINGS = {
   viewSignal: false,
   streamToNextBlock: true,
   recordParticipantData: true,
   excludedChannels: [],
-  advanced: {},
 };
+
+// Inputs whose device is reached over a link this study has to name: an LSL
+// relay, a yq-stream peer, an Arduino's serial port or Bluetooth. What is
+// saved lands in `inputBindings[input.id].options`, laid over the block's own
+// input options when the participant connects.
+const LINK_DEVICES = new Set(["lsl", "remote", "arduino"]);
+
+// A text field that saves when it loses focus, not on every keystroke.
+function SavedInput({ value, onSave, ...props }) {
+  const [draft, setDraft] = useState(value ?? "");
+  return (
+    <Input
+      {...props}
+      value={draft}
+      onChange={setDraft}
+      onBlur={() => {
+        if (draft !== (value ?? "")) onSave(draft.trim());
+      }}
+    />
+  );
+}
+
+function ConnectionFields({ input, options, onSave, t }) {
+  if (input.device === "lsl" || input.device === "remote") {
+    const key = input.device === "lsl" ? "address" : "url";
+    return (
+      <SavedInput
+        label={input.label || input.id}
+        hint={
+          input.device === "lsl"
+            ? t("dataSources.settings.lslAddressHint", {}, {
+                default: "The LSL relay's address, on the participant's computer.",
+              })
+            : t("dataSources.settings.remoteUrlHint", {}, {
+                default: "The WebSocket address the streams are sent from.",
+              })
+        }
+        placeholder={input.device === "lsl" ? "ws://localhost:8080" : "ws://"}
+        value={options[key] ?? input.options?.[key]}
+        onSave={(next) => onSave({ [key]: next || undefined })}
+      />
+    );
+  }
+  const link = options.link ?? input.options?.link ?? "serial";
+  const choice = (value, label) => (
+    <div className="dataSourceSettingsToggle">
+      <div className="dataSourceSettingsToggleText">
+        <p>{label}</p>
+      </div>
+      <Radio
+        checked={link === value}
+        onChange={() => onSave({ link: value })}
+        ariaLabel={label}
+      />
+    </div>
+  );
+  return (
+    <div>
+      <p>{input.label || input.id}</p>
+      {choice("serial", t("dataSources.settings.linkSerial", {}, { default: "USB cable (serial)" }))}
+      {choice("bluetooth", t("dataSources.settings.linkBluetooth", {}, { default: "Bluetooth" }))}
+    </div>
+  );
+}
 
 // Every terminal channel a block produces, flattened out of its per-stream
 // shape for the Outputs chip list.
 function flattenOutputs(block) {
   const channels = [];
-  (block?.outputs || []).forEach((stream) => {
+  blockOutputs(block).forEach((stream) => {
     (stream?.channels || []).forEach((channel) => {
       channels.push({
         key: channelKey(stream, channel.index),
@@ -59,8 +122,8 @@ export default function DataSourceSettings({
   const { t } = useTranslation("builder");
   const [openSections, setOpenSections] = useState({
     general: true,
+    connection: true,
     outputs: true,
-    advanced: true,
   });
 
   // Shares the cache entry Panel/LinkModal/Main already populate for this
@@ -112,6 +175,25 @@ export default function DataSourceSettings({
     });
   };
 
+  const linkInputs = blockInputs(source.block).filter((input) =>
+    LINK_DEVICES.has(input.device)
+  );
+  const bindings = source.inputBindings || {};
+  const patchInputOptions = (inputId, patch) => {
+    const current = bindings[inputId] || {};
+    updateStudyDataSource({
+      variables: {
+        id: source.id,
+        data: {
+          inputBindings: {
+            ...bindings,
+            [inputId]: { ...current, options: { ...(current.options || {}), ...patch } },
+          },
+        },
+      },
+    });
+  };
+
   const channels = flattenOutputs(source.block);
   const excludedChannels = new Set(settings.excludedChannels || []);
   const toggleChannel = (key) => {
@@ -119,13 +201,6 @@ export default function DataSourceSettings({
     if (next.has(key)) next.delete(key);
     else next.add(key);
     patchSettings({ excludedChannels: Array.from(next) });
-  };
-
-  const advancedFields = source.block?.settingsSchema || [];
-  const getAdvancedValue = (field) =>
-    settings.advanced?.[field.key] ?? field.default ?? "";
-  const setAdvancedValue = (field, value) => {
-    patchSettings({ advanced: { ...settings.advanced, [field.key]: value } });
   };
 
   const handleDelete = async () => {
@@ -264,6 +339,34 @@ export default function DataSourceSettings({
           )}
         </section>
 
+        {linkInputs.length > 0 && (
+          <section className="dataSourceSettingsSection">
+            {sectionHeader(
+              "connection",
+              t("dataSources.settings.connection", {}, { default: "Connection" })
+            )}
+            {openSections.connection && (
+              <>
+                <p className="blockPanelMuted">
+                  {t("dataSources.settings.connectionHint", {}, {
+                    default:
+                      "Where this study's devices are reached. Their outputs appear once a device connects.",
+                  })}
+                </p>
+                {linkInputs.map((input) => (
+                  <ConnectionFields
+                    key={input.id}
+                    input={input}
+                    options={bindings[input.id]?.options || {}}
+                    onSave={(patch) => patchInputOptions(input.id, patch)}
+                    t={t}
+                  />
+                ))}
+              </>
+            )}
+          </section>
+        )}
+
         {channels.length > 0 && (
           <section className="dataSourceSettingsSection">
             {sectionHeader(
@@ -298,52 +401,6 @@ export default function DataSourceSettings({
                 </div>
               </>
             )}
-          </section>
-        )}
-
-        {advancedFields.length > 0 && (
-          <section className="dataSourceSettingsSection">
-            {sectionHeader(
-              "advanced",
-              t("dataSources.settings.advancedOptions", {}, { default: "Advanced Options" })
-            )}
-            {openSections.advanced &&
-              advancedFields.map((field) => (
-                <div key={field.key} className="dataSourceSettingsField">
-                  <p>{field.label}</p>
-                  {field.type === "boolean" ? (
-                    <Checkbox
-                      checked={getAdvancedValue(field) === true}
-                      onChange={(next) => setAdvancedValue(field, next)}
-                      ariaLabel={field.label}
-                    />
-                  ) : field.type === "select" ? (
-                    <DropdownSelect
-                      value={String(getAdvancedValue(field))}
-                      onChange={(next) => setAdvancedValue(field, next)}
-                      options={(field.options || []).map((option) => ({
-                        value: option,
-                        label: option,
-                      }))}
-                      ariaLabel={field.label}
-                    />
-                  ) : (
-                    <div className="dataSourceSettingsFieldRow">
-                      <Input
-                        type={field.type === "number" ? "number" : "text"}
-                        value={String(getAdvancedValue(field))}
-                        onChange={(next) =>
-                          setAdvancedValue(
-                            field,
-                            field.type === "number" ? Number(next) : next
-                          )
-                        }
-                      />
-                      {field.unit && <p className="blockPanelMuted">{field.unit}</p>}
-                    </div>
-                  )}
-                </div>
-              ))}
           </section>
         )}
 

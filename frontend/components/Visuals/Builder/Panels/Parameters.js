@@ -31,7 +31,7 @@ import {
   typeLabel,
 } from "../../Helpers/bindings";
 import { addParameter, keyFromName } from "../../Runtime/parametersFile";
-import { outputKey } from "../../../../lib/yqOutputs";
+import { blockOutputs, outputKey } from "../../../../lib/yqOutputs";
 
 // MH-Theme/Additional Accent — a notice is the Parameters tab talking about
 // itself, so it is painted in the tab's own hue rather than the platform's.
@@ -451,7 +451,7 @@ export function MapChip({ binding, dataSources, sourceApis, onClick }) {
   }
 
   const source = dataSources.find((row) => row.id === mapping.sourceId);
-  const output = (source?.block?.outputs || []).find(
+  const output = blockOutputs(source?.block).find(
     (entry) => outputKey(entry) === mapping.output
   );
   // A vector is named by its point; the point may be wider than the vector

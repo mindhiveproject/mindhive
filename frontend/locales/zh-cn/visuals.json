@@ -8,7 +8,6 @@
 	"addPageDescription": "页面与概览并列，用于放置会让概览显得拥挤的内容——设置步骤、参数含义，或如何解读可视化绘制的内容。",
 	"addPageTitle": "添加页面",
 	"addParameter": "添加参数",
-	"advancedOptions": "高级选项",
 	"allowMapping": "允许映射",
 	"allowMappingHelp": "允许将该参数映射到设备。否则只能使用手动控件。",
 	"alreadyMapped": "此参数已映射到某个输出。",

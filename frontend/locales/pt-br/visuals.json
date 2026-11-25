@@ -8,7 +8,6 @@
 	"addPageDescription": "As páginas ficam ao lado da visão geral, para tudo o que a sobrecarregaria: etapas de configuração, o que os parâmetros significam ou como interpretar o que a visualização desenha.",
 	"addPageTitle": "Adicionar uma página",
 	"addParameter": "Adicionar parâmetro",
-	"advancedOptions": "Opções avançadas",
 	"allowMapping": "Permitir mapeamento",
 	"allowMappingHelp": "Permite que o parâmetro seja mapeado para um dispositivo. Caso contrário, ficará limitado aos controles manuais.",
 	"alreadyMapped": "Este parâmetro já está mapeado para uma saída.",

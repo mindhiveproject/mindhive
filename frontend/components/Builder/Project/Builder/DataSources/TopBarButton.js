@@ -1,51 +1,76 @@
 "use client";
 
+import { useCallback, useRef, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import Button from "../../../../DesignSystem/Button";
-import Tooltip from "../../../../DesignSystem/Tooltip";
+import Popover from "../../../../DesignSystem/Popover";
 import { WaveformIcon } from "../../../../DesignSystem/Icons";
+
+import DataSourcesPanel from "./Panel";
 
 /**
  * The entry to the study's external data sources, in the canvas top bar next
- * to "Add a comment". What it covers and which sources are linked show in its
- * tooltip; it opens the link-a-source modal, where each source's settings are
- * also reached.
+ * to "Add a comment". It opens a popover with the linked sources and the
+ * devices the study's visuals still need; the popover's "More" button goes on
+ * to the full link-a-source modal, and each source's gear to its settings.
  */
-export default function DataSourcesTopBarButton({ sources, onOpenLink }) {
+export default function DataSourcesTopBarButton({
+  sources,
+  suggestions,
+  isLinking,
+  selectedSourceId,
+  onLinkSuggestions,
+  onOpenLink,
+  onOpenSettings,
+}) {
   const { t } = useTranslation("builder");
-
-  const summary =
-    sources.length === 0
-      ? t("dataSources.panelEmpty", {}, {
-          default: "No data sources linked to this study yet.",
-        })
-      : t(
-          "dataSources.linkedList",
-          {
-            names: sources
-              .map((source) => source.label || source.block?.title)
-              .filter(Boolean)
-              .join(", "),
-          },
-          { default: "Linked: {{names}}" }
-        );
-  const tooltip = `${t("dataSources.panelSubtitle", {}, {
-    default: "This study collects data from external devices",
-  })}\n${summary}`;
+  const anchorRef = useRef(null);
+  const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
 
   return (
-    <Tooltip content={tooltip} side="bottom">
+    <div ref={anchorRef}>
       <Button
         id="dataSourcesButton"
         type="button"
         variant="filled"
         tone="primary"
-        onClick={onOpenLink}
+        aria-expanded={open}
+        aria-haspopup="dialog"
+        onClick={() => setOpen((prev) => !prev)}
         leadingIcon={<WaveformIcon style={{ width: "20px", height: "20px" }} />}
       >
         {t("dataSources.topBarButton", {}, { default: "External datasource" })}
       </Button>
-    </Tooltip>
+      <Popover
+        open={open}
+        anchorRef={anchorRef}
+        onClose={close}
+        side="bottom"
+        align="end"
+        width={360}
+        ariaLabel={t("dataSources.panelTitle", {}, {
+          default: "External data sources",
+        })}
+      >
+        <DataSourcesPanel
+          sources={sources}
+          suggestions={suggestions}
+          isLinking={isLinking}
+          selectedSourceId={selectedSourceId}
+          onLinkSuggestions={onLinkSuggestions}
+          onOpenLink={() => {
+            close();
+            onOpenLink();
+          }}
+          onOpenSettings={(id) => {
+            close();
+            onOpenSettings(id);
+          }}
+          onClose={close}
+        />
+      </Popover>
+    </div>
   );
 }

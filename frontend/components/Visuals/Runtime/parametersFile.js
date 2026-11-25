@@ -10,6 +10,11 @@
 // A brace match is enough here, but only if it ignores braces inside strings
 // and comments — hence the small scanner rather than a regex.
 
+// A declared key: a quoted name of any shape, or an identifier. Visuals brought
+// over from YQ keep names like "Eye Blink" as their keys, because their sketches
+// read `data["Eye Blink"]`. Capture groups: double-quoted, single-quoted, bare.
+const KEY_PATTERN = `"((?:[^"\\\\]|\\\\.)*)"|'((?:[^'\\\\]|\\\\.)*)'|([A-Za-z_$][\\w$]*)`;
+
 /**
  * Finds the object literal argument of the first `declareParameters(` call.
  *
@@ -200,10 +205,9 @@ export function renameParameter(source, key, nextKey) {
   if (!range) return source;
 
   const text = inner.slice(range.start, range.end);
-  const match =
-    /^((?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*)["']?[A-Za-z_$][\w$]*["']?/.exec(
-      text
-    );
+  const match = new RegExp(
+    `^((?:\\s|\\/\\/[^\\n]*\\n|\\/\\*[\\s\\S]*?\\*\\/)*)(?:${KEY_PATTERN})`
+  ).exec(text);
   if (!match) return source;
 
   const from = innerStart + range.start + match[1].length;
@@ -268,10 +272,9 @@ export function updateParameter(source, key, patch) {
 
 /** Where the value begins in one `key: value` entry, past any comment above it. */
 function entryValueStart(entry) {
-  const match =
-    /^(?:\s|\/\/[^\n]*\n|\/\*[\s\S]*?\*\/)*["']?[A-Za-z_$][\w$]*["']?\s*:\s*/.exec(
-      entry
-    );
+  const match = new RegExp(
+    `^(?:\\s|\\/\\/[^\\n]*\\n|\\/\\*[\\s\\S]*?\\*\\/)*(?:${KEY_PATTERN})\\s*:\\s*`
+  ).exec(entry);
   return match ? match[0].length : -1;
 }
 
@@ -381,6 +384,6 @@ function topLevelKey(entry) {
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/^\s*\/\/.*$/gm, "")
     .trim();
-  const match = /^["']?([A-Za-z_$][\w$]*)["']?\s*:/.exec(withoutComments);
-  return match ? match[1] : null;
+  const match = new RegExp(`^(?:${KEY_PATTERN})\\s*:`).exec(withoutComments);
+  return match ? match[1] ?? match[2] ?? match[3] : null;
 }

@@ -15,8 +15,7 @@ export const DATA_SOURCE_BLOCKS = gql`
       requirementLabel
       isOfficial
       inputs
-      outputs
-      settingsSchema
+      graph
       version
       author {
         id
@@ -48,8 +47,6 @@ export const STUDY_DATA_SOURCES = gql`
         description
         requirementLabel
         inputs
-        outputs
-        settingsSchema
         graph
         version
         author {
@@ -83,8 +80,6 @@ export const VISUAL_DATA_SOURCES = gql`
         description
         requirementLabel
         inputs
-        outputs
-        settingsSchema
         graph
         version
         author {
