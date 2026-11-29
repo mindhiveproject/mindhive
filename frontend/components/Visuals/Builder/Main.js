@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
+import { HocuspocusProvider } from "@hocuspocus/provider";
 import { AnimatePresence, motion } from "motion/react";
 import { useRouter } from "next/router";
 import useTranslation from "next-translate/useTranslation";
@@ -24,7 +25,6 @@ import {
   CREATE_VISUAL_CODE_FILE,
   DELETE_VISUAL_CODE_FILE,
   UPDATE_VISUAL,
-  UPDATE_VISUAL_CODE_FILE,
 } from "../../Mutations/YQVisual";
 import {
   CREATE_VISUAL_DATA_SOURCE,
@@ -38,14 +38,11 @@ import {
   resolveValues,
   writeBindings,
 } from "../Helpers/bindings";
-import {
-  ENTRY_TEMPLATE,
-  PARAMETERS_TEMPLATE,
-} from "../Runtime/buildSketchDocument";
 import ParameterBus from "../Runtime/parameterBus";
 import useVisualDataSources from "../Runtime/useVisualDataSources";
 
 import TopBar from "./TopBar";
+import NavMenu from "./NavMenu";
 import Preview from "./Preview";
 import ShareModal from "./ShareModal";
 import DocumentationPanel from "./Panels/Documentation";
@@ -53,7 +50,10 @@ import DataSourcesPanel from "./Panels/DataSources";
 import ParametersPanel from "./Panels/Parameters";
 import ParameterDetailPanel from "./Panels/ParameterDetail";
 import DataSourceSettingsPanel from "./Panels/DataSourceSettings";
+import StreamMappingPanel from "./Panels/StreamMapping";
 import CodePanel from "./Panels/Code";
+import { replaceText } from "./textBinding";
+import { collabWsUrl } from "../../../config";
 import SettingsPanel from "./Panels/Settings";
 
 const TABS = [
@@ -62,6 +62,57 @@ const TABS = [
   { id: "parameters", label: "Parameters", icon: <TuneIcon /> },
   { id: "code", label: "Code", icon: <CodeIcon /> },
   { id: "settings", label: "Settings", icon: <SettingsIcon /> },
+];
+
+// The same panels as TABS, laid out for the vertical menu: grouped, in the
+// order an author works through them, each with a line on what it is for.
+const NAV_GROUPS = [
+  {
+    id: "visualSettings",
+    label: "Visual Settings",
+    items: [
+      {
+        id: "parameters",
+        label: "Parameters",
+        description:
+          "Control the visual with your data.",
+        icon: <TuneIcon />,
+      },
+      {
+        id: "code",
+        label: "Code",
+        description: "Edit the code from scratch or import other examples.",
+        icon: <CodeIcon />,
+      },
+      {
+        id: "documentation",
+        label: "Documentation",
+        description:
+          "Read the default tutorials, take notes, or create your own guides.",
+        icon: <DescriptionIcon />,
+      },
+      {
+        id: "settings",
+        label: "Settings",
+        description: "Change the name, description, or sharing settings.",
+        icon: <SettingsIcon />,
+      },
+    ],
+  },
+  {
+    id: "inputs",
+    label: "Inputs",
+    items: [
+      {
+        id: "dataSource",
+        labelKey: "dataSources",
+        label: "Data Sources",
+        description:
+          "Connect to various devices and map your parameters to realtime data.",
+        icon: <WaveformIcon />,
+      },
+    ],
+  },
 ];
 
 // Viewport units rather than 100%: nothing between here and <body> carries a
@@ -94,6 +145,14 @@ const BODY_STYLE = {
   padding: "0 16px 16px",
   boxSizing: "border-box",
 };
+
+// Without the Navbar above, the body opens the channel under the top bar
+// itself: 8px on top of the top bar's own 8, to match the 16px sides.
+const VERTICAL_BODY_STYLE = { ...BODY_STYLE, paddingTop: 8 };
+
+// SplitPane's gutter, so the menu sits as far from the work panel as the work
+// panel does from the preview.
+const NAV_MENU_GAP = 12;
 
 // Wide enough for the 24px chevron with the panel's own 12px of breathing room
 // either side. No gap of its own: the split's divider stays where it was when
@@ -199,7 +258,6 @@ export default function VisualBuilder({ query, user }) {
 
   const [updateVisual] = useMutation(UPDATE_VISUAL);
   const [createCodeFile] = useMutation(CREATE_VISUAL_CODE_FILE);
-  const [updateCodeFile] = useMutation(UPDATE_VISUAL_CODE_FILE);
   const [deleteCodeFile] = useMutation(DELETE_VISUAL_CODE_FILE);
   const [createDataSource] = useMutation(CREATE_VISUAL_DATA_SOURCE);
   const [deleteDataSource] = useMutation(DELETE_VISUAL_DATA_SOURCE);
@@ -211,6 +269,10 @@ export default function VisualBuilder({ query, user }) {
       !!visual?.collaborators?.some((c) => c.id === user.id));
 
   const [tab, setTab] = useState("parameters");
+  // Vertical menu by default while the two layouts are being compared;
+  // `?nav=tabs` brings back the horizontal Navbar.
+  const verticalNav = query?.nav !== "tabs";
+  const [menuOpen, setMenuOpen] = useState(true);
   const [detailPanel, setDetailPanel] = useState(null);
   const [focusFileId, setFocusFileId] = useState(null);
   const [previewVisible, setPreviewVisible] = useState(true);
@@ -235,8 +297,7 @@ export default function VisualBuilder({ query, user }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [settingsDirty]);
 
-  // Local drafts of the code files. The server copy is the source of truth on
-  // load; from then on this is, until the debounced save catches up.
+  // The code files, with their content as it stands in the room.
   const [files, setFiles] = useState([]);
   const [runFiles, setRunFiles] = useState([]);
   const [declared, setDeclared] = useState({});
@@ -260,7 +321,6 @@ export default function VisualBuilder({ query, user }) {
   // Preview can be hidden entirely.
   const [logs, setLogs] = useState([]);
 
-  const seededRef = useRef(false);
   const saveTimers = useRef({});
 
   // ── Load ───────────────────────────────────────────────────────────────────
@@ -273,98 +333,63 @@ export default function VisualBuilder({ query, user }) {
     setBindings(readBindings(visual.parameters).bindings);
   }, [visual?.id]);
 
+  // The visual's collaboration room. Every code file is a Y.Text in it, which
+  // the collab server seeds from the file's row when the room loads and writes
+  // back to it on store — the rows are never saved from here. YQ edits the
+  // same texts.
+  const [room, setRoom] = useState(null);
   useEffect(() => {
-    if (!visual) return;
-    if (visual.codeFiles?.length) {
-      const ordered = [...visual.codeFiles].sort((a, b) => a.order - b.order);
-      setFiles(ordered);
-      setRunFiles(ordered);
-      return;
+    if (!visualId) return undefined;
+    const provider = new HocuspocusProvider({
+      url: collabWsUrl,
+      name: `visual:${visualId}`,
+      // Auth travels with the session cookie on the WS upgrade — no token needed.
+      token: "",
+      onSynced: () => setRoom(provider),
+    });
+    return () => {
+      provider.destroy();
+      setRoom(null);
+    };
+  }, [visualId]);
+
+  const fileText = useCallback(
+    (fileId) => room.document.getText(`file:${fileId}`),
+    [room]
+  );
+
+  const fileRows = useMemo(
+    () => [...(visual?.codeFiles || [])].sort((a, b) => a.order - b.order),
+    [visual?.codeFiles]
+  );
+
+  // The rows say which files exist; the room holds what is in them.
+  useEffect(() => {
+    if (!room) return undefined;
+    // A YQ-era visual is given its files as its room loads, after this query
+    // already ran.
+    if (fileRows.length === 0) {
+      refetch().catch(() => {});
+      return undefined;
     }
-    // Never seed off a cache-only render. Creating a file doesn't write into
-    // this query's cached `codeFiles`, so a remount would read the stale empty
-    // list and seed a *second* parameters.js and sketch.js. Waiting for the
-    // network response is what makes "this visual has no files" trustworthy.
-    if (loading || !canEdit || seededRef.current) return;
-    seededRef.current = true;
-    seedFiles();
-  }, [visual?.id, visual?.codeFiles?.length, canEdit, loading]);
-
-  /**
-   * A visual with no child files is either brand new or a YQ-era one whose
-   * source still lives in the `code` file field. Adopt the legacy blob when
-   * there is one so nothing has to be migrated ahead of time, and start from
-   * the templates otherwise.
-   */
-  async function seedFiles() {
-    let entryContent = ENTRY_TEMPLATE;
-    if (visual.code?.url) {
-      try {
-        const response = await fetch(visual.code.url);
-        if (response.ok) entryContent = await response.text();
-      } catch (e) {
-        // Unreachable storage shouldn't stop the editor opening.
-      }
-    }
-
-    const created = await Promise.all([
-      createCodeFile({
-        variables: {
-          data: {
-            visual: { connect: { id: visual.id } },
-            name: "parameters.js",
-            language: "javascript",
-            role: "parameters",
-            order: 0,
-            content: PARAMETERS_TEMPLATE,
-          },
-        },
-      }),
-      createCodeFile({
-        variables: {
-          data: {
-            visual: { connect: { id: visual.id } },
-            name: "sketch.js",
-            language: "javascript",
-            role: "entry",
-            order: 1,
-            content: entryContent,
-          },
-        },
-      }),
-    ]);
-
-    const seeded = created
-      .map((result) => result.data?.createVisualCodeFile)
-      .filter(Boolean);
-    setFiles(seeded);
-    setRunFiles(seeded);
-    // Leave the cache holding the files that now exist, so nothing downstream
-    // reads this visual as empty again.
-    refetch().catch(() => {});
-  }
+    const texts = fileRows.map((row) => fileText(row.id));
+    const snapshot = () =>
+      fileRows.map((row, i) => ({ ...row, content: texts[i].toString() }));
+    const read = () => setFiles(snapshot());
+    read();
+    // The first run shouldn't wait out the run debounce.
+    setRunFiles(snapshot());
+    texts.forEach((text) => text.observe(read));
+    return () => texts.forEach((text) => text.unobserve(read));
+  }, [room, fileRows, fileText, refetch]);
 
   // ── Editing ────────────────────────────────────────────────────────────────
 
+  // Whole-file edits, like the Parameters tab rewriting the declaration. The
+  // Code tab binds its editor to the text directly.
   const updateFile = useCallback(
-    (fileId, content) => {
-      setFiles((current) =>
-        current.map((file) =>
-          file.id === fileId ? { ...file, content } : file
-        )
-      );
-
-      clearTimeout(saveTimers.current[fileId]);
-      saveTimers.current[fileId] = setTimeout(() => {
-        updateCodeFile({
-          variables: {
-            data: { content, lastTimeEdited: new Date().toISOString() },
-            id: fileId,
-          },
-        }).catch(() => {});
-      }, SAVE_DEBOUNCE_MS);
-    },
-    [updateCodeFile]
+    (fileId, content) => replaceText(fileText(fileId), content),
+    [fileText]
   );
 
   /**
@@ -393,20 +418,22 @@ export default function VisualBuilder({ query, user }) {
         },
       });
 
-      const file = created?.createVisualCodeFile;
-      if (file) setFiles((current) => [...current, file]);
-      return file;
+      // The room effect follows the rows, so the new file comes in with them.
+      await refetch().catch(() => {});
+      return created?.createVisualCodeFile;
     },
-    [createCodeFile, files, visualId]
+    [createCodeFile, files, visualId, refetch]
   );
 
   const removeFile = useCallback(
     (fileId) => {
-      clearTimeout(saveTimers.current[fileId]);
       setFiles((current) => current.filter((file) => file.id !== fileId));
-      deleteCodeFile({ variables: { id: fileId } }).catch(() => {});
+      // Its text stays in the room, orphaned; nothing reads it once the row is gone.
+      deleteCodeFile({ variables: { id: fileId } })
+        .then(() => refetch())
+        .catch(() => {});
     },
-    [deleteCodeFile]
+    [deleteCodeFile, refetch]
   );
 
   // Hand the settled files to the frame, separately from the ones being typed
@@ -478,6 +505,16 @@ export default function VisualBuilder({ query, user }) {
     );
   }, []);
 
+  // A renamed parameter keeps its mapping and settings: the binding moves to
+  // the new key along with the declaration.
+  const renameBinding = useCallback((from, to) => {
+    setBindings((current) => {
+      const { [from]: moved, ...rest } = current;
+      return moved ? { ...rest, [to]: moved } : rest;
+    });
+    bindingsDirty.current = true;
+  }, []);
+
   // Whether the people a visual is shared with see its documentation at all.
   // Lives on the visual rather than in the Yjs room: it is a sharing decision,
   // not part of the text, and the Settings tab writes the same field.
@@ -517,6 +554,11 @@ export default function VisualBuilder({ query, user }) {
 
   const openPanel = useCallback((panel) => setDetailPanel(panel), []);
   const closePanel = useCallback(() => setDetailPanel(null), []);
+
+  // The detail panel belongs to the tab it was opened from: a parameter's
+  // mapping beside the Data Source list, or a stream's beside Parameters, would
+  // be pointing at something that is no longer on screen.
+  useEffect(() => setDetailPanel(null), [tab]);
 
   // ── Data sources ───────────────────────────────────────────────────────────
 
@@ -626,6 +668,7 @@ export default function VisualBuilder({ query, user }) {
       canEdit,
       user,
       files,
+      fileText,
       updateFile,
       addFile,
       removeFile,
@@ -634,6 +677,7 @@ export default function VisualBuilder({ query, user }) {
       declarationWarnings,
       bindings,
       updateBinding,
+      renameBinding,
       setDocsVisible,
       bus,
       dataSources,
@@ -648,6 +692,7 @@ export default function VisualBuilder({ query, user }) {
       // can show itself as the selected one.
       detailKey: detailPanel?.paramKey ?? null,
       detailSourceId: detailPanel?.sourceId ?? null,
+      detailStream: detailPanel?.stream ?? null,
       revealFile,
       focusFileId,
       logs,
@@ -658,6 +703,7 @@ export default function VisualBuilder({ query, user }) {
       canEdit,
       user,
       files,
+      fileText,
       updateFile,
       addFile,
       removeFile,
@@ -666,6 +712,7 @@ export default function VisualBuilder({ query, user }) {
       declarationWarnings,
       bindings,
       updateBinding,
+      renameBinding,
       setDocsVisible,
       bus,
       dataSources,
@@ -712,30 +759,48 @@ export default function VisualBuilder({ query, user }) {
       <div className="Visuals-Builder" style={SHELL_STYLE}>
         <TopBar
           title={visual.title}
-          onShare={() => setShareOpen(true)}
           onBack={(event) => {
             // The link navigates on its own when there is nothing to lose.
             if (!settingsDirty) return;
             event.preventDefault();
             leaveUnlessDirty(() => router.push("/dashboard/develop/visuals"));
           }}
-        />
+        >
+          <Button variant="filled" onClick={() => setShareOpen(true)}>
+            {t("share", "Share")}
+          </Button>
+        </TopBar>
 
-        <Navbar style={NAVBAR_STYLE}>
-          {TABS.map((entry) => (
-            <NavbarItem
-              key={entry.id}
-              leadingIcon={entry.icon}
-              selected={tab === entry.id}
-              onClick={() => leaveUnlessDirty(() => setTab(entry.id))}
-            >
-              {t(entry.id, entry.label)}
-            </NavbarItem>
-          ))}
-        </Navbar>
+        {verticalNav ? null : (
+          <Navbar style={NAVBAR_STYLE}>
+            {TABS.map((entry) => (
+              <NavbarItem
+                key={entry.id}
+                leadingIcon={entry.icon}
+                selected={tab === entry.id}
+                onClick={() => leaveUnlessDirty(() => setTab(entry.id))}
+              >
+                {t(entry.id, entry.label)}
+              </NavbarItem>
+            ))}
+          </Navbar>
+        )}
 
-        <div style={BODY_STYLE}>
+        <div style={verticalNav ? VERTICAL_BODY_STYLE : BODY_STYLE}>
           <style dangerouslySetInnerHTML={{ __html: RAIL_HOVER_STYLE }} />
+
+          {/* The margin is the split's gutter: menu, work and preview sit
+              equally apart, three panels in a row. */}
+          {verticalNav ? (
+            <NavMenu
+              groups={NAV_GROUPS}
+              selected={tab}
+              collapsed={!menuOpen}
+              onSelect={(id) => leaveUnlessDirty(() => setTab(id))}
+              onToggle={() => setMenuOpen((open) => !open)}
+              style={{ marginRight: NAV_MENU_GAP }}
+            />
+          ) : null}
           <SplitPane
             style={{ flex: "1 1 0%", minWidth: 0 }}
             collapsed={!previewVisible}
@@ -756,12 +821,16 @@ export default function VisualBuilder({ query, user }) {
                       exit={{ flexGrow: 0, marginLeft: 0 }}
                       transition={COLLAPSE_TRANSITION}
                     >
-                      {detailPanel.sourceId ? (
+                      {detailPanel.stream ? (
+                        <StreamMappingPanel stream={detailPanel.stream} />
+                      ) : detailPanel.sourceId ? (
                         <DataSourceSettingsPanel sourceId={detailPanel.sourceId} />
                       ) : (
                         <ParameterDetailPanel
+                          key={detailPanel.paramKey}
                           paramKey={detailPanel.paramKey}
                           initialTab={detailPanel.initialTab}
+                          focusName={detailPanel.focusName}
                         />
                       )}
                     </motion.div>

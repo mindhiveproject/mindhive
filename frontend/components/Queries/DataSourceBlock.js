@@ -15,8 +15,7 @@ export const DATA_SOURCE_BLOCKS = gql`
       requirementLabel
       isOfficial
       inputs
-      outputs
-      settingsSchema
+      graph
       version
       author {
         id
@@ -48,8 +47,6 @@ export const STUDY_DATA_SOURCES = gql`
         description
         requirementLabel
         inputs
-        outputs
-        settingsSchema
         graph
         version
         author {
@@ -83,8 +80,6 @@ export const VISUAL_DATA_SOURCES = gql`
         description
         requirementLabel
         inputs
-        outputs
-        settingsSchema
         graph
         version
         author {
@@ -92,6 +87,30 @@ export const VISUAL_DATA_SOURCES = gql`
         }
         favoritedBy {
           id
+        }
+      }
+    }
+  }
+`;
+
+// The devices the visual tasks on a study's canvas read from, so the study's
+// data sources panel can suggest linking the ones the study is missing.
+export const STUDY_VISUAL_DEVICES = gql`
+  query STUDY_VISUAL_DEVICES($taskIds: [ID!]) {
+    tasks(where: { id: { in: $taskIds }, runtimeType: { equals: P5 } }) {
+      id
+      visual {
+        id
+        title
+        dataSources(orderBy: [{ order: asc }]) {
+          id
+          label
+          inputBindings
+          block {
+            id
+            title
+            requirementLabel
+          }
         }
       }
     }

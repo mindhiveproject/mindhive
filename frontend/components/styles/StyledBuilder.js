@@ -848,21 +848,6 @@ export const StyledCanvasBuilder = styled.div`
       gap: 4px;
     }
 
-    .dataSourceSettingsField {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-
-    .dataSourceSettingsFieldRow {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      p {
-        flex-shrink: 0;
-      }
-    }
-
     .studyFlow {
       margin: 0;
       padding: 0;

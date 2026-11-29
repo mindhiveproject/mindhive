@@ -45,6 +45,7 @@ export default function Card({
   search,
   componentType,
   isSurveyBuilder = false,
+  children,
   version,
   onDelete,
   isCanvasLocked = false,
@@ -139,6 +140,7 @@ export default function Card({
                 <p className="blockCardHint">{usageLabel}</p>
               </div>
             )}
+            {children}
           </div>
           <div className="blockCardActions">
             {version?.unused && onDelete && (

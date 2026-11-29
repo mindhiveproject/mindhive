@@ -20,6 +20,7 @@ import {
 } from "../../../DesignSystem/Icons";
 import Panel from "../Panel";
 import { useVisualBuilder } from "../../Context/VisualBuilderContext";
+import { bindEditorToText } from "../textBinding";
 
 const STRIP_STYLE = {
   display: "flex",
@@ -115,11 +116,29 @@ const LOG_STYLE = {
  * reachable and editable — but the file an author opens the tab to work on is
  * the sketch.
  */
+/** The editor bound to one file's Y.Text, so collaborators edit it live. */
+function CollaborativeEditor({ text, readOnly }) {
+  const unbind = useRef(null);
+  useEffect(() => () => unbind.current?.(), []);
+
+  return (
+    <MonacoEditor
+      language="javascript"
+      height="100%"
+      readOnly={readOnly}
+      options={EDITOR_OPTIONS}
+      onMount={(editor) => {
+        unbind.current = bindEditorToText(text, editor);
+      }}
+    />
+  );
+}
+
 export default function CodePanel() {
   const { t } = useTranslation("visuals");
   const {
     files,
-    updateFile,
+    fileText,
     addFile,
     removeFile,
     canEdit,
@@ -277,14 +296,10 @@ export default function CodePanel() {
         ) : null}
       </div>
       <div style={EDITOR_WRAP_STYLE}>
-        <MonacoEditor
+        <CollaborativeEditor
           key={selected.id}
-          language="javascript"
-          height="100%"
-          value={selected.content || ""}
+          text={fileText(selected.id)}
           readOnly={!canEdit}
-          options={EDITOR_OPTIONS}
-          onChange={(next) => canEdit && updateFile(selected.id, next ?? "")}
         />
       </div>
 

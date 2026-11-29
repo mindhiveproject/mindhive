@@ -109,7 +109,7 @@ export default function P5Frame({
     }
 
     async function connect(frameWindow) {
-      const { PostMessageTransport } = await import("yq-data");
+      const { PostMessageTransport } = await import("@mindhive_science/yq-data");
       if (cancelled) return;
 
       const channel = new MessageChannel();

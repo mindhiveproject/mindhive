@@ -18,6 +18,24 @@ if (typeof window !== "undefined") {
   loader.config({
     paths: { vs: `${window.location.origin}${MONACO_VS_PATH}` },
   });
+
+  // Safari only: Monaco's clipboard service hands `navigator.clipboard.write` a
+  // pending promise on every click and keydown, then cancels the previous one.
+  // Nothing catches that rejection, so it surfaces as an unhandled "Canceled"
+  // that means nothing — and Next's dev overlay shows it as a crash. The listener
+  // lives at module level because Monaco's own outlives the editor. Capture, so
+  // it runs ahead of the overlay's listener, which ignores `preventDefault`.
+  window.addEventListener(
+    "unhandledrejection",
+    (event) => {
+      const { reason } = event;
+      if (reason?.name !== "Canceled") return;
+      if (!reason.stack?.includes(MONACO_VS_PATH)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
 }
 
 const DATA_JOURNAL_MONACO_THEME = "mindhiveDataJournal";
@@ -115,6 +133,9 @@ export default function MonacoPythonEditor({
   // JavaScript in a full-height pane, so language and editor options differ.
   language = "python",
   options: optionOverrides,
+  // Leave `value` undefined and bind the editor here for a collaborative file:
+  // a controlled value lagging a keystroke behind would overwrite it.
+  onMount,
 }) {
   const beforeMount = useCallback((monaco) => {
     // Monaco's AMD loader leaves a global `define` with `define.amd` set, so
@@ -172,6 +193,7 @@ export default function MonacoPythonEditor({
         onChange={onChange}
         options={options}
         beforeMount={beforeMount}
+        onMount={onMount}
         loading={monacoInitLoadingPlaceholder(height)}
       />
     </div>

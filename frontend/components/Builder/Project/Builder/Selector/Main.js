@@ -22,6 +22,7 @@ import Card from "./Blocks/Card";
 import BlocksLoading from "./Blocks/Loading";
 import StudyCard from "./Templates/StudyCard";
 import StudyFlowPointerCard from "./StudyFlowPointerCard";
+import VisualBlocks from "./Visuals/Main";
 
 const SURVEY_BUILDER_SLUG = "survey-builder";
 
@@ -50,6 +51,14 @@ const TYPE_FILTERS = [
   },
 ];
 
+// Visuals as study steps are still in development, so admins only. They are
+// queried by their own component, so their chip has no count.
+const VISUALS_FILTER = {
+  value: "VISUALS",
+  labelKey: "selector.visuals.title",
+  label: "Visuals",
+};
+
 const DESCRIPTIONS = {
   TASK: {
     key: "selector.tasks.description",
@@ -69,6 +78,11 @@ const DESCRIPTIONS = {
   TEMPLATES: {
     key: "selector.templates.description",
     default: "Use the flows from MindHive featured studies",
+  },
+  VISUALS: {
+    key: "selector.visuals.description",
+    default:
+      "Want participants to <strong>see their own data</strong> as part of the study? Add a visual that reacts to the devices linked to your study",
   },
 };
 
@@ -100,6 +114,9 @@ export default function ComponentSelector({
   const [search, setSearch] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const [activeType, setActiveType] = useState("ALL");
+  const isAdmin = !!user?.permissions?.some((p) => p?.name === "ADMIN");
+  const typeFilters = isAdmin ? [...TYPE_FILTERS, VISUALS_FILTER] : TYPE_FILTERS;
+  const isVisuals = activeType === "VISUALS";
 
   // Students only: what their classes hide from the bank.
   const hiddenTaskIds = useHiddenTaskIds();
@@ -283,8 +300,10 @@ export default function ComponentSelector({
       ? listItems
       : listItems.filter((item) => item?.taskType === activeType);
   const sortedItems = [...visibleItems].sort(byTitle);
-  const showTemplates = activeType === "ALL" || activeType === "TEMPLATES";
+  const showTemplates =
+    !isVisuals && (activeType === "ALL" || activeType === "TEMPLATES");
   const showSurveyBuilder =
+    !isVisuals &&
     !!surveyBuilder &&
     !versionsOnly &&
     (activeType === "ALL" || activeType === "SURVEY") &&
@@ -298,6 +317,7 @@ export default function ComponentSelector({
     (showTemplates && templatesLoading && !templatesData);
 
   const isEmpty =
+    !isVisuals &&
     !sortedItems.length &&
     !(showTemplates && templates.length) &&
     !showSurveyBuilder;
@@ -380,7 +400,7 @@ export default function ComponentSelector({
             }
           )}
         >
-          {TYPE_FILTERS.map((filter) => {
+          {typeFilters.map((filter) => {
             const isSelected = activeType === filter.value;
             const label =
               filter.value === "ALL"
@@ -389,7 +409,11 @@ export default function ComponentSelector({
             return (
               <Chip
                 key={filter.value}
-                label={`${label} (${counts[filter.value] ?? 0})`}
+                label={
+                  filter.value in counts
+                    ? `${label} (${counts[filter.value]})`
+                    : label
+                }
                 selected={isSelected}
                 onClick={() => setActiveType(filter.value)}
                 // The active non-default chip clears back to "All", as on the
@@ -417,7 +441,17 @@ export default function ComponentSelector({
             <BlocksLoading />
           ) : (
             <>
-              {activeType !== "TEMPLATES" && (
+              {isVisuals && (
+                <VisualBlocks
+                  user={user}
+                  createdBy={favoritesOnly ? "favorite" : "anyone"}
+                  search={search}
+                  addFunctions={addFunctions}
+                  isCanvasLocked={isCanvasLocked}
+                />
+              )}
+
+              {!isVisuals && activeType !== "TEMPLATES" && (
                 <div>
                   {sortedItems.map((item) =>
                     item.isDesignPointer ? (

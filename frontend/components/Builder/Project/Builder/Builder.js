@@ -258,6 +258,9 @@ export default function Builder({
   }
 
   const needsStartingPoint = !!canvas?.isReady && !canvas.hasStartingPoint();
+  // Blocks on the canvas; the data sources panel suggests the devices their
+  // visuals need.
+  const canvasTaskIds = canvas?.getTaskIds?.() || [];
 
   return (
     <StyledCanvasBuilder>
@@ -412,6 +415,7 @@ export default function Builder({
                 <DataSources
                   study={study}
                   user={user}
+                  canvasTaskIds={canvasTaskIds}
                   dataSourceSettingsId={dataSourceSettingsId}
                   onOpenSettings={openDataSourceSettings}
                 />

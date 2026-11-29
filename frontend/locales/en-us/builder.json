@@ -1363,6 +1363,7 @@
 		"favoriteAddLabel": "Add to favorites",
 		"favoriteRemoveLabel": "Remove from favorites",
 		"linkLabel": "Link",
+		"linkedLabel": "Linked",
 		"linkedList": "Linked: {{names}}",
 		"linkModal": {
 			"catalogEmpty": "No data sources match your search.",
@@ -1370,7 +1371,9 @@
 			"close": "Close",
 			"continue": "Continue",
 			"description": "Add external data sources to collect physiological data while a study is happening.",
+			"filterAuthorship": "Created by",
 			"filterMine": "Created by you",
+			"filterModality": "Modality",
 			"filterOfficial": "Created by MindHive",
 			"filterShowOutputs": "Show Outputs",
 			"linkedHeading": "Linked Data Sources",
@@ -1380,12 +1383,15 @@
 			"warning": "Proceed only if you know what you're doing or if you need external data sources in your study."
 		},
 		"more": "More",
+		"needed": {
+			"heading": "Visuals in this study need these devices",
+			"linkAll": "Link all"
+		},
 		"panelEmpty": "No data sources linked to this study yet.",
 		"panelSubtitle": "This study collects data from external devices",
 		"panelTitle": "External data sources",
 		"topBarButton": "External datasource",
 		"settings": {
-			"advancedOptions": "Advanced Options",
 			"close": "Close",
 			"confirmUnlink": "Unlink this data source from the study?",
 			"copyAndEdit": "Copy & Edit",
@@ -1396,6 +1402,12 @@
 			"notFound": "This data source is no longer linked to the study.",
 			"outputs": "Outputs",
 			"outputsHint": "Review the outputs of the device and filter out the ones you won't be using.",
+			"connection": "Connection",
+			"connectionHint": "Where this study's devices are reached. Their outputs appear once a device connects.",
+			"lslAddressHint": "The LSL relay's address, on the participant's computer.",
+			"remoteUrlHint": "The WebSocket address the streams are sent from.",
+			"linkSerial": "USB cable (serial)",
+			"linkBluetooth": "Bluetooth",
 			"recordParticipantData": "Record participant data",
 			"recordParticipantDataHint": "Save the device's output as part of your dataset.",
 			"streamToNextBlock": "Stream the output to the next block",
@@ -2503,6 +2515,11 @@
 	},
 	"selector": {
 		"loadingBlocks": "Loading blocks…",
+		"visuals": {
+			"description": "Want participants to <strong>see their own data</strong> as part of the study? Add a visual that reacts to the devices linked to your study",
+			"empty": "No visuals to show.",
+			"title": "Visuals"
+		},
 		"addBlockAria": "Add block",
 		"lockedAddHint": "This study is locked. Ask your teacher to reopen it to add blocks.",
 		"addFavoriteAria": "Add to favorites",
@@ -2996,6 +3013,12 @@
 		"saving": "Saving…"
 	},
 	"viewer": {
+		"devices": "Devices",
+		"devicesLinked": "Every device this visual reads from is linked to your study.",
+		"devicesToLink": "This visual reacts to data from these devices. Link them to your study so participants connect them before the study starts.",
+		"deviceLinked": "Linked",
+		"linkAllDevices": "Link all",
+		"linkDevice": "Link to study",
 		"afterParticipation": "What participants see after taking the {{taskType}}",
 		"aggregateVariables": "Aggregate Variables",
 		"aggregateVariablesDesc": "These data are automatically written to a csv file upon completion of the {{taskType}}",

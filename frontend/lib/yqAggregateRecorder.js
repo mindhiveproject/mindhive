@@ -4,7 +4,7 @@
 // accumulators and discarded, so the most this holds for a stream is a handful
 // of numbers per channel — that is the whole point: raw physiological data
 // never leaves the participant's browser, and only mean/sd/min/max/n reach the
-// server. It aggregates whatever the graph's recorded nodes emit, processed or
+// server. It aggregates whatever the graph's outputs emit, processed or
 // not (band power in, band power aggregated).
 //
 // Two windows are accumulated from the same packets: one per study step, reset
@@ -23,7 +23,7 @@
 // participant-facing preview UI, the latter has no wiring yet (see
 // Studies/Run/DataSources/Main.js).
 
-import { channelKey, findOutput } from "./yqOutputs";
+import { blockGraph, blockInputs, channelKey, findOutput, outputsFrom } from "./yqOutputs";
 
 // Welford's online algorithm, rather than summing squares: a session can run
 // for an hour at 256 Hz and this stays stable across that many updates.
@@ -197,20 +197,21 @@ export default class AggregateRecorder {
     // runner reloads between tasks, the step never changes again within this
     // recorder's life, so nothing would ever open a step window.
     this.stepId = stepId;
-    const { Pipeline, getChannelCount, isCategorical } = await import("yq-data");
+    const { Pipeline, getChannelCount, isCategorical } = await import("@mindhive_science/yq-data");
     this.getChannelCount = getChannelCount;
     this.isCategorical = isCategorical;
 
     this.sources = studyDataSources
       .filter((row) => row.settings?.recordParticipantData !== false)
       .map((row) => {
-        const pipeline = new Pipeline(row.block.graph);
-        const blockInputs = row.block.inputs || [];
+        const graph = blockGraph(row.block);
+        const pipeline = new Pipeline(graph);
+        const inputs = blockInputs(row.block);
         const rowReceivers = receivers[row.id] || {};
 
-        blockInputs.forEach((input) => {
+        inputs.forEach((input) => {
           const receiver = rowReceivers[input.id];
-          // Keyed by the input's own id, not its receiver type — see the
+          // Keyed by the input's own id, not its device type — see the
           // matching note in useSourceRuntime.js's connect().
           if (receiver) pipeline.attachReceiver(input.id, receiver);
         });
@@ -220,8 +221,13 @@ export default class AggregateRecorder {
           blockSlug: row.block.slug,
           label: row.label || row.block.title,
           scope: row.scope,
-          blockInputs,
-          outputs: row.block.outputs || [],
+          blockInputs: inputs,
+          graph,
+          // What the graph describes; re-read when a stream it did not know arrives.
+          outputs: outputsFrom(graph, pipeline.describe()),
+          // Stream IDs already looked up in the live pipeline, so a stream the
+          // block leaves out on purpose (a face mesh) is checked only once.
+          looked: new Set(),
           excludedChannels: new Set(row.settings?.excludedChannels || []),
           pipeline,
           session: newWindow(null),
@@ -232,10 +238,9 @@ export default class AggregateRecorder {
 
     this.sources.forEach((source) => {
       source.pipeline.start();
-      // recordTargets() resolves the graph's own `record` selection to
-      // observables — the nodes the block author marked as captured. Anything
-      // not named there is processed and shown but never aggregated.
-      for (const [nodeId, output] of source.pipeline.recordTargets()) {
+      // The graph's outputs: what `graph.outputs` names, or its terminal
+      // nodes. Anything else is processed and shown but never aggregated.
+      for (const [nodeId, output] of source.pipeline.outputs) {
         source.subscriptions.push(
           output.subscribe((packet) => this.capture(source, packet, nodeId))
         );
@@ -268,7 +273,19 @@ export default class AggregateRecorder {
       return;
     }
     const channelCount = this.getChannelCount(packet);
-    const declared = findOutput(source.outputs, nodeId, packet);
+    let declared = findOutput(source.outputs, nodeId, packet);
+    // A source that only announced itself on connect (LSL, Arduino, a remote
+    // peer) was not described when this started; the pipeline describes it now.
+    const streamID = packet.metadata?.streamID;
+    if (!declared && !source.looked.has(streamID)) {
+      source.looked.add(streamID);
+      source.outputs = outputsFrom(source.graph, source.pipeline.describe());
+      declared = findOutput(source.outputs, nodeId, packet);
+    }
+    // A receiver can publish streams the block never declared — the face
+    // landmarker's mesh, which only exists for the preview overlay. Those are
+    // not part of what a study collects.
+    if (!declared) return;
     foldPacket(source.session, packet, channelCount, source.excludedChannels, declared);
     foldPacket(source.step, packet, channelCount, source.excludedChannels, declared);
   }
