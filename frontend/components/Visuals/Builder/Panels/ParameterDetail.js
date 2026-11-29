@@ -25,7 +25,6 @@ import {
   KIND_LABELS,
   bindingFor,
   pointsFor,
-  isNumeric,
   isStreamMappable,
   mappedChannels,
   isWholeNumber,
@@ -160,7 +159,7 @@ const FROM_CODE_STYLE = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: 8,
-  font: "var(--MH-Type-Body-Small)",
+  font: "var(--MH-Type-Body-Base)",
   color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
 };
 
@@ -345,7 +344,9 @@ export default function ParameterDetailPanel({ paramKey, initialTab, focusName }
       normalize: draft.normalize,
       clamp: draft.clamp,
       allowMapping: draft.allowMapping,
-      rangeOverride: min === null && max === null ? null : { min, max },
+      // The range belongs to normalizing: without it, nothing is kept to linger.
+      rangeOverride:
+        !draft.normalize || (min === null && max === null) ? null : { min, max },
     };
 
     const declarationPatch = { ...fields };
@@ -497,16 +498,18 @@ export default function ParameterDetailPanel({ paramKey, initialTab, focusName }
                   />
                 </div>
               ) : null}
-              <ValueControl
-                label={t("defaultValue", "Default Value")}
-                declaration={shown}
-                binding={EMPTY_BINDING}
-                value={shown.default}
-                disabled={!editable}
-                onChange={(next) =>
-                  setFields((current) => ({ ...current, default: next }))
-                }
-              />
+              {shown.type !== "trigger" ? (
+                <ValueControl
+                  label={t("defaultValue", "Default Value")}
+                  declaration={shown}
+                  binding={EMPTY_BINDING}
+                  value={shown.default}
+                  disabled={!editable}
+                  onChange={(next) =>
+                    setFields((current) => ({ ...current, default: next }))
+                  }
+                />
+              ) : null}
 
               <div style={FROM_CODE_STYLE}>
                 <span>{t("definedInCode", "Defined in parameters.js")}</span>
@@ -522,37 +525,10 @@ export default function ParameterDetailPanel({ paramKey, initialTab, focusName }
                 ) : null}
               </div>
 
-              {/* Ranging means something for numbers and vectors alike. Normalize
-                  and Clamp shape a stream sample within it, and only a number
-                  takes one. */}
-              {isNumeric(declaration) ? (
-                <div style={FIELD_STYLE}>
-                  <span style={LABEL_STYLE}>{t("range", "Range")}</span>
-                  <div style={{ display: "flex", gap: 12 }}>
-                    <Input
-                      type="number"
-                      placeholder={t("min", "Min")}
-                      aria-label={t("min", "Min")}
-                      value={draft.min}
-                      disabled={!canEdit}
-                      onChange={(next) =>
-                        setDraft((current) => ({ ...current, min: next }))
-                      }
-                    />
-                    <Input
-                      type="number"
-                      placeholder={t("max", "Max")}
-                      aria-label={t("max", "Max")}
-                      value={draft.max}
-                      disabled={!canEdit}
-                      onChange={(next) =>
-                        setDraft((current) => ({ ...current, max: next }))
-                      }
-                    />
-                  </div>
-                </div>
-              ) : null}
-
+              {/* Normalize rescales a stream sample from a range onto 0–1, so the
+                  range is only asked for once it is on. Clamp holds a sample
+                  inside the range, the sketch's own unless one is set here.
+                  Only a number takes either. */}
               {declaration.type === "number" ? (
                 <>
                   <div style={TOGGLE_ROW_STYLE}>
@@ -577,6 +553,34 @@ export default function ParameterDetailPanel({ paramKey, initialTab, focusName }
                       }
                     />
                   </div>
+
+                  {draft.normalize ? (
+                    <div style={FIELD_STYLE}>
+                      <span style={LABEL_STYLE}>{t("range", "Range")}</span>
+                      <div style={{ display: "flex", gap: 12 }}>
+                        <Input
+                          type="number"
+                          placeholder={t("min", "Min")}
+                          aria-label={t("min", "Min")}
+                          value={draft.min}
+                          disabled={!canEdit}
+                          onChange={(next) =>
+                            setDraft((current) => ({ ...current, min: next }))
+                          }
+                        />
+                        <Input
+                          type="number"
+                          placeholder={t("max", "Max")}
+                          aria-label={t("max", "Max")}
+                          value={draft.max}
+                          disabled={!canEdit}
+                          onChange={(next) =>
+                            setDraft((current) => ({ ...current, max: next }))
+                          }
+                        />
+                      </div>
+                    </div>
+                  ) : null}
 
                   <div style={TOGGLE_ROW_STYLE}>
                     <div style={{ flex: "1 1 auto", minWidth: 0 }}>

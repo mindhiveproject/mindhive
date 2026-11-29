@@ -5,10 +5,8 @@ import useTranslation from "next-translate/useTranslation";
 
 import Panel from "../Panel";
 import Button from "../../../DesignSystem/Button";
-import ButtonGroup from "../../../DesignSystem/ButtonGroup";
 import Checkbox from "../../../DesignSystem/Checkbox";
 import Chip from "../../../DesignSystem/Chip";
-import DropdownSelect from "../../../DesignSystem/DropdownSelect";
 import IconButton from "../../../DesignSystem/IconButton";
 import Input from "../../../DesignSystem/Input";
 import Slider from "../../../DesignSystem/Slider";
@@ -25,7 +23,6 @@ import { useVisualBuilder } from "../../Context/VisualBuilderContext";
 import {
   bindingFor,
   isStreamMappable,
-  isToggle,
   labelFor,
   mappedChannels,
   typeLabel,
@@ -545,16 +542,12 @@ function ManualControls({
   );
 }
 
-// A handful of options fit side by side as a segmented control; past that the
-// segments get too narrow to read and a dropdown takes over.
-const MAX_SEGMENTS = 4;
-
 /**
  * One control per declared kind:
  *
  * - **number** — a slider when a range resolves, a number field otherwise.
- * - **category** — a toggle for on/off, segments for a few options, a dropdown
- *   for more.
+ * - **boolean** — a checkbox.
+ * - **trigger** — a button; its value counts the presses.
  * - **text** — a text field.
  * - **color** — a swatch.
  * - **vector2 / vector3** — a number field per axis, or a slider per axis when
@@ -582,7 +575,7 @@ export function ValueControl({
     ? Number(declaration.step)
     : undefined;
 
-  if (isToggle(declaration)) {
+  if (type === "boolean") {
     return (
       <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
         <span style={{ ...FIELD_LABEL_STYLE, flex: "1 1 auto" }}>{label}</span>
@@ -597,43 +590,20 @@ export function ValueControl({
     );
   }
 
-  if (type === "category") {
-    // Options can be numbers or strings, and both controls take string values,
-    // so an option is addressed by its position.
-    const options = declaration.options;
-    const selected = String(
-      options.findIndex((option) => Object.is(option, value))
-    );
-    const pick = (index) => onChange(options[Number(index)]);
-
+  if (type === "trigger") {
     return (
       <div style={FIELD_STYLE}>
         <span style={FIELD_LABEL_STYLE}>{label}</span>
-        {options.length <= MAX_SEGMENTS ? (
-          <ButtonGroup
-            fullWidth
-            aria-label={label}
+        <div>
+          <Button
+            variant="filled"
+            tone="accent"
             disabled={disabled}
-            value={selected}
-            items={options.map((option, index) => ({
-              value: String(index),
-              label: String(option),
-            }))}
-            onChange={pick}
-          />
-        ) : (
-          <DropdownSelect
-            portal
-            ariaLabel={label}
-            disabled={disabled}
-            value={selected}
-            options={options.map((option, index) => ({
-              value: String(index),
-              label: String(option),
-            }))}
-            onChange={pick}
-          />
-        )}
+            onClick={() => onChange(Number(value || 0) + 1)}
+          >
+            {t("trigger", "Trigger")}
+          </Button>
+        </div>
       </div>
     );
   }

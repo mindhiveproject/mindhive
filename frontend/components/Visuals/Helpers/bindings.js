@@ -91,14 +91,14 @@ const VECTOR_SIZES = { vector2: 2, vector3: 3 };
 
 /**
  * Brings a sketch's declaration into one of the kinds the panel knows how to
- * render: `number`, `category`, `text`, `color`, `vector2`, `vector3`.
+ * render: `number`, `boolean`, `trigger`, `text`, `color`, `vector2`, `vector3`.
  *
  * Older spellings are read rather than rejected — `integer` is a number with
- * `step: 1`, `string` is text, `boolean` is a category of `[false, true]` — so a
- * sketch never has to be rewritten to keep opening. Anything that can't be
- * made sense of still renders, as the nearest kind, and says why in a warning;
- * falling back silently is how a typo in `type` turns into a slider nobody
- * asked for.
+ * `step: 1`, `string` is text, and `category`, which is no longer offered, is
+ * shown as text — so a sketch never has to be rewritten to keep opening.
+ * Anything that can't be made sense of still renders, as the nearest kind, and
+ * says why in a warning; falling back silently is how a typo in `type` turns
+ * into a slider nobody asked for.
  *
  * @param {Record<string, object>} raw - What the sketch passed to `yq.declareParameters`.
  * @returns {{ parameters: Record<string, object>, warnings: string[] }}
@@ -123,26 +123,17 @@ function normalizeDeclaration(entry, warn) {
     declaration.step = declaration.step ?? 1;
   } else if (type === "string") {
     type = "text";
-  } else if (type === "boolean") {
-    type = "category";
-    declaration.options = [false, true];
+  } else if (type === "category") {
+    warn("a category is no longer offered; showing it as text.");
+    type = "text";
+  }
+
+  if (type === "boolean") {
     declaration.default = !!declaration.default;
-  }
-
-  if (type === "category") {
-    const options = Array.isArray(declaration.options) ? declaration.options : [];
-    if (options.length === 0) {
-      warn("a category needs an `options` array; showing it as text.");
-      type = "text";
-    } else if (!options.some((option) => Object.is(option, declaration.default))) {
-      if (declaration.default !== undefined) {
-        warn("its default isn't one of its options; using the first option.");
-      }
-      declaration.default = options[0];
-    }
-  }
-
-  if (type === "text" || type === "color") {
+  } else if (type === "trigger") {
+    // A button: its value counts the presses.
+    declaration.default = 0;
+  } else if (type === "text" || type === "color") {
     if (declaration.default == null) {
       declaration.default = type === "color" ? "#000000" : "";
     }
@@ -164,7 +155,7 @@ function normalizeDeclaration(entry, warn) {
     declaration.default = Array.from({ length: size }, (_, index) =>
       Number.isFinite(Number(given[index])) ? Number(given[index]) : 0
     );
-  } else if (type !== "category") {
+  } else {
     if (type !== "number") {
       warn(`unknown type "${type}"; showing it as a number.`);
       type = "number";
@@ -186,9 +177,7 @@ function normalizeDeclaration(entry, warn) {
 /** Whether a manually set value still fits the declaration it was set against. */
 function fitsDeclaration(declaration, value) {
   const type = declaration?.type;
-  if (type === "category") {
-    return declaration.options.some((option) => Object.is(option, value));
-  }
+  if (type === "boolean") return typeof value === "boolean";
   if (type === "text" || type === "color") return typeof value === "string";
   if (VECTOR_SIZES[type]) {
     return Array.isArray(value) && value.length === VECTOR_SIZES[type];
@@ -234,8 +223,8 @@ export function resolveValues(declared, bindings, live = {}) {
 
 /**
  * Whether a parameter can take a device output: a number reads one channel, a
- * vector one channel per component. Categorical streams onto category and text
- * parameters are the next step.
+ * vector one channel per component. Streams onto the other kinds are the next
+ * step.
  */
 export function isStreamMappable(declaration, binding) {
   const type = declaration?.type;
@@ -285,33 +274,22 @@ export function labelFor(key, declaration) {
 }
 
 // What an author picks from, in the order they are offered. A kind is a
-// declared `type` plus the spelling the panel tells apart on sight: a category
-// of exactly `[false, true]`. A whole number is not a kind of its own but a
-// setting of a number — see `isWholeNumber`.
+// declared `type`, except that a boolean is called a checkbox, after what it
+// renders as. A whole number is not a kind of its own but a setting of a
+// number — see `isWholeNumber`.
 export const KIND_LABELS = {
   number: "Number",
   checkbox: "Checkbox",
-  category: "Category",
+  trigger: "Button",
   text: "Text",
   color: "Color",
   vector2: "2D Vector",
   vector3: "3D Vector",
 };
 
-/** Whether a category is the two-option on/off kind, which renders as a checkbox. */
-export function isToggle(declaration) {
-  const options = declaration?.options;
-  return (
-    declaration?.type === "category" &&
-    options?.length === 2 &&
-    options.includes(false) &&
-    options.includes(true)
-  );
-}
-
 /** The kind of a normalized declaration — a key of `KIND_LABELS`. */
 export function kindOf(declaration) {
-  if (isToggle(declaration)) return "checkbox";
+  if (declaration?.type === "boolean") return "checkbox";
   return KIND_LABELS[declaration?.type] ? declaration.type : "number";
 }
 
@@ -363,13 +341,8 @@ export function retype(declaration, kind) {
   if (kind === "checkbox") {
     return { ...CLEARED, type: "boolean", default: false };
   }
-  if (kind === "category") {
-    return {
-      ...CLEARED,
-      type: "category",
-      options: ["Option 1", "Option 2"],
-      default: "Option 1",
-    };
+  if (kind === "trigger") {
+    return { ...CLEARED, type: "trigger", default: undefined };
   }
   if (kind === "text") {
     return {

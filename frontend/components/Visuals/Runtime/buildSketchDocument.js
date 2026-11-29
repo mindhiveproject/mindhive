@@ -22,8 +22,8 @@ export const PARAMETERS_TEMPLATE = `// You can write your parameters here or in 
 
 // Types of parameters:
 //   { type: "number", default: 0.5, min: 0, max: 1, step: 0.01 }
-//   { type: "category", options: ["calm", "busy"], default: "calm" }
 //   { type: "boolean", default: true }
+//   { type: "trigger" }   (a button: its value counts the presses)
 //   { type: "text", default: "Hi!" }
 //   { type: "color", default: "#ec40de" }
 //   { type: "vector2", default: [0, 0], min: -1, max: 1 }
