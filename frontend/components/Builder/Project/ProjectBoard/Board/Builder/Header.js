@@ -11,7 +11,7 @@ import useTranslation from "next-translate/useTranslation";
 import exportPDF from "../PDF/exportPDF";
 
 import Button from "../../../../../DesignSystem/Button";
-import ButtonGroup from "../../../../../DesignSystem/ButtonGroup";
+import ToggleSwitch from "../../../../../DesignSystem/ToggleSwitch";
 import Chip from "../../../../../DesignSystem/Chip";
 import IconButton from "../../../../../DesignSystem/IconButton";
 import Tooltip from "../../../../../DesignSystem/Tooltip";
@@ -242,35 +242,20 @@ export default function ProposalHeader({
               
               <div className="headerInfoRow">
                 <div className="headerViewControls">
-                  <ButtonGroup
-                    type="Round"
-                    size="Small"
-                    selectionMode="single"
-                    selectionRequired
-                    value={isPDF ? "list" : "board"}
+                  <ToggleSwitch
+                    checked={isPDF}
                     onChange={(next) => {
-                      if (next === "list") {
+                      if (next) {
                         setIsPDF(true);
                       } else {
                         handleSwitchToBoardView();
                       }
                     }}
-                    items={[
-                      {
-                        value: "board",
-                        label: t("proposalPage.viewBoard", {}, { default: "Board View" }),
-                        // icon: <PencilIcon />,
-                      },
-                      {
-                        value: "list",
-                        label: t(
-                          "proposalPage.viewFlattenBoard",
-                          {},
-                          { default: "List View" }
-                        ),
-                        // icon: ListViewIcon,
-                      },
-                    ]}
+                    label={
+                      isPDF
+                        ? t("proposalPage.viewListShort", {}, { default: "List" })
+                        : t("proposalPage.viewBoardShort", {}, { default: "Board" })
+                    }
                   />
                   {isPDF && (
                     <div className="headerDownloadTrigger">
@@ -279,10 +264,10 @@ export default function ProposalHeader({
                         side="bottom"
                       >
                         <Button
-                          variant="text"
+                          variant="subtle"
                           onClick={handleDownload}
                           leadingIcon={DownloadIcon}
-                          style={{ color: NEUTRAL_LABEL_COLOR }}
+                          style={{ height: 32, paddingTop: 4, paddingBottom: 4 }}
                         >
                           {t("proposalPage.download", {}, { default: "Download" })}
                         </Button>
@@ -290,6 +275,7 @@ export default function ProposalHeader({
                     </div>
                   )}
                 </div>
+                <span className="headerInfoDivider" aria-hidden="true" />
                 <button
                   type="button"
                   className={isLinked ? "studyLinkChip linked" : "studyLinkChip board"}

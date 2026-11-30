@@ -975,6 +975,7 @@ export const StyledProposal = styled.div`
       border: 1px;
       white-space: nowrap;
       font-family: inherit;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
       width: fit-content;
       flex-shrink: 0;
       &:focus {
