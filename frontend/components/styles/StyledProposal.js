@@ -1070,6 +1070,13 @@ export const StyledProposal = styled.div`
       vertical-align: middle;
       min-width: 0;
     }
+    .headerInfoDivider {
+      align-self: center;
+      width: 2px;
+      height: 24px;
+      flex-shrink: 0;
+      background: var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    }
     .collaboratorArray {
       display: flex;
       gap: 8px;

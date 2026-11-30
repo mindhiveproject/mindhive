@@ -1594,6 +1594,8 @@
 	},
 	"header": {
 		"clickToRename": "Click to rename the project",
+		"addPeople": "Add people",
+		"noCollaboratorsYet": "No collaborators yet.",
 		"addCollaborator": "Add collaborator",
 		"allDataOneFile": "All data in one file",
 		"downloadData": "Download data",
