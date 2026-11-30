@@ -557,6 +557,7 @@
 			"sections": {
 				"generalVariables": "General variables",
 				"originalVariables": "Original variables",
+				"otherTaskVariables": "Other task variables",
 				"taskVariables": "Task Variables",
 				"uploadedVariables": "Uploaded variables",
 				"userVariables": "User variables"
@@ -576,6 +577,10 @@
 				"originalNameInMenu": "Original name: {{field}}",
 				"rename": "Rename",
 				"renamePrompt": "Please enter new name:",
+				"renameTitle": "Rename variable",
+				"renameLabel": "New name",
+				"renameCancel": "Cancel",
+				"renameSave": "Save",
 				"showAria": "Show {{name}}"
 			},
 			"variablesSearch": {
@@ -686,6 +691,12 @@
 					"generic": "There are no rows to display.",
 					"noneIncluded": "No participants are included in the analysis yet. Include them in Test & Collect, then return here.",
 					"title": "This dataset is empty"
+				},
+				"derived": {
+					"formulaNote": "Follows its formula, new rows included. Cells you type into keep your value.",
+					"frozenNote": "No longer updates: a column it uses was deleted. Its values stay as they are.",
+					"resetToFormula": "Reset to formula",
+					"typedIn": "You typed this value, so the formula leaves it as is."
 				},
 				"error": "Error: {{message}}",
 				"loading": "Loading dataset…"
@@ -2120,7 +2131,9 @@
 		"previewInfo": "Content from cards marked as \"complete\" in edit mode will appear here, in preview mode, displaying what your reviewers will see.",
 		"submittedLocked": "The proposal has been submitted and locked",
 		"viewBoard": "Board View",
-		"viewFlattenBoard": "List View"
+		"viewFlattenBoard": "List View",
+		"viewBoardShort": "Board",
+		"viewListShort": "List"
 	},
 	"proposalPDF": {
 		"autosave": {

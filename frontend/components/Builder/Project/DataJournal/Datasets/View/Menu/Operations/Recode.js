@@ -8,6 +8,11 @@ import ButtonGroup from "../../../../../../../DesignSystem/ButtonGroup";
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
 import Input from "../../../../../../../DesignSystem/Input";
 import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import {
+  RECIPE_VERSION,
+  asNumber,
+  deriveValue,
+} from "../../../../../../../../lib/dataJournalDerivations";
 import { Field, FIELDS_STYLE, M, NameInput, nameProblem } from "./Field";
 
 const StyledRecodeTable = styled.table`
@@ -53,21 +58,6 @@ const EMPTY_STYLE = {
   color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
 };
 
-/** A replacement typed as text that reads as a finite number ("3", "-2.5"). */
-const asNumber = (raw) => {
-  const trimmed = String(raw ?? "").trim();
-  if (trimmed === "") return null;
-  const n = Number(trimmed);
-  return Number.isFinite(n) ? n : null;
-};
-
-const storeValue = (raw, saveAs) => {
-  if (raw == null) return raw;
-  if (saveAs !== "number") return String(raw);
-  const n = asNumber(raw);
-  return n === null ? raw : n;
-};
-
 export function canSubmitRecode(inputs, variables) {
   return !nameProblem(inputs?.name, variables) && Boolean(inputs?.oldVariable);
 }
@@ -104,14 +94,25 @@ export default function Recode({
     submitRef.current = () => {
       if (!canSubmitRecode(inputs, variables)) return;
       const name = normalizeVariableName(inputs.name);
+      // the recipe lets rows that arrive later get their value too; a value
+      // not in the mapping (a later participant's answer) stays blank
+      const derived = {
+        v: RECIPE_VERSION,
+        op: "recode",
+        source: inputs.oldVariable,
+        mapping: Object.fromEntries(
+          Object.entries(replacementValues).map(([k, val]) => [String(k), val]),
+        ),
+        saveAs,
+      };
       updateDataset({
         updatedVariables: [
           ...variables,
-          { field: name, editable: true, type: "user" },
+          { field: name, editable: true, type: "user", derived },
         ],
         updatedData: data.map((row) => ({
           ...row,
-          [name]: storeValue(replacementValues[row[inputs.oldVariable]], saveAs),
+          [name]: deriveValue(derived, row),
         })),
       });
       onSuccess();

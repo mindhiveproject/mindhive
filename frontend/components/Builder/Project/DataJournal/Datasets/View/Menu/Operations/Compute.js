@@ -5,6 +5,10 @@ import useTranslation from "next-translate/useTranslation";
 
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
 import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import {
+  RECIPE_VERSION,
+  deriveValue,
+} from "../../../../../../../../lib/dataJournalDerivations";
 import { Field, FIELDS_STYLE, M, NameInput, nameProblem } from "./Field";
 
 const OPERATIONS = [
@@ -30,43 +34,6 @@ export function canSubmitCompute(inputs, variables) {
   }
   return false;
 }
-
-const roundNumber = ({ num, digits }) => {
-  if (digits < 0) {
-    digits = 0;
-  }
-  const mult = 10 ** digits;
-  return Math.round(num * mult) / mult;
-};
-
-const computeValue = ({ operation, var1, var2, row, selectedVariables }) => {
-  switch (operation) {
-    case "add":
-      return isNaN(var1) || isNaN(var2) ? null : var1 + var2;
-    case "subtract":
-      return isNaN(var1) || isNaN(var2) ? null : var1 - var2;
-    case "multiply":
-      return isNaN(var1) || isNaN(var2) ? null : var1 * var2;
-    case "divide":
-      return isNaN(var1) || isNaN(var2) ? null : var1 / var2;
-    case "average":
-      if (Array.isArray(selectedVariables) && selectedVariables.length > 0) {
-        const validValues = selectedVariables
-          .map((variable) => parseFloat(row[variable]))
-          .filter((value) => !isNaN(value));
-        const sum = validValues.reduce((acc, value) => acc + value, 0);
-        if (validValues.length > 0) {
-          const num = sum / validValues.length;
-          return roundNumber({ num, digits: 2 });
-        }
-        return null;
-      }
-      return null;
-
-    default:
-      throw new Error(`Unsupported operation: ${operation}`);
-  }
-};
 
 export default function Compute({
   data,
@@ -95,23 +62,30 @@ export default function Compute({
     submitRef.current = () => {
       if (!canSubmitCompute(inputs, variables)) return;
       const name = normalizeVariableName(inputs.name);
-      const selectedVariables = Array.isArray(inputs.selectedVariables)
-        ? inputs.selectedVariables
-        : [];
+      // the recipe lets rows that arrive later get their value too
+      const derived =
+        inputs.operation === "average"
+          ? {
+              v: RECIPE_VERSION,
+              op: "compute",
+              operation: "average",
+              variables: inputs.selectedVariables.map(String),
+            }
+          : {
+              v: RECIPE_VERSION,
+              op: "compute",
+              operation: inputs.operation,
+              variable1: inputs.variable1,
+              variable2: inputs.variable2,
+            };
       updateDataset({
         updatedVariables: [
           ...variables,
-          { field: name, editable: true, type: "user" },
+          { field: name, editable: true, type: "user", derived },
         ],
         updatedData: data.map((row) => ({
           ...row,
-          [name]: computeValue({
-            var1: parseFloat(row[inputs.variable1]),
-            var2: parseFloat(row[inputs.variable2]),
-            row,
-            selectedVariables,
-            operation: inputs.operation,
-          }),
+          [name]: deriveValue(derived, row),
         })),
       });
       onSuccess();

@@ -5,6 +5,10 @@ import useTranslation from "next-translate/useTranslation";
 
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
 import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import {
+  RECIPE_VERSION,
+  deriveValue,
+} from "../../../../../../../../lib/dataJournalDerivations";
 import { Field, FIELDS_STYLE, M, NameInput, nameProblem } from "./Field";
 
 export function canSubmitCopy(inputs, variables) {
@@ -27,14 +31,20 @@ export default function Copy({
     submitRef.current = () => {
       if (!canSubmitCopy(inputs, variables)) return;
       const name = normalizeVariableName(inputs.name);
+      // the recipe lets rows that arrive later get their value too
+      const derived = {
+        v: RECIPE_VERSION,
+        op: "copy",
+        source: inputs.oldVariable,
+      };
       updateDataset({
         updatedVariables: [
           ...variables,
-          { field: name, editable: true, type: "user" },
+          { field: name, editable: true, type: "user", derived },
         ],
         updatedData: data.map((row) => ({
           ...row,
-          [name]: row[inputs.oldVariable],
+          [name]: deriveValue(derived, row),
         })),
       });
       onSuccess();

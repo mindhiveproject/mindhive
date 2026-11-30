@@ -89,6 +89,7 @@ export default function Datasets() {
     datasetsAddRequestNonce,
     setArea,
     setSelectedJournal,
+    setDatasetDetailOpen,
   } = useDataJournal();
 
   const { directClassIds, networkClassIds, loading: classesLoading } =
@@ -139,6 +140,12 @@ export default function Datasets() {
   const [viewingDatasetId, setViewingDatasetId] = useState(null);
   /** A dataset just created or copied, waiting on the attach-to-journal step. */
   const [attachPrompt, setAttachPrompt] = useState(null);
+
+  const datasetDetailOpen = Boolean(editingDataset || viewingDatasetId);
+  useEffect(() => {
+    setDatasetDetailOpen(datasetDetailOpen);
+  }, [datasetDetailOpen, setDatasetDetailOpen]);
+  useEffect(() => () => setDatasetDetailOpen(false), [setDatasetDetailOpen]);
 
   const lastDatasetsListNavNonceRef = useRef(datasetsListNavNonce);
   const lastDatasetScopeRef = useRef(datasetScope);

@@ -1,4 +1,5 @@
 import { normalizeVariableName } from "../../../../../lib/normalizeVariableName";
+import { OVERRIDES_KEY } from "../../../../../lib/dataJournalDerivations";
 
 // filter the array of data according to the settings
 
@@ -97,6 +98,8 @@ export function renameData({ data, variables }) {
   return data.map((obj) => {
     const newObj = {};
     Object.keys(obj).forEach((key) => {
+      // bookkeeping (cells typed into a derived column), not data
+      if (key === OVERRIDES_KEY) return;
       const mapping = variables.find((m) => m.field === key);
       const newKey = mapping?.displayName
         ? normalizeVariableName(mapping.displayName) ||

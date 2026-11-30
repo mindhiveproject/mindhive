@@ -1,8 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
+import useTranslation from "next-translate/useTranslation";
 
 import { AgGridReact } from "ag-grid-react"; // AG Grid Component
 import "ag-grid-community/styles/ag-grid.css"; // Mandatory CSS required by the grid
 import "ag-grid-community/styles/ag-theme-quartz.css"; // Optional Theme applied to the grid
+
+import DerivedCell from "./DerivedCell";
+import {
+  isValidRecipe,
+  planDerivations,
+  withOverride,
+} from "../../../../../../lib/dataJournalDerivations";
 
 // @Yury, nned help making sure the func below has control
 export function CustomTooltip(params) {
@@ -28,7 +36,40 @@ export default function ProcessMain({
   updateDataset,
   readOnly = false,
 }) {
+  const { t } = useTranslation("builder");
   const { filter } = settings;
+
+  // the grid keeps the handlers it started with: read the latest through refs
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const variablesRef = useRef(variables);
+  variablesRef.current = variables;
+  const updateDatasetRef = useRef(updateDataset);
+  updateDatasetRef.current = updateDataset;
+
+  const frozen = useMemo(() => planDerivations(variables).frozen, [variables]);
+  const derivedNote = (variable) => {
+    if (!isValidRecipe(variable?.derived)) return "";
+    return frozen.has(variable.field)
+      ? t("dataJournal.datasets.view.derived.frozenNote", {}, {
+          default:
+            "No longer updates: a column it uses was deleted. Its values stay as they are.",
+        })
+      : t("dataJournal.datasets.view.derived.formulaNote", {}, {
+          default:
+            "Follows its formula, new rows included. Cells you type into keep your value.",
+        });
+  };
+
+  // a cell typed into goes back to the column's formula
+  const onResetCell = (row, field) => {
+    if (readOnly) return;
+    updateDatasetRef.current({
+      updatedData: dataRef.current.map((r) =>
+        r === row ? withOverride(r, field, false) : r,
+      ),
+    });
+  };
 
   // check whether the values in the dataset are numbers
   const isNumeric = (string) => Number.isFinite(+string);
@@ -43,7 +84,13 @@ export default function ProcessMain({
     hide: variable?.hide,
     editable: readOnly ? false : variable?.editable,
     headerName: variable?.displayName || variable?.field,
-    headerTooltip: variable?.displayName || variable?.field,
+    headerTooltip: [variable?.displayName || variable?.field, derivedNote(variable)]
+      .filter(Boolean)
+      .join(" — "),
+    ...(isValidRecipe(variable?.derived) && {
+      cellRenderer: DerivedCell,
+      cellRendererParams: { onResetCell, readOnly },
+    }),
     tooltipComponent: "customTooltip",
     tooltipComponentParams: { hovered: true },
     filter: isNumericScale({ variable })
@@ -89,9 +136,20 @@ export default function ProcessMain({
   // A cell edit goes through the same path as every other change: saved in
   // place for editors, the copy prompt for everyone else. The grid has
   // already written the value into the row; a new array tells React.
-  const onCellValueChanged = () => {
+  // A value typed into a derived column keeps that value through every
+  // recompute: the cell is listed in the row's overrides until it is reset.
+  const onCellValueChanged = (event) => {
     if (readOnly) return;
-    updateDataset({ updatedData: [...data] });
+    const field = event?.colDef?.field;
+    const variable = variablesRef.current.find((v) => v?.field === field);
+    if (isValidRecipe(variable?.derived) && event?.data) {
+      const marked = withOverride(event.data, field, true);
+      updateDatasetRef.current({
+        updatedData: dataRef.current.map((r) => (r === event.data ? marked : r)),
+      });
+      return;
+    }
+    updateDatasetRef.current({ updatedData: [...dataRef.current] });
   };
 
   const gridOptions = {

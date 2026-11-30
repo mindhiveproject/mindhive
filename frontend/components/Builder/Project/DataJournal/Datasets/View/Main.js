@@ -9,6 +9,7 @@ import debounce from "lodash.debounce";
 import useTranslation from "next-translate/useTranslation";
 
 import { getDatasourceWriteMode } from "../../../../../../lib/dataJournalDatasources";
+import { applyDerivations } from "../../../../../../lib/dataJournalDerivations";
 import { useDataJournal } from "../../Context/DataJournalContext";
 import { StyledDatasetView } from "../../styles/StyledDatasetView";
 
@@ -61,6 +62,10 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
 
   const writeModeRef = useRef(writeMode);
   writeModeRef.current = writeMode;
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const variablesRef = useRef(variables);
+  variablesRef.current = variables;
 
   useEffect(() => {
     setCopyModalOpen(false);
@@ -207,7 +212,15 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
     ({ updatedVariables, updatedSettings, updatedData }) => {
       if (updatedVariables) setVariables(updatedVariables);
       if (updatedSettings) setSettings(updatedSettings);
-      if (updatedData) setData(updatedData);
+      // an edited source cell updates the columns built from it right away
+      const nextData = applyDerivations(
+        updatedData || dataRef.current,
+        updatedVariables || variablesRef.current,
+      );
+      if (updatedData || nextData !== dataRef.current) {
+        dataRef.current = nextData;
+        setData(nextData);
+      }
       schedulePersist();
     },
     [schedulePersist],

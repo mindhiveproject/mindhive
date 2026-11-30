@@ -5,13 +5,11 @@ import useTranslation from "next-translate/useTranslation";
 
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
 import Input from "../../../../../../../DesignSystem/Input";
+import {
+  RECIPE_VERSION,
+  deriveValue,
+} from "../../../../../../../../lib/dataJournalDerivations";
 import { Field, FIELDS_STYLE, M, nameProblem } from "./Field";
-
-const reverseValue = ({ column, minValue, maxValue }) => {
-  const columnValue = parseFloat(column);
-  if (isNaN(columnValue)) return null;
-  return minValue + maxValue - columnValue;
-};
 
 const FIELD_STACK = { display: "flex", flexDirection: "column", gap: 4 };
 
@@ -66,18 +64,22 @@ export default function Reverse({
       const minValue = parseBound(inputs.minValue);
       const maxValue = parseBound(inputs.maxValue);
       const name = reversedName(inputs.variable);
+      // the recipe lets rows that arrive later get their value too
+      const derived = {
+        v: RECIPE_VERSION,
+        op: "reverse",
+        source: inputs.variable,
+        min: minValue,
+        max: maxValue,
+      };
       updateDataset({
         updatedVariables: [
           ...variables,
-          { field: name, editable: true, type: "user" },
+          { field: name, editable: true, type: "user", derived },
         ],
         updatedData: data.map((row) => ({
           ...row,
-          [name]: reverseValue({
-            column: row[inputs.variable],
-            minValue,
-            maxValue,
-          }),
+          [name]: deriveValue(derived, row),
         })),
       });
       onSuccess();

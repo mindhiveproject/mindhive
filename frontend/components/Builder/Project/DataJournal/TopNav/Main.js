@@ -78,6 +78,7 @@ export default function TopNavigation() {
     navigateToDatasets,
     datasetScope,
     setDatasetScope,
+    datasetDetailOpen,
     requestOpenAddDataset,
     selectedJournal: journal,
     setSelectedJournal,
@@ -271,7 +272,7 @@ export default function TopNavigation() {
       )}
 
       <div className="centerColumn">
-        {area === "datasets" && (
+        {area === "datasets" && !datasetDetailOpen && (
           <div className="datasetScopeNavWithAdd">
             <div className="datasetScopeNav">
               <span className="MH-Type-Label-Base" style={{ color: "#5D5763" }}>
