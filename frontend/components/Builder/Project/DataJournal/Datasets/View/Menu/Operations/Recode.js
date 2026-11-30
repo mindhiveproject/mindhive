@@ -166,6 +166,7 @@ export default function Recode({
         })}
       >
         <DropdownSelect
+          portal
           ariaLabel={t(`${M}.aria.variableToRecode`, {}, {
             default: "Variable to recode",
           })}

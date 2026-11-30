@@ -80,6 +80,7 @@ export default function AddWorkspace({ journalId }) {
   return (
     <div className="addWorkspaceBtn">
       <DropdownMenu
+        portal
         ariaLabel={ariaLabel}
         renderTrigger={({ onClick, open, ariaLabel: triggerAriaLabel }) => (
           <Button

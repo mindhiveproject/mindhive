@@ -52,6 +52,7 @@ export default function Copy({
         })}
       >
         <DropdownSelect
+          portal
           ariaLabel={t(`${M}.aria.variableToCopy`, {}, {
             default: "Variable to copy",
           })}

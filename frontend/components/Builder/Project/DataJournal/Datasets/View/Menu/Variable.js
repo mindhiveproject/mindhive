@@ -135,6 +135,7 @@ export default function Variable({
         {showActionsMenu ? (
           <div className="variableRowActions">
             <DropdownMenu
+              portal
               ariaLabel={moreMenuAria}
               trigger={
                 <img

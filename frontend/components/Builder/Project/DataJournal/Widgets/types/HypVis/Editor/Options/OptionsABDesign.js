@@ -1,5 +1,3 @@
-import { Dropdown } from "semantic-ui-react";
-
 const marginalPlotsOptions = [
   { value: "", text: "" },
   { value: "box", text: "Boxplot" },

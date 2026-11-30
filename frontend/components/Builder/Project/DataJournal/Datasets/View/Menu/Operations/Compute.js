@@ -129,6 +129,7 @@ export default function Compute({
     <div style={FIELDS_STYLE}>
       <Field label={t(`${M}.labels.operation`, {}, { default: "Operation" })}>
         <DropdownSelect
+          portal
           ariaLabel={t(`${M}.aria.operation`, {}, { default: "Operation" })}
           placeholder={t(`${M}.placeholders.selectOperation`, {}, {
             default: "Select operation",
@@ -147,6 +148,7 @@ export default function Compute({
             })}
           >
             <DropdownSelect
+              portal
               ariaLabel={t(`${M}.aria.firstVariable`, {}, {
                 default: "First variable",
               })}
@@ -163,6 +165,7 @@ export default function Compute({
             })}
           >
             <DropdownSelect
+              portal
               ariaLabel={t(`${M}.aria.secondVariable`, {}, {
                 default: "Second variable",
               })}
@@ -187,6 +190,7 @@ export default function Compute({
           })}
         >
           <DropdownSelect
+            portal
             multiple
             searchableMultiple
             ariaLabel={t(`${M}.aria.variablesForAverage`, {}, {

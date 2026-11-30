@@ -70,6 +70,7 @@ export default function SelectOne({
   return (
     <FieldRow label={title}>
       <DropdownSelect
+        portal
         ariaLabel={title}
         placeholder={placeholder}
         value={normalized}

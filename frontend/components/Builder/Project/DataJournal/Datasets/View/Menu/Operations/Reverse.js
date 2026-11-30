@@ -130,6 +130,7 @@ export default function Reverse({
         hint={variableHint}
       >
         <DropdownSelect
+          portal
           ariaLabel={t(`${M}.aria.variableToReverse`, {}, {
             default: "Variable to reverse",
           })}
