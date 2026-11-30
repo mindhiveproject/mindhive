@@ -5,7 +5,10 @@ import useTranslation from "next-translate/useTranslation";
 import Card from "./Card.js";
 import DisplayError from "../../../../ErrorMessage";
 
-import { STUDIES_COLLECTING_DATA } from "../../../../Queries/Study.js";
+import {
+  STUDIES_COLLECTING_DATA,
+  STUDIES_PARTICIPATION_QUERY,
+} from "../../../../Queries/Study.js";
 import DropdownSelect from "../../../../DesignSystem/DropdownSelect";
 import { ArrowDropDownIcon } from "../../../../DesignSystem/Icons";
 
@@ -59,7 +62,27 @@ export default function StudiesBoard({
     skip: !classIdsForQuery.length,
   });
 
-  const studies = useMemo(() => data?.studies || [], [data?.studies]);
+  const studyIds = useMemo(
+    () => (data?.studies || []).map((study) => study.id),
+    [data?.studies]
+  );
+  const { data: participationData } = useQuery(STUDIES_PARTICIPATION_QUERY, {
+    variables: { studyIds },
+    skip: !studyIds.length,
+  });
+  // { studies: { [id]: totals }, skipped, limit }. The server counts at most
+  // `limit` studies; the rest come back without totals and are flagged as
+  // not counted instead of showing 0.
+  const participation = participationData?.studiesParticipation;
+  const skippedCount = participation?.skipped || 0;
+  const studies = useMemo(() => {
+    const totals = participation?.studies || {};
+    return (data?.studies || []).map((study) => ({
+      ...study,
+      participation: totals[study.id] || null,
+      participationNotCounted: !!participation && !totals[study.id],
+    }));
+  }, [data?.studies, participation]);
 
   // Initialize state from URL on mount
   useEffect(() => {
@@ -173,7 +196,7 @@ export default function StudiesBoard({
 
     if (!sortBy) return studiesFiltered;
 
-    const count = (study) => study?.activeDatasetsCount || 0;
+    const count = (study) => study?.participation?.real || 0;
     return [...studiesFiltered].sort((a, b) => {
       if (sortBy === "OLDEST") {
         if (a.createdAt < b.createdAt) return -1;
@@ -185,8 +208,15 @@ export default function StudiesBoard({
         if (a.createdAt < b.createdAt) return 1;
         return 0;
       }
-      if (sortBy === "LEAST_PARTICIPANTS") return count(a) - count(b);
-      if (sortBy === "MOST_PARTICIPANTS") return count(b) - count(a);
+      if (sortBy === "LEAST_PARTICIPANTS" || sortBy === "MOST_PARTICIPANTS") {
+        // Studies without totals go last either way.
+        if (a.participationNotCounted !== b.participationNotCounted) {
+          return a.participationNotCounted ? 1 : -1;
+        }
+        return sortBy === "LEAST_PARTICIPANTS"
+          ? count(a) - count(b)
+          : count(b) - count(a);
+      }
       return 0;
     });
   }, [studies, keyword, sortBy, filteredClasses]);
@@ -248,6 +278,14 @@ export default function StudiesBoard({
 
       {/* A failed query used to look like a class with no studies. */}
       {error ? <DisplayError error={error} /> : null}
+      {skippedCount > 0 ? (
+        <div className="p14">
+          {t("review.participantsNotCountedNotice", {
+            count: skippedCount,
+            limit: participation?.limit,
+          })}
+        </div>
+      ) : null}
       {loading && !studies.length ? (
         <p>{t("review.loadingStudies", {}, { default: "Loading studies…" })}</p>
       ) : null}

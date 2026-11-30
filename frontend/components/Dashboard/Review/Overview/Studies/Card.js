@@ -35,8 +35,14 @@ export default function Card({ study }) {
     return title.substr(0, lastSpaceIndex) + "...";
   };
 
-  // This study's datasets collected while it was collecting data.
-  const activeParticipantsCount = study?.activeDatasetsCount || 0;
+  // Real participants: people (accounts and guests) who took part while the
+  // study was collecting data and are not on its team. Counted on the server
+  // like the teacher dashboard (keystone/lib/classDashboard.js).
+  const activeParticipantsCount = study?.participation?.real || 0;
+  // Test participants (the study team, or anyone before collection started).
+  // The server sends this only to the class's teachers, teaching team and
+  // mentors (and admins); students never get it.
+  const testParticipantsCount = study?.participation?.test;
 
   const reviewCount = study?.reviews?.filter((r) => r?.stage === study?.status).length;
 
@@ -53,11 +59,15 @@ export default function Card({ study }) {
         )}
         {collecting && (
           <div className="p12">
-            {activeParticipantsCount === 0
+            {study?.participationNotCounted
+              ? t("review.participantsNotCounted")
+              : activeParticipantsCount === 0
               ? t("review.participantUnder")
               : activeParticipantsCount === 1
               ? t("review.participantOverOne", { count: activeParticipantsCount })
               : t("review.participantOverOnePlural", { count: activeParticipantsCount })}
+            {typeof testParticipantsCount === "number" &&
+              ` · ${t("review.testParticipants", { count: testParticipantsCount })}`}
           </div>
         )}
       </div>

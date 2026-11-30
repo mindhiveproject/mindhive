@@ -6,6 +6,8 @@ const {
   readJson,
   loadClassDashboardProjects,
   loadClassDashboardStudies,
+  loadStudiesParticipation,
+  MAX_PARTICIPATION_STUDIES,
 } = require("./classDashboard");
 
 const BOARD = {
@@ -245,4 +247,76 @@ test("studies: no class lookup when the class has no studies", async () => {
   assert.deepEqual(await loadClassDashboardStudies(context, "class1"), []);
   assert.equal(calls.classFind.length, 0);
   assert.equal(calls.runs.length, 0);
+});
+
+test("studiesParticipation: counts only readable studies, with every run", async () => {
+  const { context, calls } = fakeContext({
+    studies: [STUDIES[0]],
+    runs: [
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+    ],
+  });
+  context.db.Study = {
+    findMany: async (args) => args.where.id.in.filter((id) => id === "st1").map((id) => ({ id })),
+  };
+  const { studies: totals, skipped } = await loadStudiesParticipation(context, ["st1", "secret"], { isAdmin: true });
+  assert.equal(skipped, 0);
+  assert.deepEqual(Object.keys(totals), ["st1"]);
+  assert.deepEqual(calls.runs[0].where, { studyId: { in: ["st1"] } });
+  assert.deepEqual(totals.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1 });
+});
+
+test("studiesParticipation: signed-out callers are refused", async () => {
+  const { context } = fakeContext({ session: null });
+  await assert.rejects(loadStudiesParticipation(context, ["st1"]), /signed in/);
+});
+
+test("studiesParticipation: ids past the cap are reported as skipped", async () => {
+  const { context, calls } = fakeContext({ studies: [] });
+  context.db.Study = { findMany: async () => [] };
+  const ids = Array.from({ length: MAX_PARTICIPATION_STUDIES + 3 }, (_, i) => `st${i}`);
+  const result = await loadStudiesParticipation(context, ids);
+  assert.equal(MAX_PARTICIPATION_STUDIES, 1000);
+  assert.equal(result.skipped, 3);
+  assert.deepEqual(result.studies, {});
+  assert.equal(calls.runs.length, 0);
+});
+
+// Readable st1 with one real and one test participant; `staff` says whether
+// the caller teaches, co-teaches or mentors one of its classes.
+function participationContext({ staff }) {
+  const { context, calls } = fakeContext({
+    session: { itemId: "viewer" },
+    runs: [
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+    ],
+  });
+  context.db.Study = { findMany: async () => [{ id: "st1" }] };
+  context.prisma.study.findMany = async (args) => {
+    calls.studies.push(args);
+    if (args.where.classes) return staff ? [{ id: "st1" }] : [];
+    return [STUDIES[0]];
+  };
+  return { context, calls };
+}
+
+test("studiesParticipation: class staff see test numbers", async () => {
+  const { context, calls } = participationContext({ staff: true });
+  const { studies } = await loadStudiesParticipation(context, ["st1"]);
+  assert.deepEqual(studies.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1 });
+  const staffQuery = calls.studies.find((args) => args.where.classes);
+  assert.deepEqual(staffQuery.where.classes.some.OR, [
+    { creator: { id: "viewer" } },
+    { teachingTeam: { some: { id: "viewer" } } },
+    { mentors: { some: { id: "viewer" } } },
+  ]);
+});
+
+test("studiesParticipation: everyone else sees real participants only", async () => {
+  const { context } = participationContext({ staff: false });
+  const { studies } = await loadStudiesParticipation(context, ["st1"]);
+  assert.deepEqual(studies.st1, { real: 1, realGuests: 0 });
 });

@@ -466,15 +466,19 @@ export const STUDIES_COLLECTING_DATA = gql`
           id
         }
       }
-      # One count per study. Loading participants { datasets } and
-      # guests { datasets } here ran one database query per person and
-      # exhausted the backend's connection pool, so the whole query failed.
-      activeDatasetsCount: datasetsCount(
-        where: { studyStatus: { equals: "COLLECTING_DATA" } }
-      )
+      # Participant counts come from STUDIES_PARTICIPATION_QUERY: counting
+      # datasets here only counted the runs the viewer may read.
       createdAt
       dataCollectionOpenForParticipation
     }
+  }
+`;
+
+// Participant totals ({ real, realGuests, test, testGuests, included }) per
+// study id, counted like the teacher dashboard (keystone/lib/classDashboard.js).
+export const STUDIES_PARTICIPATION_QUERY = gql`
+  query STUDIES_PARTICIPATION_QUERY($studyIds: [ID!]!) {
+    studiesParticipation(studyIds: $studyIds)
   }
 `;
 

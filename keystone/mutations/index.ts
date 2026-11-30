@@ -60,6 +60,7 @@ import studyResults from "./studyResults";
 import cardAssignmentHomeworks from "./cardAssignmentHomeworks";
 import classDashboardProjects from "./classDashboardProjects";
 import classDashboardStudies from "./classDashboardStudies";
+import studiesParticipation from "./studiesParticipation";
 import classDeidentificationNotices from "./classDeidentificationNotices";
 import {
   canReadDatasourceFile,
@@ -875,6 +876,16 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         # studies { ... } in CLASS_DASHBOARD_STUDIES_QUERY; each study's
         # classes are limited to those the caller may read.
         classDashboardStudies(classId: ID!): JSON!
+        # Participant totals ({ real, realGuests, test, testGuests, included })
+        # per study id, for the studies the caller may read, as
+        # { studies: { [id]: totals }, skipped, limit }. At most 1000 studies
+        # are counted; skipped is how many beyond that got no totals.
+        # Test numbers (test, testGuests, included) are sent only for studies
+        # linked to a class the caller teaches, co-teaches or mentors, or to
+        # admins; others get { real, realGuests }.
+        # Counted the way the teacher dashboard counts them.
+        # See lib/classDashboard.js.
+        studiesParticipation(studyIds: [ID!]!): JSON!
         # Students of a class warned that their identity will be removed, as
         # [{ id, date }]. The class's teacher and co-teachers, or admins.
         classDeidentificationNotices(classId: ID!): JSON!
@@ -986,6 +997,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         cardAssignmentHomeworks,
         classDashboardProjects,
         classDashboardStudies,
+        studiesParticipation,
         classDeidentificationNotices,
         doeRetentionSettings: retentionSettings,
         canReadDatasourceFile,
