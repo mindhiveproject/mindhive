@@ -35,15 +35,8 @@ export default function Card({ study }) {
     return title.substr(0, lastSpaceIndex) + "...";
   };
 
-  // Count participants with at least one dataset in COLLECTING_DATA status
-  const activeParticipantsCount = [
-    ...(study?.participants || []),
-    ...(study?.guests || []),
-  ].filter((participant) =>
-    participant?.datasets?.some(
-      (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-    )
-  ).length;
+  // This study's datasets collected while it was collecting data.
+  const activeParticipantsCount = study?.activeDatasetsCount || 0;
 
   const reviewCount = study?.reviews?.filter((r) => r?.stage === study?.status).length;
 

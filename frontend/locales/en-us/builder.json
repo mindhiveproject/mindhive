@@ -2118,6 +2118,7 @@
 		"closedForParticipation": "Closed for Participation",
 		"collectingData": "COLLECTING DATA",
 		"collectingDataMenu": "Collecting data",
+		"loadingStudies": "Loading studies…",
 		"collectingDataTag": "Collecting data",
 		"comment": "comment{{count !== 1 ? 's' : ''}}",
 		"commentBtn": "Comment",

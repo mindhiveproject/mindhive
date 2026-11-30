@@ -466,18 +466,12 @@ export const STUDIES_COLLECTING_DATA = gql`
           id
         }
       }
-      participants {
-        id
-        datasets {
-          studyStatus
-        }
-      }
-      guests {
-        id
-        datasets {
-          studyStatus
-        }
-      }
+      # One count per study. Loading participants { datasets } and
+      # guests { datasets } here ran one database query per person and
+      # exhausted the backend's connection pool, so the whole query failed.
+      activeDatasetsCount: datasetsCount(
+        where: { studyStatus: { equals: "COLLECTING_DATA" } }
+      )
       createdAt
       dataCollectionOpenForParticipation
     }
