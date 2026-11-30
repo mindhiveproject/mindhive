@@ -82,6 +82,7 @@ export default function DatasetSourceSelect({
         </div>
       ) : null}
       <DropdownSelect
+        portal
         value={value}
         onChange={(next) => onChangeId(String(next))}
         options={options}

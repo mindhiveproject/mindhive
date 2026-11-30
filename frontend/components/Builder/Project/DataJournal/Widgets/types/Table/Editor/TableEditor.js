@@ -310,6 +310,7 @@ export default function TableEditor({ content, onChange, sectionId }) {
                       })()
                     ) : (
                       <DropdownSelect
+                        portal
                         ariaLabel={t("dataJournal.table.editor.filters.dropdownAria", { column: label }, {
                           default: "Filter {{column}}",
                         })}

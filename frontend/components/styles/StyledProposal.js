@@ -975,6 +975,7 @@ export const StyledProposal = styled.div`
       border: 1px;
       white-space: nowrap;
       font-family: inherit;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
       width: fit-content;
       flex-shrink: 0;
       &:focus {
@@ -1069,6 +1070,13 @@ export const StyledProposal = styled.div`
       width: fit-content;
       vertical-align: middle;
       min-width: 0;
+    }
+    .headerInfoDivider {
+      align-self: center;
+      width: 2px;
+      height: 24px;
+      flex-shrink: 0;
+      background: var(--MH-Theme-Neutrals-Light, #e6e6e6);
     }
     .collaboratorArray {
       display: flex;

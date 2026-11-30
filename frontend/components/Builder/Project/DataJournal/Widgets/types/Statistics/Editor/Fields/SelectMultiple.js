@@ -72,6 +72,7 @@ export default function SelectMultiple({
   return (
     <FieldRow label={label}>
       <DropdownSelect
+        portal
         multiple
         ariaLabel={label}
         placeholder={placeholder}

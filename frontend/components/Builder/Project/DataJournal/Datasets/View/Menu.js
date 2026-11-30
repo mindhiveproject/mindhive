@@ -12,7 +12,7 @@ import csvWithPlainNumbers from "../../../../../../lib/csvWithPlainNumbers";
 import useTranslation from "next-translate/useTranslation";
 
 import Tooltip from "../../../../../DesignSystem/Tooltip";
-import Chips from "../../../../../DesignSystem/Chip";
+import Button from "../../../../../DesignSystem/Button";
 import AddColumnModal from "./Menu/AddColumnModal";
 import Variable from "./Menu/Variable";
 import DeleteConfirmModal from "../../Helpers/DeleteConfirmModal";
@@ -102,20 +102,25 @@ function TaskAccordionItem({
               ) : null}
             </div>
           </div>
-          <Chips
-            label={isOpen ? collapseLabel : expandLabel}
-            selected={isOpen}
-            style={{ fontSize: "12px" }}
-            ariaLabel={chipAria}
-            leading={
-              isOpen ? (
-                <img src="/assets/icons/collapse.svg" alt="collapse" style={{opacity: 0.75, width: 16, height: 16}}/>
-              ) : (
-                <img src="/assets/icons/expand.svg" alt="expand" style={{opacity: 0.75, width: 16, height: 16}}/>
-              )
+          <Button
+            variant="text"
+            className="MH-Type-Label-Small"
+            aria-label={chipAria}
+            aria-expanded={isOpen}
+            tabIndex={-1}
+            style={{ height: 32, paddingLeft: 12, paddingRight: 12, gap: 4, color: "var(--mh-color-text-500)" }}
+            leadingIcon={
+              <img
+                src={isOpen ? "/assets/icons/collapse.svg" : "/assets/icons/expand.svg"}
+                alt=""
+                aria-hidden="true"
+                width={16}
+                height={16}
+              />
             }
-       
-          />
+          >
+            {isOpen ? collapseLabel : expandLabel}
+          </Button>
         </div>
       </Accordion.Title>
       <Accordion.Content active={isOpen}>
@@ -208,6 +213,17 @@ export default function Menu({
   const showTaskAccordion =
     (components || []).length > 0 &&
     tasksWithVariables.length > 0;
+
+  // Task columns with no task to group them under (a task since removed from
+  // the study, or a dataset that lost its task list) are still listed.
+  const ungroupedTaskVariables = useMemo(() => {
+    const testIds = new Set(
+      tasksWithVariables.map((task) => task?.testId).filter(Boolean),
+    );
+    return variables.filter(
+      (column) => column.type === "task" && !testIds.has(column.testId),
+    );
+  }, [variables, tasksWithVariables]);
 
   useEffect(() => {
     setActiveIndex(tasksWithVariables.map((_, index) => index));
@@ -619,6 +635,23 @@ export default function Menu({
               />
             ))}
           </Accordion>
+        </div>
+      ) : null}
+
+      {ungroupedTaskVariables.length > 0 ? (
+        <div className="variables-section">
+          <div className="section-header">
+            {showTaskAccordion
+              ? t("dataJournal.datasetMenu.sections.otherTaskVariables", {}, {
+                  default: "Other task variables",
+                })
+              : t("dataJournal.datasetMenu.sections.taskVariables", {}, {
+                  default: "Task Variables",
+                })}
+          </div>
+          <div className="variables">
+            {renderFilteredVariableRows(ungroupedTaskVariables, "task-var")}
+          </div>
         </div>
       ) : null}
 

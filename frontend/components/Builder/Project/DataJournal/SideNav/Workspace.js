@@ -119,6 +119,7 @@ export default function WorkspaceNavigation({
               <div className="componentTitle">{workspace?.title}</div>
             </button>
             <DropdownMenu
+              portal
               ariaLabel={t("dataJournal.sideNav.workspaceMore", {}, {
                 default: "Workspace options",
               })}

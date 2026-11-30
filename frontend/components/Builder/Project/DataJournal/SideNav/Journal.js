@@ -204,6 +204,7 @@ export default function JournalNavigation({
           {titleWithTooltip}
           <div onClick={(e) => e.stopPropagation()}>
             <DropdownMenu
+              portal
               ariaLabel={t(
                 "dataJournal.sideNav.journalMore",
                 {},

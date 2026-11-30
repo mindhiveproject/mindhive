@@ -176,6 +176,7 @@ export default function CreateJournal({
   return (
     <div className="createJournalBtn">
       <DropdownMenu
+        portal
         ariaLabel={ariaLabel}
         renderTrigger={({ onClick, open, ariaLabel: triggerAriaLabel }) => (
           <Button

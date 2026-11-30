@@ -134,6 +134,28 @@ export function canManagePeople({ kind, object, user }) {
 }
 
 /**
+ * Whose members the collaborator modal offers: the object's class(es) — for
+ * staff, the ones they teach — or, without a class, the viewer's own.
+ */
+export function peopleClassIds({ kind, object, user }) {
+  if (kind === "board" && object?.usedInClass?.id) return [object.usedInClass.id];
+  if (kind === "study") {
+    const staffed = staffedStudyClassIds(object, user);
+    if (staffed.length) return staffed;
+    const own = [...studyClassIds(object)];
+    if (own.length) return own;
+  }
+  return [
+    ...(user?.studentIn || []),
+    ...(user?.teacherIn || []),
+    ...(user?.teachingTeamIn || []),
+    ...(user?.mentorIn || []),
+  ]
+    .map((c) => c?.id)
+    .filter(Boolean);
+}
+
+/**
  * Who the header facepile shows. On a board: its author and collaborators.
  * On a study: everyone who edits it as author, collaborator or through a
  * linked board (class staff are assumed and left out). Each person once.

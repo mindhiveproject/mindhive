@@ -1,7 +1,11 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation } from "@apollo/client";
-import { Icon, Modal, Button } from "semantic-ui-react";
-import Tooltip from "../../../../../DesignSystem/Tooltip";
+import Button from "../../../../../DesignSystem/Button";
+import Chip from "../../../../../DesignSystem/Chip";
+import Input from "../../../../../DesignSystem/Input";
+import MessageCard from "../../../../../DesignSystem/MessageCard";
+import Modal from "../../../../../DesignSystem/Modal";
+import { AddIcon } from "../../../../../DesignSystem/Icons";
 import useTranslation from "next-translate/useTranslation";
 
 import { GET_USERNAMES_WHERE } from "../../../../../Queries/User";
@@ -22,8 +26,8 @@ export default function AddCollaboratorModal({
   saveCollaborators,
   title,
   showMainWarning = true,
-  // Opened over a DesignSystem Modal (z-index 20050): raise the backdrop.
-  aboveModal = false,
+  // Kept for callers; a DesignSystem Modal opened later already stacks on top.
+  aboveModal = false, // eslint-disable-line no-unused-vars
 }) {
   const { t } = useTranslation("builder");
   const [search, setSearch] = useState("");
@@ -215,263 +219,136 @@ export default function AddCollaboratorModal({
     }
   };
 
-  const handleClearSearch = () => setSearch("");
-
   // Check if user has classes and proposal has a class
-  const userHasClasses = 
+  const userHasClasses =
     (user?.studentIn?.length > 0) ||
     (user?.mentorIn?.length > 0) ||
     (user?.teacherIn?.length > 0) ||
     (user?.teachingTeamIn?.length > 0);
+  const canPick = userHasClasses && !!classId;
 
-  const styledPrimaryButton = {
-    borderRadius: "100px",
-    background: "#336F8A",
-    color: "white",
-    border: "1px solid #336F8A",
-    padding: "10px 20px",
-    cursor: "pointer",
-    transition: "background 0.3s ease",
-  };
+  const shownSelected = selected.filter((s) => !isStudent || s !== user?.id); // Students don't see themselves
+  const usernameOf = (id) =>
+    (allUsers.find((u) => u.id === id) || currentCollaborators.find((c) => c.id === id))
+      ?.username || id;
 
-  const styledSecondaryButton = {
-    borderRadius: "100px",
-    background: "white",
-    color: "#336F8A",
-    border: "1.5px solid #336F8A",
-    padding: "10px 20px",
-    cursor: "pointer",
-    transition: "background 0.3s ease",
-  };
+  const emptyResults = usersLoading
+    ? t("header.loading", "Loading...")
+    : search
+      ? t("header.noUsersFound", "No users found.")
+      : allUsers.length === 0
+        ? t("header.noMatchingClassMembers", "No users from your classes are also in this proposal's class.")
+        : null;
 
   return (
     <Modal
-      open={true}
+      open
       onClose={onClose}
-      size="large"
-      style={{ borderRadius: "12px", overflow: "hidden" }}
-      closeOnDimmerClick
-      closeOnEscape
-      {...(aboveModal && { dimmer: { style: { zIndex: 20100 } } })}
-    >
-      <Modal.Header
-        className="MH-Type-Title-Large"
-        style={{
-          background: "#f9fafb",
-          borderBottom: "1px solid #e0e0e0",
-        }}
-      >
-        {title || t("header.addCollaborator", "Add Collaborator")}
-      </Modal.Header>
-      <Modal.Content scrolling style={{ background: "#ffffff", padding: "24px" }}>
-        {(!userHasClasses || !classId) ? (
-          <div style={{ padding: "20px 0" }}>
-            <p>
-              {!userHasClasses
-                ? t("header.userNoClasses", "You are not associated with any classes.")
-                : t("header.noClassAssociated", "This proposal is not associated with a class.")}
-            </p>
-          </div>
-        ) : (
-          <>
-            <div style={{ marginBottom: "24px" }}>
-              <div style={{ position: "relative", marginBottom: "16px" }}>
-                <input
-                  type="text"
-                  className="MH-Type-Body-Base"
-                  placeholder={t("header.searchPlaceholder", "Search by username...")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  style={{
-                    width: "100%",
-                    padding: "12px 40px 12px 12px",
-                    border: "1px solid #d0d5dd",
-                    borderRadius: "8px",
-                  }}
-                />
-                {search && (
-                  <button
-                    onClick={handleClearSearch}
-                    style={{
-                      position: "absolute",
-                      right: "8px",
-                      top: "50%",
-                      transform: "translateY(-50%)",
-                      background: "none",
-                      border: "none",
-                      cursor: "pointer",
-                      padding: "4px",
-                      display: "flex",
-                      alignItems: "center",
-                      color: "#6c757d",
-                    }}
-                  >
-                    <Icon name="close" />
-                  </button>
-                )}
-              </div>
-
-              {usersLoading ? (
-                <p>{t("header.loading", "Loading...")}</p>
-              ) : users.length > 0 ? (
-                <div>
-                  <h3 className="MH-Type-Title-Large" style={{ marginBottom: "12px" }}>
-                    {t("header.searchResults", "Search Results")}
-                  </h3>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", maxHeight: "200px", overflowY: "auto", padding: "4px 0" }}>
-                    {users.map((u) => (
-                      <div
-                        key={u.id}
-                        className="MH-Type-Label-Base"
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: "8px",
-                          background: "#F3F3F3",
-                          border: "1px solid #274E5B",
-                          padding: "6px 12px",
-                          borderRadius: "8px",
-                        }}
-                      >
-                        <span style={{ color: "#274E5B" }}>
-                          {u.username}
-                        </span>
-                        <Tooltip content={t("header.addCollaborator", "Add Collaborator")}>
-                          <button
-                            onClick={() => handleAdd(u.id)}
-                            style={{
-                              background: "none",
-                              border: "none",
-                              fontSize: "14px",
-                              cursor: "pointer",
-                              color: "#274E5B",
-                              padding: "2px 4px",
-                              display: "flex",
-                              alignItems: "center",
-                            }}
-                          >
-                            <Icon name="plus" />
-                          </button>
-                        </Tooltip>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : search ? (
-                <p>{t("header.noUsersFound", "No users found.")}</p>
-              ) : allUsers.length === 0 ? (
-                <p>
-                  {t(
-                    "header.noMatchingClassMembers",
-                    "No users from your classes are also in this proposal's class."
-                  )}
-                </p>
-              ) : null}
-            </div>
-
-            {selected.length > 0 && (
-              <div style={{ marginTop: "24px" }}>
-                <h3 className="MH-Type-Title-Large" style={{ marginBottom: "12px" }}>
-                  {t("header.collaborators", "Collaborators")}
-                </h3>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-                  {selected
-                    .filter((s) => !isStudent || s !== user?.id) // Hide student themselves from the list
-                    .map((s) => {
-                      const userObj =
-                        allUsers.find((u) => u.id === s) ||
-                        currentCollaborators.find((c) => c.id === s);
-                      return (
-                        <div
-                          key={s}
-                          className="MH-Type-Label-Base"
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "8px",
-                            border: "1px solid #625B71",
-                            background: "#FDF2D0",
-                            padding: "6px 12px",
-                            borderRadius: "8px",
-                          }}
-                        >
-                          <span style={{ color: "#495057" }}>
-                            {userObj?.username || s}
-                          </span>
-                          <Tooltip content={t("header.removeCollaborator", "Remove Collaborator")}>
-                            <button
-                              onClick={() => handleRemove(s)}
-                              style={{
-                                background: "none",
-                                border: "none",
-                                fontSize: "14px",
-                                cursor: "pointer",
-                                color: "#625B71",
-                                padding: "2px 4px",
-                                display: "flex",
-                                alignItems: "center",
-                              }}
-                            >
-                              <Icon name="minus" />
-                            </button>
-                          </Tooltip>
-                        </div>
-                      );
-                    })}
-                </div>
-              </div>
-            )}
-
-            {showMainWarning && (
-              <div style={{ marginTop: "16px" }}>
-                <SecondMainWarning
-                  boardId={proposal?.id}
-                  classId={classId}
-                  newIds={selected.filter(
-                    (id) => !currentCollaborators.some((c) => c.id === id)
-                  )}
-                />
-              </div>
-            )}
-
-            {error && (
-              <div
-                className="MH-Type-Body-Base"
-                style={{
-                  background: "#FDECEA",
-                  color: "#B42318",
-                  border: "1px solid #F97066",
-                  borderRadius: "8px",
-                  padding: "12px 16px",
-                  marginTop: "16px",
-                }}
-              >
-                {t("header.error", "Error")}: {error.message}
-              </div>
-            )}
-          </>
-        )}
-      </Modal.Content>
-      <Modal.Actions
-        style={{ background: "#f9fafb", borderTop: "1px solid #e0e0e0" }}
-      >
-        {userHasClasses && classId && (
-          <Button
-            className="MH-Type-Label-Base"
-            onClick={handleSave}
-            disabled={loading}
-            loading={loading}
-            style={styledPrimaryButton}
-          >
-            {loading
-              ? t("header.saving", "Saving...")
-              : t("header.save", "Save")}
+      maxWidth={560}
+      maxHeight="85vh"
+      title={
+        <span className="MH-Type-Title-Large">
+          {title || t("header.addCollaborator", "Add Collaborator")}
+        </span>
+      }
+      actions={
+        <>
+          <Button variant="text" onClick={onClose}>
+            {t("header.cancel", "Cancel")}
           </Button>
-        )}
-        <button className="MH-Type-Label-Base" onClick={onClose} style={styledSecondaryButton}>
-          {t("header.cancel", "Cancel")}
-        </button>
-      </Modal.Actions>
+          {canPick && (
+            <Button onClick={handleSave} disabled={loading}>
+              {loading ? t("header.saving", "Saving...") : t("header.save", "Save")}
+            </Button>
+          )}
+        </>
+      }
+    >
+      {!canPick ? (
+        <MessageCard
+          variant="neutral"
+          showIcon={false}
+          message={
+            !userHasClasses
+              ? t("header.userNoClasses", "You are not associated with any classes.")
+              : t("header.noClassAssociated", "This proposal is not associated with a class.")
+          }
+        />
+      ) : (
+        <div style={SECTIONS_STYLE}>
+          <section style={SECTION_STYLE}>
+            <h3 className="MH-Type-Label-Base" style={HEADING_STYLE}>
+              {t("header.collaborators", "Collaborators")}
+            </h3>
+            {shownSelected.length > 0 ? (
+              <div style={CHIP_ROW_STYLE}>
+                {shownSelected.map((id) => (
+                  <Chip
+                    key={id}
+                    label={usernameOf(id)}
+                    onClose={() => handleRemove(id)}
+                    title={t("header.removeCollaborator", "Remove Collaborator")}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="MH-Type-Body-Small" style={EMPTY_STYLE}>
+                {t("header.noCollaboratorsYet", "No collaborators yet.")}
+              </p>
+            )}
+          </section>
+
+          <section style={SECTION_STYLE}>
+            <Input
+              label={t("header.addPeople", "Add people")}
+              placeholder={t("header.searchPlaceholder", "Search by username...")}
+              value={search}
+              onChange={setSearch}
+            />
+            {users.length > 0 && !usersLoading ? (
+              <div style={{ ...CHIP_ROW_STYLE, maxHeight: 200, overflowY: "auto" }}>
+                {users.map((u) => (
+                  <Chip
+                    key={u.id}
+                    label={u.username}
+                    leading={<AddIcon aria-hidden="true" style={{ width: 18, height: 18 }} />}
+                    onClick={() => handleAdd(u.id)}
+                    title={t("header.addCollaborator", "Add Collaborator")}
+                  />
+                ))}
+              </div>
+            ) : emptyResults ? (
+              <p className="MH-Type-Body-Small" style={EMPTY_STYLE}>
+                {emptyResults}
+              </p>
+            ) : null}
+          </section>
+
+          {showMainWarning && (
+            <SecondMainWarning
+              boardId={proposal?.id}
+              classId={classId}
+              newIds={selected.filter(
+                (id) => !currentCollaborators.some((c) => c.id === id)
+              )}
+            />
+          )}
+
+          {error && (
+            <MessageCard
+              variant="warning"
+              showIcon={false}
+              message={`${t("header.error", "Error")}: ${error.message}`}
+            />
+          )}
+        </div>
+      )}
     </Modal>
   );
 }
+
+const SECTIONS_STYLE = { display: "flex", flexDirection: "column", gap: 24 };
+const SECTION_STYLE = { display: "flex", flexDirection: "column", gap: 8 };
+const HEADING_STYLE = { margin: 0, color: "var(--MH-Theme-Neutrals-Black, #171717)" };
+const CHIP_ROW_STYLE = { display: "flex", flexWrap: "wrap", gap: 8 };
+const EMPTY_STYLE = { margin: 0, color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)" };

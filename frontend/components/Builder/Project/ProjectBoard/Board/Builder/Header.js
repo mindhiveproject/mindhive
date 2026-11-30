@@ -1,8 +1,8 @@
-import { UPDATE_PROPOSAL_BOARD } from "../../../../../Mutations/Proposal";
+import { UPDATE_PROJECT_BOARD, UPDATE_PROPOSAL_BOARD } from "../../../../../Mutations/Proposal";
 
 import { OVERVIEW_PROPOSAL_BOARD_QUERY } from "../../../../../Queries/Proposal";
 
-import { useMutation, useApolloClient } from "@apollo/client";
+import { useMutation, useApolloClient, useQuery } from "@apollo/client";
 
 import useForm from "../../../../../../lib/useForm";
 
@@ -11,11 +11,22 @@ import useTranslation from "next-translate/useTranslation";
 import exportPDF from "../PDF/exportPDF";
 
 import Button from "../../../../../DesignSystem/Button";
-import ButtonGroup from "../../../../../DesignSystem/ButtonGroup";
+import ToggleSwitch from "../../../../../DesignSystem/ToggleSwitch";
+import Chip from "../../../../../DesignSystem/Chip";
 import IconButton from "../../../../../DesignSystem/IconButton";
 import Tooltip from "../../../../../DesignSystem/Tooltip";
 import MainProjectChip from "./MainProjectChip";
-import { LinkIcon, LinkOffIcon, PencilIcon } from "../../../../../DesignSystem/Icons";
+import { AddIcon, LinkIcon, LinkOffIcon, PencilIcon } from "../../../../../DesignSystem/Icons";
+import AddCollaboratorModal from "./AddCollaboratorModal";
+import {
+  BOARD_FOR_LINKS,
+  STUDY_BOARD_LINKS_REFETCH,
+} from "../../../../shared/StudyBoardLinks/queries";
+import {
+  canManagePeople,
+  facepilePeople,
+  peopleClassIds,
+} from "../../../../../../lib/studyBoardLinks";
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/router";
@@ -64,6 +75,27 @@ export default function ProposalHeader({
   const isLinked = !!proposal?.study?.id;
   const proposalId = proposal?.id;
   const [isTitleEditing, setIsTitleEditing] = useState(false);
+  const [showPeopleModal, setShowPeopleModal] = useState(false);
+
+  // The board's people, from the same query and helper as the builder's
+  // PeopleButton, so the chips follow edits made in the Links panel.
+  const { data: boardPeopleData } = useQuery(BOARD_FOR_LINKS, {
+    variables: { boardId: proposalId },
+    skip: !proposalId,
+  });
+  const linksBoard = boardPeopleData?.proposalBoard;
+  const boardPeople = facepilePeople({ board: linksBoard });
+  const canManageBoardPeople =
+    !!linksBoard && canManagePeople({ kind: "board", object: linksBoard, user });
+
+  // Same save as the Links panel's board collaborators.
+  const [updateBoardPeople] = useMutation(UPDATE_PROJECT_BOARD);
+  const saveBoardPeople = ({ connect, disconnect }) =>
+    updateBoardPeople({
+      variables: { id: proposalId, input: { collaborators: { connect, disconnect } } },
+      refetchQueries: [...STUDY_BOARD_LINKS_REFETCH, ...(refetchQueries || [])],
+      awaitRefetchQueries: true,
+    });
 
   // save and edit the study information
   const { inputs, handleChange, toggleBoolean, toggleSettingsBoolean } =
@@ -210,35 +242,20 @@ export default function ProposalHeader({
               
               <div className="headerInfoRow">
                 <div className="headerViewControls">
-                  <ButtonGroup
-                    type="Round"
-                    size="Small"
-                    selectionMode="single"
-                    selectionRequired
-                    value={isPDF ? "list" : "board"}
+                  <ToggleSwitch
+                    checked={isPDF}
                     onChange={(next) => {
-                      if (next === "list") {
+                      if (next) {
                         setIsPDF(true);
                       } else {
                         handleSwitchToBoardView();
                       }
                     }}
-                    items={[
-                      {
-                        value: "board",
-                        label: t("proposalPage.viewBoard", {}, { default: "Board View" }),
-                        // icon: <PencilIcon />,
-                      },
-                      {
-                        value: "list",
-                        label: t(
-                          "proposalPage.viewFlattenBoard",
-                          {},
-                          { default: "List View" }
-                        ),
-                        // icon: ListViewIcon,
-                      },
-                    ]}
+                    label={
+                      isPDF
+                        ? t("proposalPage.viewListShort", {}, { default: "List" })
+                        : t("proposalPage.viewBoardShort", {}, { default: "Board" })
+                    }
                   />
                   {isPDF && (
                     <div className="headerDownloadTrigger">
@@ -247,10 +264,10 @@ export default function ProposalHeader({
                         side="bottom"
                       >
                         <Button
-                          variant="text"
+                          variant="subtle"
                           onClick={handleDownload}
                           leadingIcon={DownloadIcon}
-                          style={{ color: NEUTRAL_LABEL_COLOR }}
+                          style={{ height: 32, paddingTop: 4, paddingBottom: 4 }}
                         >
                           {t("proposalPage.download", {}, { default: "Download" })}
                         </Button>
@@ -258,6 +275,7 @@ export default function ProposalHeader({
                     </div>
                   )}
                 </div>
+                <span className="headerInfoDivider" aria-hidden="true" />
                 <button
                   type="button"
                   className={isLinked ? "studyLinkChip linked" : "studyLinkChip board"}
@@ -287,6 +305,28 @@ export default function ProposalHeader({
                   </div>
                 </button>
                 <MainProjectChip proposalId={proposal?.id} user={user} />
+
+                <span className="headerInfoDivider" aria-hidden="true" />
+                <div className="collaboratorArray">
+                  {boardPeople.map((person) => (
+                    <Chip
+                      key={person.id}
+                      variant="static"
+                      tone="neutral"
+                      label={person.username || ""}
+                      title={person.username || ""}
+                    />
+                  ))}
+                  {canManageBoardPeople && (
+                    <IconButton
+                      variant="text"
+                      icon={<AddIcon style={{ color: NEUTRAL_LABEL_COLOR, width: "18px", height: "18px" }} />}
+                      ariaLabel={t("header.addCollaborator", {}, { default: "Add collaborator" })}
+                      title={t("header.addCollaborator", {}, { default: "Add collaborator" })}
+                      onClick={() => setShowPeopleModal(true)}
+                    />
+                  )}
+                </div>
 
               </div>
             </div>
@@ -454,6 +494,20 @@ export default function ProposalHeader({
           </div>
         )}
       </div>
+      {showPeopleModal && linksBoard && (
+        <AddCollaboratorModal
+          proposal={linksBoard}
+          user={user}
+          onClose={() => setShowPeopleModal(false)}
+          classIds={peopleClassIds({ kind: "board", object: linksBoard, user })}
+          title={t(
+            "studyBoardLinks.boardPeopleTitle",
+            { title: linksBoard.title || t("linkedBoard.untitledBoard", {}, { default: "Untitled project board" }) },
+            { default: "Collaborators of “{{title}}”" }
+          )}
+          saveCollaborators={saveBoardPeople}
+        />
+      )}
     </div>
   );
 }

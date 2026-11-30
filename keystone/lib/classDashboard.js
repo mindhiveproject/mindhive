@@ -250,11 +250,91 @@ async function loadClassDashboardStudies(context, classId) {
   }));
 }
 
+// Participation totals for studies listed outside the teacher dashboard (the
+// Feedback Center's Data Collection tab). Only the studies the caller may read
+// are counted; their runs are then read without the Dataset read filter, which
+// would otherwise limit a student to their own runs. Only totals leave the
+// server, and only class staff see test numbers: for a study linked to a class
+// the caller teaches, co-teaches or mentors (or for admins) the totals are the
+// full { real, realGuests, test, testGuests, included }; everyone else gets
+// { real, realGuests }.
+// Returns { studies: { [studyId]: totals }, skipped, limit }: at most
+// MAX_PARTICIPATION_STUDIES studies are counted per request, and `skipped`
+// says how many ids beyond that got no totals, so the page can say so rather
+// than show them as 0.
+const MAX_PARTICIPATION_STUDIES = 1000;
+
+// Of `studyIds`, those linked to a class `profileId` creates, co-teaches or
+// mentors.
+async function staffStudyIds(context, profileId, studyIds) {
+  const id = profileId;
+  const studies = await context.prisma.study.findMany({
+    where: {
+      id: { in: studyIds },
+      classes: {
+        some: {
+          OR: [
+            { creator: { id } },
+            { teachingTeam: { some: { id } } },
+            { mentors: { some: { id } } },
+          ],
+        },
+      },
+    },
+    select: { id: true },
+  });
+  return new Set(studies.map((study) => study.id));
+}
+
+function realOnly({ real, realGuests }) {
+  return { real, realGuests };
+}
+
+async function loadStudiesParticipation(context, studyIds, { isAdmin = false } = {}) {
+  if (!context.session?.itemId) throw new Error("You must be signed in.");
+  const unique = [...new Set((studyIds || []).map(String))];
+  const ids = unique.slice(0, MAX_PARTICIPATION_STUDIES);
+  const skipped = unique.length - ids.length;
+  const result = { studies: {}, skipped, limit: MAX_PARTICIPATION_STUDIES };
+  if (skipped) {
+    console.warn(
+      `studiesParticipation: ${unique.length} studies requested, only the first ${MAX_PARTICIPATION_STUDIES} counted (${skipped} skipped).`
+    );
+  }
+  if (!ids.length) return result;
+  const readable = await context.db.Study.findMany({
+    where: { id: { in: ids } },
+  });
+  const readableIds = readable.map((study) => String(study.id));
+  if (!readableIds.length) return result;
+  const studies = await context.prisma.study.findMany({
+    where: { id: { in: readableIds } },
+    select: { id: true, authorId: true, collaborators: { select: { id: true } } },
+  });
+  const runs = await context.prisma.dataset.groupBy({
+    by: PARTICIPATION_BY,
+    where: { studyId: { in: readableIds } },
+  });
+  const participation = summarizeParticipation(studies, runs);
+  const staffOf = isAdmin
+    ? new Set(readableIds)
+    : await staffStudyIds(context, String(context.session.itemId), readableIds);
+  result.studies = Object.fromEntries(
+    readableIds.map((id) => {
+      const totals = participation.get(id) || emptyParticipation();
+      return [id, staffOf.has(id) ? totals : realOnly(totals)];
+    })
+  );
+  return result;
+}
+
 module.exports = {
+  MAX_PARTICIPATION_STUDIES,
   BOARD_SELECT,
   STUDY_SELECT,
   readJson,
   toProjectOutput,
   loadClassDashboardProjects,
   loadClassDashboardStudies,
+  loadStudiesParticipation,
 };

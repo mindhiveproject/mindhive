@@ -568,9 +568,9 @@ export const StyledDasboardReview = styled.div`
         color: var(--PRIMARY_GREEN3, #007c70);
       }
       .closed {
-        background: #ffe6e6;
-        border: 1px solid #cc0000;
-        color: #cc0000;
+        background: var(--ACCENT-LIGHT, #FDF2D0);
+        border: 1px solid var(--ACCENT-DARK, #5D5763);
+        color: var(--ACCENT-DARK, #5D5763);
         font-weight: bold;
         border-radius: 4px;
         text-transform: uppercase;

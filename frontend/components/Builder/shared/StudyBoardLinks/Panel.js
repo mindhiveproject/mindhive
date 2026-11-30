@@ -22,10 +22,10 @@ import {
   isOnBoard,
   isOnStudy,
   isStudyStaff,
+  peopleClassIds,
   peopleWithRoles,
   staffClassIds,
   staffedStudyClassIds,
-  studyClassIds,
   unlinkConsequences,
   viaBoardPeople,
 } from "../../../../lib/studyBoardLinks";
@@ -277,30 +277,12 @@ export default function StudyBoardLinksPanel({
     </div>
   );
 
-  // Whose members the collaborator modal offers: the object's class(es) —
-  // for staff, the ones they teach — or, without a class, the viewer's own.
-  const peopleClassIds = ({ kind, object }) => {
-    if (kind === "board" && object.usedInClass?.id) return [object.usedInClass.id];
-    if (kind === "study") {
-      const staffed = staffedStudyClassIds(object, user);
-      if (staffed.length) return staffed;
-      const own = [...studyClassIds(object)];
-      if (own.length) return own;
-    }
-    return [
-      ...(user?.studentIn || []),
-      ...(user?.teacherIn || []),
-      ...(user?.teachingTeamIn || []),
-      ...(user?.mentorIn || []),
-    ].map((c) => c?.id).filter(Boolean);
-  };
-
   const peopleModal = peopleFor ? (
     <AddCollaboratorModal
       proposal={peopleFor.object}
       user={user}
       onClose={() => setPeopleFor(null)}
-      classIds={peopleClassIds(peopleFor)}
+      classIds={peopleClassIds({ ...peopleFor, user })}
       showMainWarning={peopleFor.kind === "board"}
       aboveModal
       title={

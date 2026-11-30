@@ -6,6 +6,10 @@ import useTranslation from "next-translate/useTranslation";
 
 import { DATASOURCE_STUDY_ROWS } from "../../../../Queries/SummaryResult";
 import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
+import {
+  OVERRIDES_KEY,
+  applyDerivations,
+} from "../../../../../lib/dataJournalDerivations";
 
 const fetcher = (url) => fetch(url).then((res) => res.json());
 
@@ -74,6 +78,24 @@ export function processRawData({
     };
   });
 
+  // A saved row only brings back what the study cannot: the columns students
+  // added and the cells they typed into. Study columns always come fresh, so
+  // a participant's later results are not hidden behind an older save.
+  const userFields = new Set(
+    (modifiedVariables || [])
+      .filter((v) => v?.type === "user" && v?.field != null)
+      .map((v) => v.field),
+  );
+  userFields.add(OVERRIDES_KEY);
+  const savedUserValues = (savedRow) => {
+    const out = {};
+    if (!savedRow) return out;
+    for (const key of Object.keys(savedRow)) {
+      if (userFields.has(key)) out[key] = savedRow[key];
+    }
+    return out;
+  };
+
   const allParticipants = res.map((row) => row?.general?.participant);
   const participants = [...new Set(allParticipants)];
 
@@ -123,8 +145,8 @@ export function processRawData({
 
     let modifiedParticipantData = {};
     if (modifiedData?.length) {
-      modifiedParticipantData = modifiedData.find(
-        (row) => row?.participant === participant
+      modifiedParticipantData = savedUserValues(
+        modifiedData.find((row) => row?.participant === participant)
       );
     }
 
@@ -180,7 +202,12 @@ export function processRawData({
 
   const settings = modifiedSettings || {};
 
-  return { data: dataByParticipant, variables, settings };
+  // added columns follow their recipe, new participants included
+  return {
+    data: applyDerivations(dataByParticipant, variables),
+    variables,
+    settings,
+  };
 }
 
 function parseFilePayload(raw, { isModifiedSlice }) {
@@ -447,18 +474,24 @@ export default function useDatasourceData({ datasource, user }) {
           error: e,
         };
       }
-      const data = result?.data || [];
       const rawVariables = result?.metadata?.variables || [];
       const variables = rawVariables.map((v) =>
         v?.type === "general" ? { ...v, editable: true } : v,
       );
+      const data = applyDerivations(result?.data || [], variables);
       const settings = result?.metadata?.settings || dsSettings || {};
+      // A saved simulated dataset still has the tasks it was simulated from:
+      // the variable list groups its task columns by them.
+      const components =
+        dataOrigin === "SIMULATED" && Array.isArray(content?.simulated?.components)
+          ? content.simulated.components
+          : [];
 
       return {
         data,
         variables,
         settings,
-        components: [],
+        components,
         loading: false,
         error: null,
         emptyReason: data?.length ? null : "empty",
