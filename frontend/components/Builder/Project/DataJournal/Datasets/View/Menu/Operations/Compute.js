@@ -1,23 +1,35 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-
 import useTranslation from "next-translate/useTranslation";
 
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
-import { StyledForm } from "../../../../../../../styles/StyledForm";
 import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import { Field, FIELDS_STYLE, M, NameInput, nameProblem } from "./Field";
 
-const M = "dataJournal.datasetMenu.addColumnModal";
-
-const operations = [
-  { value: "zeroState", text: "" },
-  { value: "add", text: " Addition (+) " },
-  { value: "subtract", text: " Subtraction (-) " },
-  { value: "multiply", text: " Multiplication (x) " },
-  { value: "divide", text: " Division (/) " },
-  { value: "average", text: " Average (x̄) " },
+const OPERATIONS = [
+  { value: "add", labelKey: "add", defaultLabel: "Addition (+)" },
+  { value: "subtract", labelKey: "subtract", defaultLabel: "Subtraction (−)" },
+  { value: "multiply", labelKey: "multiply", defaultLabel: "Multiplication (×)" },
+  { value: "divide", labelKey: "divide", defaultLabel: "Division (÷)" },
+  { value: "average", labelKey: "average", defaultLabel: "Average (x̄)" },
 ];
+
+const BINARY = new Set(["add", "subtract", "multiply", "divide"]);
+
+export function canSubmitCompute(inputs, variables) {
+  if (nameProblem(inputs?.name, variables)) return false;
+  if (BINARY.has(inputs?.operation)) {
+    return Boolean(inputs?.variable1) && Boolean(inputs?.variable2);
+  }
+  if (inputs?.operation === "average") {
+    return (
+      Array.isArray(inputs?.selectedVariables) &&
+      inputs.selectedVariables.length > 0
+    );
+  }
+  return false;
+}
 
 const roundNumber = ({ num, digits }) => {
   if (digits < 0) {
@@ -59,98 +71,48 @@ const computeValue = ({ operation, var1, var2, row, selectedVariables }) => {
 export default function Compute({
   data,
   variables,
-  variablesOptions,
+  variableOptions,
   inputs,
-  handleChange,
+  setInput,
   updateDataset,
   submitRef,
   onSuccess,
 }) {
   const { t } = useTranslation("builder");
 
-  const operationSelectOptions = useMemo(
+  const operationOptions = useMemo(
     () =>
-      operations
-        .filter((o) => o.value !== "zeroState")
-        .map((o) => ({
-          value: o.value,
-          label: (o.text || "").trim() || o.value,
-        })),
-    [],
+      OPERATIONS.map((o) => ({
+        value: o.value,
+        label: t(`${M}.computeOperations.${o.labelKey}`, {}, {
+          default: o.defaultLabel,
+        }),
+      })),
+    [t],
   );
-
-  const variableSelectOptions = useMemo(
-    () =>
-      (variablesOptions || [])
-        .map((o) => ({
-          value: String(o.value ?? ""),
-          label: String(o.text ?? o.value ?? ""),
-        }))
-        .filter((o) => o.value !== ""),
-    [variablesOptions],
-  );
-
-  const operationPlaceholder = t(`${M}.placeholders.selectOperation`, {}, {
-    default: "Select operation",
-  });
-
-  const variablePlaceholder = t(`${M}.placeholders.selectVariable`, {}, {
-    default: "Select variable",
-  });
-
-  const variablesMultiPlaceholder = t(`${M}.placeholders.selectVariables`, {}, {
-    default: "Select variable(s)",
-  });
-
-  const operationAria = t(`${M}.aria.operation`, {}, { default: "Operation" });
-  const firstVarAria = t(`${M}.aria.firstVariable`, {}, {
-    default: "First variable",
-  });
-  const secondVarAria = t(`${M}.aria.secondVariable`, {}, {
-    default: "Second variable",
-  });
-  const averageAria = t(`${M}.aria.variablesForAverage`, {}, {
-    default: "Variables for average",
-  });
-
-  const operationLabel = t(`${M}.labels.operation`, {}, { default: "Operation" });
-  const firstVarLabel = t(`${M}.labels.firstVariable`, {}, {
-    default: "First variable",
-  });
-  const secondVarLabel = t(`${M}.labels.secondVariable`, {}, {
-    default: "Second variable",
-  });
-  const averageLabel = t(`${M}.labels.variablesForAverage`, {}, {
-    default: "Select variable(s)",
-  });
 
   useEffect(() => {
     submitRef.current = () => {
-      const name = normalizeVariableName(inputs?.name);
-      if (!name) return;
-      const updatedVariables = [
-        ...variables,
-        {
-          field: name,
-          editable: true,
-          type: "user",
-        },
-      ];
-      const updatedData = data.map((row) => ({
-        ...row,
-        [name]: computeValue({
-          var1: parseFloat(row[inputs?.variable1]),
-          var2: parseFloat(row[inputs?.variable2]),
-          row,
-          selectedVariables: Array.isArray(inputs?.selectedVariables)
-            ? inputs.selectedVariables
-            : [],
-          operation: inputs?.operation,
-        }),
-      }));
+      if (!canSubmitCompute(inputs, variables)) return;
+      const name = normalizeVariableName(inputs.name);
+      const selectedVariables = Array.isArray(inputs.selectedVariables)
+        ? inputs.selectedVariables
+        : [];
       updateDataset({
-        updatedVariables,
-        updatedData,
+        updatedVariables: [
+          ...variables,
+          { field: name, editable: true, type: "user" },
+        ],
+        updatedData: data.map((row) => ({
+          ...row,
+          [name]: computeValue({
+            var1: parseFloat(row[inputs.variable1]),
+            var2: parseFloat(row[inputs.variable2]),
+            row,
+            selectedVariables,
+            operation: inputs.operation,
+          }),
+        })),
       });
       onSuccess();
     };
@@ -159,103 +121,96 @@ export default function Compute({
     };
   }, [data, variables, inputs, updateDataset, onSuccess, submitRef]);
 
-  const operationValue =
-    inputs?.operation && inputs.operation !== "zeroState"
-      ? inputs.operation
-      : "";
-
-  const var1Value =
-    inputs?.variable1 != null && inputs.variable1 !== ""
-      ? String(inputs.variable1)
-      : "";
-
-  const var2Value =
-    inputs?.variable2 != null && inputs.variable2 !== ""
-      ? String(inputs.variable2)
-      : "";
-
-  const selectedForAverage = Array.isArray(inputs?.selectedVariables)
-    ? inputs.selectedVariables.map(String)
-    : [];
+  const variablePlaceholder = t(`${M}.placeholders.selectVariable`, {}, {
+    default: "Select variable",
+  });
 
   return (
-    <StyledForm>
-      <fieldset>
-        <label htmlFor="name">New variable name</label>
-        <input
-          type="text"
-          name="name"
-          value={inputs?.name}
-          onChange={handleChange}
-        />
-        <label>{operationLabel}</label>
+    <div style={FIELDS_STYLE}>
+      <Field label={t(`${M}.labels.operation`, {}, { default: "Operation" })}>
         <DropdownSelect
-          ariaLabel={operationAria}
-          placeholder={operationPlaceholder}
-          value={operationValue}
-          onChange={(next) =>
-            handleChange({
-              target: { name: "operation", value: next },
-            })
-          }
-          options={operationSelectOptions}
-          searchableSingle
+          ariaLabel={t(`${M}.aria.operation`, {}, { default: "Operation" })}
+          placeholder={t(`${M}.placeholders.selectOperation`, {}, {
+            default: "Select operation",
+          })}
+          value={inputs?.operation ?? ""}
+          onChange={(next) => setInput("operation", next)}
+          options={operationOptions}
         />
-        {(inputs?.operation === "add" ||
-          inputs?.operation === "subtract" ||
-          inputs?.operation === "multiply" ||
-          inputs?.operation === "divide") && (
-          <div>
-            <label>{firstVarLabel}</label>
-            <DropdownSelect
-              ariaLabel={firstVarAria}
-              placeholder={variablePlaceholder}
-              value={var1Value}
-              onChange={(next) =>
-                handleChange({
-                  target: { name: "variable1", value: next },
-                })
-              }
-              options={variableSelectOptions}
-              searchableSingle
-            />
+      </Field>
 
-            <label>{secondVarLabel}</label>
+      {BINARY.has(inputs?.operation) && (
+        <>
+          <Field
+            label={t(`${M}.labels.firstVariable`, {}, {
+              default: "First variable",
+            })}
+          >
             <DropdownSelect
-              ariaLabel={secondVarAria}
+              ariaLabel={t(`${M}.aria.firstVariable`, {}, {
+                default: "First variable",
+              })}
               placeholder={variablePlaceholder}
-              value={var2Value}
-              onChange={(next) =>
-                handleChange({
-                  target: { name: "variable2", value: next },
-                })
-              }
-              options={variableSelectOptions}
+              value={inputs?.variable1 ?? ""}
+              onChange={(next) => setInput("variable1", next)}
+              options={variableOptions}
               searchableSingle
             />
-          </div>
-        )}
-        {inputs?.operation === "average" && (
-          <div>
-            <label>{averageLabel}</label>
+          </Field>
+          <Field
+            label={t(`${M}.labels.secondVariable`, {}, {
+              default: "Second variable",
+            })}
+          >
             <DropdownSelect
-              multiple
-              ariaLabel={averageAria}
-              placeholder={variablesMultiPlaceholder}
-              value={selectedForAverage}
-              onChange={(next) =>
-                handleChange({
-                  target: {
-                    name: "selectedVariables",
-                    value: next,
-                  },
-                })
-              }
-              options={variableSelectOptions}
+              ariaLabel={t(`${M}.aria.secondVariable`, {}, {
+                default: "Second variable",
+              })}
+              placeholder={variablePlaceholder}
+              value={inputs?.variable2 ?? ""}
+              onChange={(next) => setInput("variable2", next)}
+              options={variableOptions}
+              searchableSingle
             />
-          </div>
-        )}
-      </fieldset>
-    </StyledForm>
+          </Field>
+        </>
+      )}
+
+      {inputs?.operation === "average" && (
+        <Field
+          label={t(`${M}.labels.variablesForAverage`, {}, {
+            default: "Variables to average",
+          })}
+          hint={t(`${M}.hints.average`, {}, {
+            default:
+              "Empty or non-numeric cells are skipped. Results are rounded to 2 decimals.",
+          })}
+        >
+          <DropdownSelect
+            multiple
+            searchableMultiple
+            ariaLabel={t(`${M}.aria.variablesForAverage`, {}, {
+              default: "Variables for average",
+            })}
+            placeholder={t(`${M}.placeholders.selectVariables`, {}, {
+              default: "Select variable(s)",
+            })}
+            value={
+              Array.isArray(inputs?.selectedVariables)
+                ? inputs.selectedVariables.map(String)
+                : []
+            }
+            onChange={(next) => setInput("selectedVariables", next)}
+            options={variableOptions}
+          />
+        </Field>
+      )}
+
+      <NameInput
+        value={inputs?.name}
+        onChange={(next) => setInput("name", next)}
+        variables={variables}
+      />
+    </div>
   );
 }

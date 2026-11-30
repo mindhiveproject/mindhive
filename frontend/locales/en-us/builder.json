@@ -466,18 +466,63 @@
 					"firstVariable": "First variable",
 					"operation": "Operation",
 					"secondVariable": "Second variable",
-					"sourceVariable": "Select variable to copy",
-					"variablesForAverage": "Select variable(s)",
-					"variableToRecode": "Select variable to recode",
-					"variableToReverse": "Select variable to reverse"
+					"sourceVariable": "Variable to copy",
+					"variablesForAverage": "Variables to average",
+					"variableToRecode": "Variable to recode",
+					"variableToReverse": "Variable to reverse",
+					"newName": "New column name",
+					"maxValue": "Scale maximum",
+					"originalValue": "Original value",
+					"replacementValue": "New value",
+					"recodeValues": "Values",
+					"minValue": "Scale minimum",
+					"saveAs": "Save new values as"
 				},
 				"placeholders": {
 					"selectOperation": "Select operation",
 					"selectVariable": "Select variable",
-					"selectVariables": "Select variable(s)"
+					"selectVariables": "Select variable(s)",
+					"newName": "e.g. total_score",
+					"maxValue": "e.g. 5",
+					"minValue": "e.g. 1"
 				},
 				"submit": "Add column",
-				"title": "Add a column"
+				"title": "Add a column",
+				"descriptions": {
+					"copy": "Duplicate a column under a new name.",
+					"compute": "Combine columns with arithmetic or an average.",
+					"reverse": "Flip a scale so high scores become low.",
+					"recode": "Replace each value of a column with a new one."
+				},
+				"computeOperations": {
+					"add": "Addition (+)",
+					"subtract": "Subtraction (−)",
+					"multiply": "Multiplication (×)",
+					"divide": "Division (÷)",
+					"average": "Average (x̄)"
+				},
+				"hints": {
+					"average": "Empty or non-numeric cells are skipped. Results are rounded to 2 decimals.",
+					"recode": "Empty cells stay empty in the new column.",
+					"reversedName": "Creates a new column named {{name}}.",
+					"reverseScale": "New value = min + max − value. On a 1–5 scale: 1 → 5, 2 → 4.",
+					"saveAsText": "All new values are saved as text, e.g. \"3\".",
+					"saveAsNumberMixed": "{{count}} value(s) aren't numbers and will be saved as text.",
+					"saveAsNumber": "Numeric values are saved as numbers, e.g. 3."
+				},
+				"errors": {
+					"nameTaken": "A column with this name already exists.",
+					"reversedTaken": "A column named {{name}} already exists.",
+					"wholeNumber": "Enter a whole number.",
+					"minBelowMax": "Minimum must be lower than maximum."
+				},
+				"empty": {
+					"noValues": "This variable has no values to recode."
+				},
+				"saveAs": {
+					"number": "Numbers",
+					"text": "Text"
+				}
 			},
 			"alerts": {
 				"saveError": "There was an error: {{statusText}}",

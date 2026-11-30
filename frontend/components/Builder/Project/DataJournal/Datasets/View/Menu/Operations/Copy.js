@@ -1,71 +1,41 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-
+import { useEffect } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import DropdownSelect from "../../../../../../../DesignSystem/DropdownSelect";
-import { StyledForm } from "../../../../../../../styles/StyledForm";
 import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import { Field, FIELDS_STYLE, M, NameInput, nameProblem } from "./Field";
 
-const M = "dataJournal.datasetMenu.addColumnModal";
+export function canSubmitCopy(inputs, variables) {
+  return !nameProblem(inputs?.name, variables) && Boolean(inputs?.oldVariable);
+}
 
 export default function Copy({
   data,
   variables,
-  variablesOptions,
+  variableOptions,
   inputs,
-  handleChange,
+  setInput,
   updateDataset,
   submitRef,
   onSuccess,
 }) {
   const { t } = useTranslation("builder");
 
-  const variableSelectOptions = useMemo(
-    () =>
-      (variablesOptions || [])
-        .map((o) => ({
-          value: String(o.value ?? ""),
-          label: String(o.text ?? o.value ?? ""),
-        }))
-        .filter((o) => o.value !== ""),
-    [variablesOptions],
-  );
-
-  const sourceVariableLabel = t(
-    `${M}.labels.sourceVariable`,
-    {},
-    { default: "Select variable to copy" },
-  );
-
-  const variablePlaceholder = t(`${M}.placeholders.selectVariable`, {}, {
-    default: "Select variable",
-  });
-
-  const variableAria = t(`${M}.aria.variableToCopy`, {}, {
-    default: "Variable to copy",
-  });
-
   useEffect(() => {
     submitRef.current = () => {
-      const name = normalizeVariableName(inputs?.name);
-      if (!name) return;
-      const updatedVariables = [
-        ...variables,
-        {
-          field: name,
-          editable: true,
-          type: "user",
-        },
-      ];
-      const updatedData = data.map((row) => ({
-        ...row,
-        [name]: row[inputs?.oldVariable],
-      }));
+      if (!canSubmitCopy(inputs, variables)) return;
+      const name = normalizeVariableName(inputs.name);
       updateDataset({
-        updatedVariables,
-        updatedData,
+        updatedVariables: [
+          ...variables,
+          { field: name, editable: true, type: "user" },
+        ],
+        updatedData: data.map((row) => ({
+          ...row,
+          [name]: row[inputs.oldVariable],
+        })),
       });
       onSuccess();
     };
@@ -74,36 +44,31 @@ export default function Copy({
     };
   }, [data, variables, inputs, updateDataset, onSuccess, submitRef]);
 
-  const oldVarValue =
-    inputs?.oldVariable != null && inputs.oldVariable !== ""
-      ? String(inputs.oldVariable)
-      : "";
-
   return (
-    <StyledForm>
-      <fieldset>
-        <label htmlFor="name">New variable name</label>
-        <input
-          type="text"
-          name="name"
-          value={inputs?.name}
-          onChange={handleChange}
-        />
-
-        <label>{sourceVariableLabel}</label>
+    <div style={FIELDS_STYLE}>
+      <Field
+        label={t(`${M}.labels.sourceVariable`, {}, {
+          default: "Variable to copy",
+        })}
+      >
         <DropdownSelect
-          ariaLabel={variableAria}
-          placeholder={variablePlaceholder}
-          value={oldVarValue}
-          onChange={(next) =>
-            handleChange({
-              target: { name: "oldVariable", value: next },
-            })
-          }
-          options={variableSelectOptions}
+          ariaLabel={t(`${M}.aria.variableToCopy`, {}, {
+            default: "Variable to copy",
+          })}
+          placeholder={t(`${M}.placeholders.selectVariable`, {}, {
+            default: "Select variable",
+          })}
+          value={inputs?.oldVariable ?? ""}
+          onChange={(next) => setInput("oldVariable", next)}
+          options={variableOptions}
           searchableSingle
         />
-      </fieldset>
-    </StyledForm>
+      </Field>
+      <NameInput
+        value={inputs?.name}
+        onChange={(next) => setInput("name", next)}
+        variables={variables}
+      />
+    </div>
   );
 }
