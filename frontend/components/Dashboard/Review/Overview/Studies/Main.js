@@ -1,8 +1,9 @@
 import { useQuery } from "@apollo/client";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import Card from "./Card.js";
+import DisplayError from "../../../../ErrorMessage";
 
 import { STUDIES_COLLECTING_DATA } from "../../../../Queries/Study.js";
 import DropdownSelect from "../../../../DesignSystem/DropdownSelect";
@@ -34,7 +35,6 @@ export default function StudiesBoard({
     ? [scopedClassId]
     : allUniqueClassIds || [];
   const [keyword, setKeyword] = useState("");
-  const [filteredStudies, setFilteredStudies] = useState([]);
   const [sortBy, setSortBy] = useState("");
   const [filteredClasses, setFilteredClasses] = useState([]);
   const [filterSortMessage, setFilterSortMessage] = useState(
@@ -59,7 +59,7 @@ export default function StudiesBoard({
     skip: !classIdsForQuery.length,
   });
 
-  const studies = data?.studies || [];
+  const studies = useMemo(() => data?.studies || [], [data?.studies]);
 
   // Initialize state from URL on mount
   useEffect(() => {
@@ -81,7 +81,7 @@ export default function StudiesBoard({
     let message = t("review.showingAllStudies");
     if (filteredClasses.length > 0) {
       const classTitles = filteredClasses
-        .map((classId) => allUniqueClasses.find((c) => c.id === classId)?.title)
+        .map((classId) => allUniqueClasses?.find((c) => c.id === classId)?.title)
         .filter(Boolean)
         .join(", ");
       message = t("review.showingStudiesIn", { classTitles });
@@ -155,93 +155,41 @@ export default function StudiesBoard({
     return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
-  // Filter and sort studies
-  useEffect(() => {
-    async function filterStudies() {
-      const studiesFiltered = studies.filter((study) => {
-        let isMatchingKeyword = true;
-        let isInFilteredClasses = true;
-        if (keyword || filteredClasses.length) {
-          if (keyword) {
-            isMatchingKeyword = study.title
-              .toLowerCase()
-              .includes(keyword.toLowerCase());
-          }
-          if (filteredClasses.length) {
-            isInFilteredClasses = containsAny(
-              study?.classes?.map((cl) => cl?.id),
-              filteredClasses
-            );
-          }
-          return isMatchingKeyword && isInFilteredClasses;
-        } else {
-          return true;
-        }
-      });
+  // Filter and sort studies. Derived from the query result itself (not its
+  // length), so a refetch with the same number of studies still updates.
+  const filteredStudies = useMemo(() => {
+    const needle = keyword.toLowerCase();
+    const studiesFiltered = studies.filter((study) => {
+      const isMatchingKeyword =
+        !keyword || (study?.title || "").toLowerCase().includes(needle);
+      const isInFilteredClasses =
+        !filteredClasses.length ||
+        containsAny(
+          (study?.classes || []).map((cl) => cl?.id),
+          filteredClasses
+        );
+      return isMatchingKeyword && isInFilteredClasses;
+    });
 
-      if (sortBy) {
-        const studiesFilteredAndSorted = studiesFiltered.sort((a, b) => {
-          if (sortBy === "OLDEST") {
-            if (a.createdAt < b.createdAt) return -1;
-            if (a.createdAt > b.createdAt) return 1;
-          }
-          if (sortBy === "NEWEST") {
-            if (a.createdAt > b.createdAt) return -1;
-            if (a.createdAt < b.createdAt) return 1;
-          }
-          if (sortBy === "LEAST_PARTICIPANTS") {
-            const aCount = [
-              ...(a?.participants || []),
-              ...(a?.guests || []),
-            ].filter((p) =>
-              p?.datasets?.some(
-                (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-              )
-            ).length;
-            const bCount = [
-              ...(b?.participants || []),
-              ...(b?.guests || []),
-            ].filter((p) =>
-              p?.datasets?.some(
-                (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-              )
-            ).length;
-            if (aCount < bCount) return -1;
-            if (aCount > bCount) return 1;
-            return 0;
-          }
-          if (sortBy === "MOST_PARTICIPANTS") {
-            const aCount = [
-              ...(a?.participants || []),
-              ...(a?.guests || []),
-            ].filter((p) =>
-              p?.datasets?.some(
-                (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-              )
-            ).length;
-            const bCount = [
-              ...(b?.participants || []),
-              ...(b?.guests || []),
-            ].filter((p) =>
-              p?.datasets?.some(
-                (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-              )
-            ).length;
-            if (aCount > bCount) return -1;
-            if (aCount < bCount) return 1;
-            return 0;
-          }
-          return 0;
-        });
-        setFilteredStudies(studiesFilteredAndSorted);
-      } else {
-        setFilteredStudies(studiesFiltered);
+    if (!sortBy) return studiesFiltered;
+
+    const count = (study) => study?.activeDatasetsCount || 0;
+    return [...studiesFiltered].sort((a, b) => {
+      if (sortBy === "OLDEST") {
+        if (a.createdAt < b.createdAt) return -1;
+        if (a.createdAt > b.createdAt) return 1;
+        return 0;
       }
-    }
-    if (studies) {
-      filterStudies();
-    }
-  }, [studies?.length, keyword, sortBy, filteredClasses]);
+      if (sortBy === "NEWEST") {
+        if (a.createdAt > b.createdAt) return -1;
+        if (a.createdAt < b.createdAt) return 1;
+        return 0;
+      }
+      if (sortBy === "LEAST_PARTICIPANTS") return count(a) - count(b);
+      if (sortBy === "MOST_PARTICIPANTS") return count(b) - count(a);
+      return 0;
+    });
+  }, [studies, keyword, sortBy, filteredClasses]);
 
   // Function to navigate to a study page
   const navigateToStudy = ({ slug, dataCollectionOpenForParticipation }) => {
@@ -297,6 +245,12 @@ export default function StudiesBoard({
       </div>
 
       <div className="p16_500">{filterSortMessage}</div>
+
+      {/* A failed query used to look like a class with no studies. */}
+      {error ? <DisplayError error={error} /> : null}
+      {loading && !studies.length ? (
+        <p>{t("review.loadingStudies", {}, { default: "Loading studies…" })}</p>
+      ) : null}
 
       <div className="cardsArea">
         {filteredStudies.map((study) => (
