@@ -18,7 +18,7 @@ import Copy, { canSubmitCopy } from "./Operations/Copy";
 import Compute, { canSubmitCompute } from "./Operations/Compute";
 import Reverse, { canSubmitReverse } from "./Operations/Reverse";
 import Recode, { canSubmitRecode } from "./Operations/Recode";
-import { M } from "./Operations/Field";
+import { M, variableSelectOptions } from "./Operations/Field";
 
 const OPERATIONS = [
   {
@@ -193,13 +193,7 @@ export default function AddColumnModal({
   };
 
   const variableOptions = useMemo(
-    () =>
-      (variables || [])
-        .filter((variable) => !variable?.hide && variable?.field)
-        .map((variable) => ({
-          value: String(variable.field),
-          label: String(variable.field),
-        })),
+    () => variableSelectOptions(variables),
     [variables],
   );
 

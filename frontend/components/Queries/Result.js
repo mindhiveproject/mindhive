@@ -27,6 +27,7 @@ export const GET_PARTICIPANT_RESULTS = gql`
       info
       isCompleted
       isIncluded
+      hasSummary
       createdAt
       completedAt
     }

@@ -89,6 +89,14 @@ function parseSettings(value) {
   return value;
 }
 
+/**
+ * The class lets its students move a submitted study (collecting data) back
+ * to Designing themselves (Class.settings.studentsCanReopenStudies).
+ */
+function classLetsStudentsReopen(klass) {
+  return parseSettings(klass?.settings).studentsCanReopenStudies === true;
+}
+
 /** The class supervises its studies' data collection itself (no board). */
 function classFollowsDataCollection(klass) {
   return parseSettings(klass?.settings).dataCollectionMilestone === true;
@@ -181,29 +189,48 @@ function summarizeStudy({ study, boards, callerId, callerIsAdmin, callerCanEdit 
   const canManage =
     !!callerIsAdmin ||
     managingClasses.some((klass) => teacherIdsOf(klass).includes(callerId));
+  // Students may move it back to Designing only when every class that
+  // supervises it allows it.
+  const supervisors = [
+    ...supervisingBoards.map((board) => board.usedInClass),
+    ...supervisingClasses,
+  ];
+  const studentsCanReopen =
+    supervisors.length > 0 && supervisors.every(classLetsStudentsReopen);
+  const canEdit = !!callerIsAdmin || !!callerCanEdit || canManage;
 
   // The people who share the study, without the classes' staff (teachers and
   // mentors supervise; they are not the peers who must agree to submit).
   const staff = new Set(managingClasses.flatMap(staffIdsOf));
+  // `boards`: the titles of their boards; `boardDetails`: the same boards
+  // with whether each is set as its main project.
   const people = new Map();
-  const addPerson = (profile, boardTitle) => {
+  const addPerson = (profile, board) => {
     if (!profile?.id || staff.has(profile.id)) return;
     const person = people.get(profile.id) || {
       id: profile.id,
       username: profile.username || null,
       boards: [],
+      boardDetails: [],
     };
+    const boardTitle = board?.title || "";
     if (boardTitle && !person.boards.includes(boardTitle)) {
       person.boards.push(boardTitle);
+    }
+    if (board?.id && !person.boardDetails.some((b) => b.id === board.id)) {
+      person.boardDetails.push({
+        id: board.id,
+        title: board.title || null,
+        isMain: !!board.isMain,
+      });
     }
     people.set(profile.id, person);
   };
   addPerson(study?.author);
   (study?.collaborators || []).forEach((p) => addPerson(p));
   for (const board of boards) {
-    const title = board?.title || "";
-    addPerson(board?.author, title);
-    (board?.collaborators || []).forEach((p) => addPerson(p, title));
+    addPerson(board?.author, board);
+    (board?.collaborators || []).forEach((p) => addPerson(p, board));
   }
 
   // Who submitted, from any board's milestone entry.
@@ -224,8 +251,14 @@ function summarizeStudy({ study, boards, callerId, callerIsAdmin, callerCanEdit 
     locked,
     stage,
     open: !!study?.dataCollectionOpenForParticipation,
-    canEdit: !!callerIsAdmin || !!callerCanEdit || canManage,
+    canEdit,
     canManage,
+    studentsCanReopen,
+    // The caller can move it back to Designing from where it is now.
+    canReopen:
+      locked &&
+      (canManage ||
+        (canEdit && studentsCanReopen && stage === "COLLECTING")),
     boards: boards.map((board) => ({
       id: board.id,
       title: board.title || null,
@@ -304,11 +337,16 @@ function planAction(
       return { stage: "FINISHED", open: false };
     }
     case "REOPEN": {
-      if (!summary.canManage) {
-        return refuse("Only a teacher of the class can reopen this study.");
-      }
       if (!milestoneMode || summary.stage === "DESIGNING") {
         return refuse("This study is not submitted.");
+      }
+      if (!summary.canManage) {
+        if (!summary.studentsCanReopen) {
+          return refuse("Only a teacher of the class can reopen this study.");
+        }
+        if (summary.stage !== "COLLECTING") {
+          return refuse("Only a teacher can reopen a finished study.");
+        }
       }
       return { stage: "DESIGNING", open: false };
     }
@@ -540,6 +578,75 @@ function isTrustedSession(session) {
   return !!session?.[TRUSTED_SESSION_FLAG];
 }
 
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+const NOTICE_TEXT = {
+  SUBMIT: {
+    title: "Study submitted for data collection",
+    message: (name, title) =>
+      `${name} submitted “${title}” for data collection. It is now locked for editing.`,
+  },
+  FINISH: {
+    title: "Data collection finished",
+    message: (name, title) =>
+      `${name} marked data collection of “${title}” as finished. Participation is closed.`,
+  },
+  REOPEN: {
+    title: "Study reopened for editing",
+    message: (name, title) =>
+      `${name} reopened “${title}” for editing. It can be changed and submitted again.`,
+  },
+};
+
+/**
+ * The notification (Update) a submit, finish or reopen sends, or null.
+ * Goes to everyone sharing the study but the caller; finishing also tells
+ * the teachers of the classes supervising it (by a board milestone or the
+ * class's own setting). Links to the study in the Study Builder.
+ *
+ * @param summary summarizeStudy's result before the action
+ * @param study, boards as passed to summarizeStudy
+ * @param caller `{ id, username }`
+ */
+function dataCollectionNotice({ action, summary, study, boards, caller }) {
+  const text = NOTICE_TEXT[action];
+  if (!text) return null;
+  const recipients = new Set(
+    (summary?.people || []).map((person) => person.id)
+  );
+  if (action === "FINISH") {
+    const supervisingClasses = [
+      ...(boards || [])
+        .filter((board) => board?.usedInClass?.id && board?.milestone?.key)
+        .map((board) => board.usedInClass),
+      ...(study?.classes || []).filter(classFollowsDataCollection),
+    ];
+    supervisingClasses
+      .flatMap(teacherIdsOf)
+      .forEach((id) => recipients.add(id));
+  }
+  recipients.delete(caller?.id);
+  if (!recipients.size) return null;
+  const name = escapeHtml(caller?.username || "Someone");
+  const title = escapeHtml(study?.title || "Untitled study");
+  return {
+    recipients: [...recipients],
+    link: `/builder/studies?selector=${study?.id}`,
+    content: {
+      title: text.title,
+      message: text.message(name, title),
+      linkTitle: "Open in Study Builder",
+    },
+  };
+}
+
 module.exports = {
   STAGES,
   ACTIONS,
@@ -548,6 +655,7 @@ module.exports = {
   STATUS_FOR_STAGE,
   isStudyMilestone,
   classFollowsDataCollection,
+  classLetsStudentsReopen,
   carryOverStage,
   turnOffImpact,
   summarizeStudy,
@@ -557,6 +665,7 @@ module.exports = {
   logContent,
   historyEvents,
   summarizeHistory,
+  dataCollectionNotice,
   changedStudyMilestoneStatuses,
   isTrustedSession,
 };

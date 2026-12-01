@@ -164,7 +164,8 @@ function useJustJoined(presence) {
 export default function ConnectFacepile({
   collaborators = [],
   presence = null,
-  // Avatars shown before a "+N" chip for the rest.
+  // Avatars shown before a "+N" chip for the rest. 0 shows no avatars and
+  // no chip: the caller shows the count itself (PeopleButton's badge).
   max = 5,
   children,
 }) {
@@ -179,7 +180,7 @@ export default function ConnectFacepile({
       ]
     : collaborators;
   const shown = ordered.slice(0, max);
-  const hidden = ordered.slice(max);
+  const hidden = max > 0 ? ordered.slice(max) : [];
 
   return (
     <div className="connectFacepile" style={WRAPPER_STYLE}>
@@ -245,7 +246,8 @@ export default function ConnectFacepile({
           style={{
             display: "inline-flex",
             flexShrink: 0,
-            marginRight: -CONNECT_FACEPILE_OVERLAP_PX,
+            // the button sits on top: overlap it less so "+N" stays readable
+            marginRight: -4,
             zIndex: shown.length + 1,
             position: "relative",
           }}

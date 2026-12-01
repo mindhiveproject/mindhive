@@ -125,7 +125,13 @@
 		"addStartingPoint": "Add starting point",
 		"lockedMessage": "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
 		"studyBuilderLocked": "Study Builder Locked",
-		"undo": "Undo"
+		"undo": "Undo",
+		"actionsMenu": "Actions",
+		"openActionsMenu": "Open actions menu",
+		"closeActionsMenu": "Close actions menu",
+		"viewMorePeople": "View more",
+		"viewLessPeople": "View less",
+		"peopleManagedByTeacher": "Only the teaching team can add people to this study"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -581,6 +587,7 @@
 				"renameLabel": "New name",
 				"renameCancel": "Cancel",
 				"renameSave": "Save",
+				"renameTaken": "Another column already has this name.",
 				"showAria": "Show {{name}}"
 			},
 			"variablesSearch": {
@@ -695,11 +702,22 @@
 				"derived": {
 					"formulaNote": "Follows its formula, new rows included. Cells you type into keep your value.",
 					"frozenNote": "No longer updates: a column it uses was deleted. Its values stay as they are.",
-					"resetToFormula": "Reset to formula",
-					"typedIn": "You typed this value, so the formula leaves it as is."
+					"resetHint": "Click to undo your edit and go back to the value the formula gives.",
+					"resetToFormula": "Undo edit and restore the formula value",
+					"typedIn": "You edited this cell, so it no longer follows the column's formula.",
+					"noRecipeNote": "Frozen values: this column was added before formulas were saved, so it does not update for new participants or changed results."
 				},
 				"error": "Error: {{message}}",
-				"loading": "Loading dataset…"
+				"loading": "Loading dataset…",
+				"inclusion": {
+					"snapshot": "This copy is a snapshot: its rows are frozen as they were when it was made. Changes in Test & Collect do not reach it.",
+					"participants": "{{count}} participants",
+					"included": "{{count}} blocks included",
+					"excluded": "{{count}} not ticked",
+					"gaps": "{{count}} with missing blocks (shown as NA)",
+					"unfinished": "{{count}} ticked but unfinished (not counted)",
+					"hint": "A block counts as data when it is ticked in Test & Collect and sent its summary data."
+				}
 			},
 			"share": {
 				"button": "Share with class",
@@ -1157,7 +1175,10 @@
 				"queryError": "Error loading templates: {{message}}",
 				"title": "Choose a journal template",
 				"useTemplate": "Use template",
-				"liveDataBlocked": "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used."
+				"liveDataBlocked": "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used.",
+				"shareError": "Your journal was made, but your team could not be added to its datasets: {{message}}",
+				"shareWithTeamLabel": "Add the people working on this study and board as collaborators on the copied datasets",
+				"unreachableDataBlocked": "Uses a dataset you don't have access to, so it can't be copied."
 			},
 			"workspaceMore": "Workspace options"
 		},
@@ -1409,7 +1430,8 @@
 			"reviewed": "Reviewed",
 			"submittedAsProposal": "Submitted as Proposal",
 			"working": "Work in progress"
-		}
+		},
+		"noSummaryHint": "No summary data: this block is not counted, even if ticked."
 	},
 	"dataSources": {
 		"canvas": {
@@ -2001,7 +2023,9 @@
 		"connectStudy": "Connect Study",
 		"connectToStudy": "Connect to a Study",
 		"connectToStudyDescription": "Link this project to an existing study or create a new one",
-		"searchStudyOptions": "Search by study, class or username",
+		"searchStudyOptions": "Search by study, board, class or username",
+		"linkedToThisBoard": "Linked to this board",
+		"untitledBoard": "Untitled board",
 		"createAndConnect": "Create & Connect",
 		"createNewStudy": "Create New Study",
 		"delete": "Delete Project",
@@ -2811,6 +2835,9 @@
 		"finishedLocked": "Participation is closed and the study stays locked. Only a teacher can resume data collection.",
 		"submittedLocked": "The study is locked for everyone who shares it. Only a teacher can reopen it for editing.",
 		"markFinished": "Mark data collection as finished",
+		"moveBackToDesigning": "Move back to designing",
+		"submittedReopenable": "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.",
+		"lockedForEveryoneReopenable": "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes.",
 		"lockedForEveryone": "The study is locked for everyone who shares it. Only a teacher can reopen it.",
 		"sharedWith": "Shared study ({{count}} boards) with {{people}}. Submitting submits it for everyone: agree on it together first."
 	},
@@ -3174,6 +3201,9 @@
 		"teacherLockedHint": "Changes you make here update the milestone on every linked board.",
 		"finishedHint": "Participation is closed. Only your teacher can resume data collection.",
 		"lockedHint": "This study is locked for everyone who shares it. Only your teacher can reopen it for editing.",
+		"lockedHintReopenable": "This study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.",
+		"moveBackToDesigning": "Move back to designing",
+		"designingHintReopenable": "When your study is ready, submit it for data collection. It is then locked; your class lets you move it back to Designing if it needs changes.",
 		"participationOpen": "Participation open",
 		"participationClosed": "Participation closed",
 		"markFinished": "Mark data collection as finished",
@@ -3188,8 +3218,10 @@
 			"submit": "Submit",
 			"sharedSubmit": "This study is shared. Submitting it submits it for everyone:",
 			"sharedFinish": "This study is shared. Finishing closes participation for everyone:",
-			"boards": "The data-collection milestone of these {{count}} project boards will be updated:",
+			"mainBoard": "Main project",
+			"notMainBoard": "Not set as main",
 			"submitLock": "The study will be locked for everyone: no one can edit its flow or participant page. Only a teacher can reopen it.",
+			"submitReversible": "The study will be locked for everyone while it collects data. Your class lets you move it back to Designing later, but data collection starts now: it is still something to discuss with your collaborators first.",
 			"finishLock": "Participation closes and the study stays locked. Only a teacher can resume data collection.",
 			"public": "Your name and the time are recorded and shown to your collaborators and teachers.",
 			"agreeSubmit": "I've checked with my collaborators and we agree it's time to submit.",
@@ -3219,6 +3251,7 @@
 		"supervisedByClassHint": "Your class follows data collection: submit this study when it is ready. Your teacher follows it.",
 		"stageOpen": "Open",
 		"stageClosed": "Closed",
+		"stageFinishedShort": "Finished",
 		"stageChipHint": "Your class follows this study's data collection. Open Study status to submit it or see its activity.",
 		"teacherLockedHintClass": "The study is locked for its students. Changes you make here are recorded in its activity.",
 		"noLongerSupervised": "No longer supervised",

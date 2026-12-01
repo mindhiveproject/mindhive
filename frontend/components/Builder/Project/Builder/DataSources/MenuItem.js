@@ -3,19 +3,19 @@
 import { useCallback, useRef, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
-import Button from "../../../../DesignSystem/Button";
 import Popover from "../../../../DesignSystem/Popover";
+import { SideMenuItem } from "../../../../DesignSystem/SideMenu";
 import { WaveformIcon } from "../../../../DesignSystem/Icons";
 
 import DataSourcesPanel from "./Panel";
 
 /**
- * The entry to the study's external data sources, in the canvas top bar next
- * to "Add a comment". It opens a popover with the linked sources and the
- * devices the study's visuals still need; the popover's "More" button goes on
- * to the full link-a-source modal, and each source's gear to its settings.
+ * The entry to the study's external data sources, in the builder's actions
+ * menu. It opens a popover, to the menu's right, with the linked sources and
+ * the devices the study's visuals still need; the popover's "More" button goes
+ * on to the full link-a-source modal, and each source's gear to its settings.
  */
-export default function DataSourcesTopBarButton({
+export default function DataSourcesMenuItem({
   sources,
   suggestions,
   isLinking,
@@ -30,25 +30,25 @@ export default function DataSourcesTopBarButton({
   const close = useCallback(() => setOpen(false), []);
 
   return (
-    <div ref={anchorRef}>
-      <Button
+    <>
+      <SideMenuItem
+        ref={anchorRef}
         id="dataSourcesButton"
-        type="button"
-        variant="filled"
-        tone="primary"
+        icon={<WaveformIcon />}
+        label={t("dataSources.topBarButton", {}, {
+          default: "External datasource",
+        })}
+        selected={open}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((prev) => !prev)}
-        leadingIcon={<WaveformIcon style={{ width: "20px", height: "20px" }} />}
-      >
-        {t("dataSources.topBarButton", {}, { default: "External datasource" })}
-      </Button>
+      />
       <Popover
         open={open}
         anchorRef={anchorRef}
         onClose={close}
-        side="bottom"
-        align="end"
+        side="right"
+        align="start"
         width={360}
         ariaLabel={t("dataSources.panelTitle", {}, {
           default: "External data sources",
@@ -71,6 +71,6 @@ export default function DataSourcesTopBarButton({
           onClose={close}
         />
       </Popover>
-    </div>
+    </>
   );
 }

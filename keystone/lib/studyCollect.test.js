@@ -3,7 +3,7 @@ const assert = require("node:assert/strict");
 const { studyGateWhere, loadStudyCollectData } = require("./studyCollect");
 
 // A context whose study gate matches `allowed` and whose reads return fixtures.
-function fakeContext({ allowed = true, profiles = [], guests = [], datasets = [] }) {
+function fakeContext({ allowed = true, profiles = [], guests = [], datasets = [], summaryTokens = [] }) {
   const calls = { studyCount: [], profiles: [], guests: [], datasets: [] };
   const sudo = {
     db: {
@@ -38,6 +38,9 @@ function fakeContext({ allowed = true, profiles = [], guests = [], datasets = []
           calls.datasets.push(args);
           return datasets;
         },
+      },
+      summaryResult: {
+        findMany: async () => summaryTokens.map((metadataId) => ({ metadataId })),
       },
     },
   };
@@ -94,6 +97,8 @@ test("one read per list, with datasets attached to their participant", async () 
       { id: "d2", token: "t2", isCompleted: false, studyId: "study-1", profileId: "p1" },
       { id: "d3", token: "t3", isCompleted: true, studyId: "study-1", guestId: "g1" },
     ],
+    // t2 never finished: no summary data.
+    summaryTokens: ["t1", "t3"],
   });
   const result = await loadStudyCollectData(context, "study-1", true);
 
@@ -103,10 +108,10 @@ test("one read per list, with datasets attached to their participant", async () 
 
   const [p1, p2] = result.participants;
   assert.deepEqual(
-    p1.datasets.map((d) => [d.token, d.isCompleted, d.study.id]),
+    p1.datasets.map((d) => [d.token, d.isCompleted, d.hasSummary, d.study.id]),
     [
-      ["t1", true, "study-1"],
-      ["t2", false, "study-1"],
+      ["t1", true, true, "study-1"],
+      ["t2", false, false, "study-1"],
     ]
   );
   // only this study's entry of studiesInfo leaves the server

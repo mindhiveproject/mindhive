@@ -10,6 +10,10 @@ import {
   OVERRIDES_KEY,
   applyDerivations,
 } from "../../../../../lib/dataJournalDerivations";
+import {
+  planStudyColumnNames,
+  repeatColumnName,
+} from "../../../../../lib/studyColumnNames";
 
 const fetcher = (url) => fetch(url).then((res) => res.json());
 
@@ -96,6 +100,17 @@ export function processRawData({
     return out;
   };
 
+  // Column names are decided once for the whole study (lib/studyColumnNames.js),
+  // so a column means the same task on every participant's row.
+  const columnName = planStudyColumnNames({
+    rows: res.map((row) => ({
+      testVersion: row?.task?.testVersion,
+      fields: Object.keys(row?.data || {}),
+    })),
+    components,
+    reserved: ["participant", "isMine", ...Object.keys(res[0]?.general || {})],
+  });
+
   const allParticipants = res.map((row) => row?.general?.participant);
   const participants = [...new Set(allParticipants)];
 
@@ -107,6 +122,9 @@ export function processRawData({
     const participantData = res.filter(
       (row) => row?.general?.participant === participant
     );
+    // task + field pairs already filled for this participant: a repeated run
+    // of the same task goes to "<field>_<subtitle>", as before
+    const filled = new Set();
 
     participantData.map((row) => {
       generalKeys = Object.keys(row?.general).map((k) => ({
@@ -128,10 +146,14 @@ export function processRawData({
           : undefined,
       }));
       resultKeys.forEach((key) => {
-        let keyExtended = { ...key };
-        if (data[key?.field]) {
-          keyExtended.field = key?.field + "_" + key?.subtitle;
-        }
+        const slot = `${key?.testVersion}\u0000${key?.field}`;
+        const keyExtended = {
+          ...key,
+          field: filled.has(slot)
+            ? repeatColumnName(key?.field, key?.subtitle)
+            : columnName(key?.testVersion, key?.field),
+        };
+        filled.add(slot);
         data[keyExtended?.field] = row?.data[key?.field];
         if (
           !variableNames
@@ -412,6 +434,8 @@ export default function useDatasourceData({ datasource, user }) {
         loading: false,
         error: null,
         emptyReason: data?.length ? null : emptyReason || "empty",
+        // Totals behind the dataset view's banner (datasourceStudyRows counts).
+        inclusionCounts: studyObj?.counts || null,
       };
     }
 

@@ -14,6 +14,12 @@
 // user: boards, sections, cards, studies, milestones and usernames are open,
 // and reviews need a session. The check only narrows who may ask.
 
+const {
+  runIsDone,
+  runCountsAsData,
+  summaryTokensForStudies,
+} = require("./runInclusion");
+
 const PROFILE_SELECT = { select: { id: true, username: true } };
 
 const BOARD_SELECT = {
@@ -139,22 +145,40 @@ const STUDY_SELECT = {
   collaborators: PROFILE_SELECT,
 };
 
-// Who took part in each study, from the runs (datasets) already recorded:
-// every run keeps the study status it was recorded under. A person — an
-// account or a guest — counts as a real participant when they have a run
-// recorded while the study was collecting data (the rule the review pages
-// use) and are not the study's author or a collaborator; everyone else with a
-// run is a test participant (the team trying their own study, or runs before
-// data collection started). `included` counts people with a completed run
-// ticked for inclusion on the study's Collect page. Only totals leave here.
-const PARTICIPATION_BY = [
-  "studyId",
-  "profileId",
-  "guestId",
-  "studyStatus",
-  "isCompleted",
-  "isIncluded",
-];
+// Who took part in each study, from the runs (datasets) already recorded.
+// Only runs that contributed summary data count (lib/runInclusion.js): a
+// block someone opened but never finished does not make them a participant.
+// Every run keeps the study status it was recorded under. A person — an
+// account or a guest — counts as a real participant when they have a
+// finished run recorded while the study was collecting data (the rule the
+// review pages use) and are not the study's author or a collaborator;
+// everyone else with a finished run is a test participant (the team trying
+// their own study, or runs before data collection started). `included`
+// counts people with a finished run ticked for inclusion on the study's
+// Collect page, real or test; `includedReal` and `includedTest` split it, so
+// "in data" can be shown next to real without counting the team's ticked
+// trial runs. Only totals leave here.
+const PARTICIPATION_SELECT = {
+  studyId: true,
+  profileId: true,
+  guestId: true,
+  studyStatus: true,
+  isIncluded: true,
+  token: true,
+};
+
+/** The runs of these studies and the tokens that have summary data. */
+async function loadParticipationRuns(prisma, studyIds) {
+  if (!studyIds.length) return { runs: [], summaryTokens: new Set() };
+  const [runs, summaryTokens] = await Promise.all([
+    prisma.dataset.findMany({
+      where: { studyId: { in: studyIds } },
+      select: PARTICIPATION_SELECT,
+    }),
+    summaryTokensForStudies(prisma, studyIds),
+  ]);
+  return { runs, summaryTokens };
+}
 
 function emptyParticipation() {
   return {
@@ -163,10 +187,12 @@ function emptyParticipation() {
     test: 0,
     testGuests: 0,
     included: 0,
+    includedReal: 0,
+    includedTest: 0,
   };
 }
 
-function summarizeParticipation(studies, runs) {
+function summarizeParticipation(studies, runs, summaryTokens) {
   const teams = new Map(
     studies.map((study) => [
       study.id,
@@ -186,6 +212,7 @@ function summarizeParticipation(studies, runs) {
       ? `g:${run.guestId}`
       : null;
     if (!run.studyId || !key) continue;
+    if (!runIsDone(run, summaryTokens)) continue;
     if (!people.has(run.studyId)) people.set(run.studyId, new Map());
     const byPerson = people.get(run.studyId);
     const person = byPerson.get(key) || {
@@ -196,7 +223,7 @@ function summarizeParticipation(studies, runs) {
     const onTeam =
       !!run.profileId && !!teams.get(run.studyId)?.has(run.profileId);
     if (run.studyStatus === "COLLECTING_DATA" && !onTeam) person.real = true;
-    if (run.isCompleted && run.isIncluded) person.included = true;
+    if (runCountsAsData(run, summaryTokens)) person.included = true;
     byPerson.set(key, person);
   }
   const totals = new Map();
@@ -210,7 +237,11 @@ function summarizeParticipation(studies, runs) {
         total.test += 1;
         if (person.guest) total.testGuests += 1;
       }
-      if (person.included) total.included += 1;
+      if (person.included) {
+        total.included += 1;
+        if (person.real) total.includedReal += 1;
+        else total.includedTest += 1;
+      }
     }
     totals.set(studyId, total);
   }
@@ -220,8 +251,11 @@ function summarizeParticipation(studies, runs) {
 // The class's studies, in the shape CLASS_DASHBOARD_STUDIES_QUERY used to
 // return. A study's `classes` lists only the classes the caller may read, as
 // the Class read filter did when Keystone resolved it per study; here that
-// filter runs once for all of them.
-async function loadClassDashboardStudies(context, classId) {
+// filter runs once for all of them. Anyone who may read the class may call
+// this, students included, so only the class's staff (creator, teaching team,
+// mentors) and admins get test and inclusion numbers; everyone else gets
+// { real, realGuests }, as in loadStudiesParticipation.
+async function loadClassDashboardStudies(context, classId, { isAdmin = false } = {}) {
   const id = await assertCanReadClass(context, classId);
   const studies = await context.prisma.study.findMany({
     where: { classes: { some: { id } } },
@@ -234,20 +268,42 @@ async function loadClassDashboardStudies(context, classId) {
     ? await context.db.Class.findMany({ where: { id: { in: classIds } } })
     : [];
   const readableIds = new Set(readable.map((item) => String(item.id)));
-  const runs = studies.length
-    ? await context.prisma.dataset.groupBy({
-        by: PARTICIPATION_BY,
-        where: { studyId: { in: studies.map((study) => study.id) } },
-      })
-    : [];
-  const participation = summarizeParticipation(studies, runs);
-  return studies.map((study) => ({
-    id: study.id,
-    title: study.title,
-    classes: study.classes.filter((item) => readableIds.has(item.id)),
-    collaborators: study.collaborators,
-    participation: participation.get(study.id) || emptyParticipation(),
-  }));
+  const { runs, summaryTokens } = await loadParticipationRuns(
+    context.prisma,
+    studies.map((study) => study.id)
+  );
+  const participation = summarizeParticipation(studies, runs, summaryTokens);
+  const staff = isAdmin || (await isClassStaff(context, id));
+  return studies.map((study) => {
+    const totals = participation.get(study.id) || emptyParticipation();
+    return {
+      id: study.id,
+      title: study.title,
+      classes: study.classes.filter((item) => readableIds.has(item.id)),
+      collaborators: study.collaborators,
+      participation: staff ? totals : realOnly(totals),
+    };
+  });
+}
+
+// Whether the signed-in caller created, co-teaches or mentors the class.
+async function isClassStaff(context, classId) {
+  const id = String(context.session.itemId);
+  const count = await context.prisma.class.count({
+    where: {
+      id: classId,
+      OR: [
+        { creator: { id } },
+        { teachingTeam: { some: { id } } },
+        { mentors: { some: { id } } },
+      ],
+    },
+  });
+  return count > 0;
+}
+
+function realOnly({ real, realGuests }) {
+  return { real, realGuests };
 }
 
 // Participation totals for studies listed outside the teacher dashboard (the
@@ -256,7 +312,8 @@ async function loadClassDashboardStudies(context, classId) {
 // would otherwise limit a student to their own runs. Only totals leave the
 // server, and only class staff see test numbers: for a study linked to a class
 // the caller teaches, co-teaches or mentors (or for admins) the totals are the
-// full { real, realGuests, test, testGuests, included }; everyone else gets
+// full { real, realGuests, test, testGuests, included, includedReal,
+// includedTest }; everyone else gets
 // { real, realGuests }.
 // Returns { studies: { [studyId]: totals }, skipped, limit }: at most
 // MAX_PARTICIPATION_STUDIES studies are counted per request, and `skipped`
@@ -286,9 +343,6 @@ async function staffStudyIds(context, profileId, studyIds) {
   return new Set(studies.map((study) => study.id));
 }
 
-function realOnly({ real, realGuests }) {
-  return { real, realGuests };
-}
 
 async function loadStudiesParticipation(context, studyIds, { isAdmin = false } = {}) {
   if (!context.session?.itemId) throw new Error("You must be signed in.");
@@ -311,11 +365,11 @@ async function loadStudiesParticipation(context, studyIds, { isAdmin = false } =
     where: { id: { in: readableIds } },
     select: { id: true, authorId: true, collaborators: { select: { id: true } } },
   });
-  const runs = await context.prisma.dataset.groupBy({
-    by: PARTICIPATION_BY,
-    where: { studyId: { in: readableIds } },
-  });
-  const participation = summarizeParticipation(studies, runs);
+  const { runs, summaryTokens } = await loadParticipationRuns(
+    context.prisma,
+    readableIds
+  );
+  const participation = summarizeParticipation(studies, runs, summaryTokens);
   const staffOf = isAdmin
     ? new Set(readableIds)
     : await staffStudyIds(context, String(context.session.itemId), readableIds);

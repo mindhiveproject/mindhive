@@ -680,6 +680,8 @@ const STUDY_DATA_COLLECTION_FIELDS = `
   open
   canEdit
   canManage
+  studentsCanReopen
+  canReopen
   boards {
     id
     title
@@ -697,6 +699,11 @@ const STUDY_DATA_COLLECTION_FIELDS = `
     id
     username
     boards
+    boardDetails {
+      id
+      title
+      isMain
+    }
   }
   submittedBy
   submittedAt
@@ -762,6 +769,10 @@ export const STUDY_CONNECTOR_OPTIONS = gql`
         username
       }
       classes {
+        id
+        title
+      }
+      proposal {
         id
         title
       }

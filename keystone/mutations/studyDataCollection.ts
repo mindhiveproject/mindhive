@@ -22,6 +22,7 @@ const {
   logContent,
   historyEvents,
   summarizeHistory,
+  dataCollectionNotice,
 } = require("../lib/studyDataCollection");
 
 const CLASS_FIELDS =
@@ -34,7 +35,7 @@ const STUDY_QUERY = `
   collaborators { ${PERSON} }
   classes { ${CLASS_FIELDS} }
   proposal {
-    id title milestoneStatus
+    id title isMain milestoneStatus
     usedInClass { ${CLASS_FIELDS} }
     author { ${PERSON} }
     collaborators { ${PERSON} }
@@ -175,7 +176,10 @@ async function applyStudyDataCollection(
   },
   { carriedOver = false }: { carriedOver?: boolean } = {}
 ) {
-  const { summary, boards, callerId } = await loadSummary(context, studyId);
+  const { summary, study, boards, callerId } = await loadSummary(
+    context,
+    studyId
+  );
   let plan = planAction(summary, {
     action,
     open,
@@ -251,6 +255,36 @@ async function applyStudyDataCollection(
         content,
       },
     });
+  }
+
+  // Tell the others sharing the study (and, on finish, its teachers), with a
+  // link to the Study Builder. A failed notification never undoes the action.
+  if (!carriedOver) {
+    const notice = dataCollectionNotice({
+      action,
+      summary,
+      study,
+      boards,
+      caller: caller || { id: callerId },
+    });
+    for (const userId of notice?.recipients || []) {
+      try {
+        await context.sudo().db.Update.createOne({
+          data: {
+            user: { connect: { id: userId } },
+            updateArea: "STUDY_DATA_COLLECTION",
+            link: notice.link,
+            content: notice.content,
+          },
+        });
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error(
+          `Failed to notify ${userId} of a study data-collection change:`,
+          error
+        );
+      }
+    }
   }
 }
 

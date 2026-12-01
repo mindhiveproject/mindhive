@@ -43,10 +43,17 @@ function fakeContext({
   studies = [],
   readableClasses = [],
   runs = [],
+  classStaff = true,
 } = {}) {
+  // Each run gets a token; it has summary data unless marked `unfinished`.
+  const tokenRuns = runs.map((run, i) => ({ token: `t${i}`, ...run }));
+  const summaryRows = tokenRuns
+    .filter((run) => !run.unfinished)
+    .map((run) => ({ metadataId: run.token }));
   const calls = {
     classCount: [],
     classFind: [],
+    classStaff: [],
     boards: [],
     studies: [],
     runs: [],
@@ -81,9 +88,18 @@ function fakeContext({
         },
       },
       dataset: {
-        groupBy: async (args) => {
+        findMany: async (args) => {
           calls.runs.push(args);
-          return runs;
+          return tokenRuns;
+        },
+      },
+      summaryResult: {
+        findMany: async () => summaryRows,
+      },
+      class: {
+        count: async (args) => {
+          calls.classStaff.push(args);
+          return classStaff ? 1 : 0;
         },
       },
     },
@@ -162,6 +178,8 @@ const NO_PARTICIPATION = {
   test: 0,
   testGuests: 0,
   included: 0,
+  includedReal: 0,
+  includedTest: 0,
 };
 
 test("studies: lists only the classes the caller may read, checked once", async () => {
@@ -198,7 +216,6 @@ test("studies: participants split into real and test from recorded runs", async 
     profileId: null,
     guestId: null,
     studyStatus: "COLLECTING_DATA",
-    isCompleted: true,
     isIncluded: false,
     ...over,
   });
@@ -228,11 +245,112 @@ test("studies: participants split into real and test from recorded runs", async 
     test: 3,
     testGuests: 1,
     included: 1,
+    includedReal: 1,
+    includedTest: 0,
   });
   assert.deepEqual(studies[1].participation, {
     ...NO_PARTICIPATION,
     test: 1,
   });
+});
+
+test("studies: only finished runs make someone a participant or included", async () => {
+  const run = (over) => ({
+    studyId: "st1",
+    profileId: null,
+    guestId: null,
+    studyStatus: "COLLECTING_DATA",
+    isIncluded: false,
+    ...over,
+  });
+  const { context } = fakeContext({
+    studies: STUDIES,
+    readableClasses: ["class1"],
+    runs: [
+      // Opened a block, never finished it, even though it was ticked.
+      run({ profileId: "s1", isIncluded: true, unfinished: true }),
+      // Finished one block (not ticked) and left another unfinished but ticked.
+      run({ profileId: "s2" }),
+      run({ profileId: "s2", isIncluded: true, unfinished: true }),
+      // A guest who only opened a block.
+      run({ guestId: "g1", unfinished: true }),
+    ],
+  });
+  const [st1] = await loadClassDashboardStudies(context, "class1");
+  assert.deepEqual(st1.participation, { ...NO_PARTICIPATION, real: 1 });
+});
+
+test("studies: ticked test runs count as included but not as real data", async () => {
+  const run = (over) => ({
+    studyId: "st1",
+    profileId: null,
+    guestId: null,
+    studyStatus: "COLLECTING_DATA",
+    isIncluded: false,
+    ...over,
+  });
+  const { context } = fakeContext({
+    studies: STUDIES,
+    readableClasses: ["class1"],
+    runs: [
+      // The author's ticked trial run and a ticked run before collection.
+      run({ profileId: "author1", isIncluded: true }),
+      run({ guestId: "g1", studyStatus: "WORKING", isIncluded: true }),
+      // A real participant whose only ticked block was before collection
+      // still counts as real and in data.
+      run({ profileId: "s1" }),
+      run({ profileId: "s1", studyStatus: "WORKING", isIncluded: true }),
+    ],
+  });
+  const [st1] = await loadClassDashboardStudies(context, "class1");
+  assert.deepEqual(st1.participation, {
+    ...NO_PARTICIPATION,
+    real: 1,
+    test: 2,
+    testGuests: 1,
+    included: 3,
+    includedReal: 1,
+    includedTest: 2,
+  });
+});
+
+test("studies: only class staff and admins get test and inclusion numbers", async () => {
+  const runs = [
+    { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: true },
+    { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
+  ];
+  const student = fakeContext({
+    session: { itemId: "student" },
+    studies: STUDIES,
+    readableClasses: ["class1"],
+    runs,
+    classStaff: false,
+  });
+  const [st1] = await loadClassDashboardStudies(student.context, "class1");
+  assert.deepEqual(st1.participation, { real: 1, realGuests: 0 });
+  assert.deepEqual(student.calls.classStaff, [
+    {
+      where: {
+        id: "class1",
+        OR: [
+          { creator: { id: "student" } },
+          { teachingTeam: { some: { id: "student" } } },
+          { mentors: { some: { id: "student" } } },
+        ],
+      },
+    },
+  ]);
+
+  const admin = fakeContext({
+    studies: STUDIES,
+    readableClasses: ["class1"],
+    runs,
+    classStaff: false,
+  });
+  const [adminSt1] = await loadClassDashboardStudies(admin.context, "class1", { isAdmin: true });
+  assert.equal(adminSt1.participation.test, 1);
+  assert.equal(adminSt1.participation.includedReal, 1);
+  assert.equal(admin.calls.classStaff.length, 0);
 });
 
 test("studies: denied callers get no study data", async () => {
@@ -253,9 +371,9 @@ test("studiesParticipation: counts only readable studies, with every run", async
   const { context, calls } = fakeContext({
     studies: [STUDIES[0]],
     runs: [
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
-      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: true },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
     ],
   });
   context.db.Study = {
@@ -265,7 +383,7 @@ test("studiesParticipation: counts only readable studies, with every run", async
   assert.equal(skipped, 0);
   assert.deepEqual(Object.keys(totals), ["st1"]);
   assert.deepEqual(calls.runs[0].where, { studyId: { in: ["st1"] } });
-  assert.deepEqual(totals.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1 });
+  assert.deepEqual(totals.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1, includedReal: 1 });
 });
 
 test("studiesParticipation: signed-out callers are refused", async () => {
@@ -290,8 +408,8 @@ function participationContext({ staff }) {
   const { context, calls } = fakeContext({
     session: { itemId: "viewer" },
     runs: [
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
-      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: true },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
     ],
   });
   context.db.Study = { findMany: async () => [{ id: "st1" }] };
@@ -306,7 +424,7 @@ function participationContext({ staff }) {
 test("studiesParticipation: class staff see test numbers", async () => {
   const { context, calls } = participationContext({ staff: true });
   const { studies } = await loadStudiesParticipation(context, ["st1"]);
-  assert.deepEqual(studies.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1 });
+  assert.deepEqual(studies.st1, { ...NO_PARTICIPATION, real: 1, test: 1, included: 1, includedReal: 1 });
   const staffQuery = calls.studies.find((args) => args.where.classes);
   assert.deepEqual(staffQuery.where.classes.some.OR, [
     { creator: { id: "viewer" } },

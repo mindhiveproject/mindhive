@@ -62,6 +62,8 @@ export default function Proposal({
   const isStudySubmitted = !isPreview && stage !== "DESIGNING";
   const isParticipationLocked = !(state ? state.open : study?.dataCollectionOpenForParticipation);
   const others = otherPeople(state, user?.id);
+  // A student whose class lets them move the submitted study back.
+  const studentCanReopen = !!state?.canReopen && !state?.canManage;
   const [dialogMode, setDialogMode] = useState(null);
 
   const confirmDialog = async (acknowledgedProfileIds) => {
@@ -152,10 +154,12 @@ export default function Proposal({
                   </div>
                 </div>
                 <MessageCard
-                  variant="warning"
+                  variant={studentCanReopen ? "information" : "warning"}
                   message={
                     stage === "FINISHED"
                       ? t("submitStudy.finishedLocked", "Participation is closed and the study stays locked. Only a teacher can resume data collection.")
+                      : studentCanReopen
+                      ? t("submitStudy.submittedReopenable", "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.")
                       : t("submitStudy.submittedLocked", "The study is locked for everyone who shares it. Only a teacher can reopen it for editing.")
                   }
                 />
@@ -168,6 +172,15 @@ export default function Proposal({
                     >
                       {t("submitStudy.markFinished", "Mark data collection as finished")}
                     </Button>
+                    {studentCanReopen ? (
+                      <Button
+                        variant="text"
+                        disabled={saving}
+                        onClick={() => setDialogMode("REOPEN")}
+                      >
+                        {t("submitStudy.moveBackToDesigning", "Move back to designing")}
+                      </Button>
+                    ) : null}
                   </div>
                 ) : null}
                 <DataCollectionHistory history={state?.history} />
@@ -182,7 +195,11 @@ export default function Proposal({
                   {t("submitStudy.submitForFeedbackIntro", "Once you submit your study for feedback:")}
                   <ul>
                     <li>{t("submitStudy.appearInFeedbackCenter", "Your study will appear in the Feedback Center.")}</li>
-                    <li>{t("submitStudy.lockedForEveryone", "The study is locked for everyone who shares it. Only a teacher can reopen it.")}</li>
+                    <li>
+                      {state?.studentsCanReopen
+                        ? t("submitStudy.lockedForEveryoneReopenable", "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes.")
+                        : t("submitStudy.lockedForEveryone", "The study is locked for everyone who shares it. Only a teacher can reopen it.")}
+                    </li>
                   </ul>
                 </div>
 

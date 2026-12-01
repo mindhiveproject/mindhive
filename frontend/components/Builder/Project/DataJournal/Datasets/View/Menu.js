@@ -263,6 +263,7 @@ export default function Menu({
         key={column.field || `${keyPrefix}-${index}`}
         column={column}
         onVariableChange={onVariableChange}
+        variables={variables}
         allowRename={canMutateStructure}
       />
     ));

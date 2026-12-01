@@ -1,10 +1,11 @@
 import useTranslation from "next-translate/useTranslation";
+import { runIsDone } from "../../../../../lib/runInclusion";
 
 // why the study has no data to download yet, or null when it has some
 export function getDownloadEmptyReason({ datasets, includedCount }) {
   if (includedCount > 0) return null;
   if (!datasets?.length) return "noData";
-  if (!datasets.some((dataset) => dataset?.isCompleted)) return "noCompleted";
+  if (!datasets.some(runIsDone)) return "noCompleted";
   return "noneIncluded";
 }
 

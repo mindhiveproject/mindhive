@@ -53,14 +53,19 @@ export default function DerivedCell(params) {
   }
 
   const typedIn = t(`${T}.typedIn`, {}, {
-    default: "You typed this value, so the formula leaves it as is.",
+    default: "You edited this cell, so it no longer follows the column's formula.",
   });
-  const reset = t(`${T}.resetToFormula`, {}, { default: "Reset to formula" });
+  const resetHint = t(`${T}.resetHint`, {}, {
+    default: "Click to undo your edit and go back to the value the formula gives.",
+  });
+  const reset = t(`${T}.resetToFormula`, {}, {
+    default: "Undo edit and restore the formula value",
+  });
 
   return (
     <span style={CELL_STYLE}>
       <span style={VALUE_STYLE}>{shown}</span>
-      <Tooltip content={readOnly ? typedIn : `${typedIn} ${reset}.`}>
+      <Tooltip content={readOnly ? typedIn : `${typedIn} ${resetHint}`}>
         {readOnly ? (
           <span style={MARKER_STYLE} aria-label={typedIn} role="img">
             <EditIcon {...MARKER_ICON} />

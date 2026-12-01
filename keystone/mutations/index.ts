@@ -208,10 +208,17 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
       }
       # A study's data-collection lifecycle, shared by every board linked
       # to it. See keystone/lib/studyDataCollection.js.
+      type StudyDataCollectionPersonBoard {
+        id: ID!
+        title: String
+        isMain: Boolean!
+      }
       type StudyDataCollectionPerson {
         id: ID!
         username: String
         boards: [String!]!
+        # Their boards, with whether each is set as their main project.
+        boardDetails: [StudyDataCollectionPersonBoard!]!
       }
       type StudyDataCollectionBoard {
         id: ID!
@@ -229,6 +236,11 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         open: Boolean!
         canEdit: Boolean!
         canManage: Boolean!
+        # Every supervising class lets its students move the study back to
+        # Designing (Class.settings.studentsCanReopenStudies).
+        studentsCanReopen: Boolean!
+        # The caller may move it back to Designing now.
+        canReopen: Boolean!
         boards: [StudyDataCollectionBoard!]!
         # The study's classes; supervising: the class follows data
         # collection itself (no board needed).
@@ -739,6 +751,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         token: String
         isCompleted: Boolean
         isIncluded: Boolean
+        # Contributed summary data (lib/runInclusion.js): counts once ticked.
+        hasSummary: Boolean
         studyStatus: String
         studyVersion: String
         study: StudyCollectStudyRef
@@ -874,13 +888,15 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         classDashboardProjects(classId: ID!): JSON!
         # A class's studies for its teacher dashboard, in the shape of
         # studies { ... } in CLASS_DASHBOARD_STUDIES_QUERY; each study's
-        # classes are limited to those the caller may read.
+        # classes are limited to those the caller may read. Participation
+        # test and inclusion numbers go only to the class's staff and admins.
         classDashboardStudies(classId: ID!): JSON!
-        # Participant totals ({ real, realGuests, test, testGuests, included })
+        # Participant totals ({ real, realGuests, test, testGuests, included,
+        # includedReal, includedTest })
         # per study id, for the studies the caller may read, as
         # { studies: { [id]: totals }, skipped, limit }. At most 1000 studies
         # are counted; skipped is how many beyond that got no totals.
-        # Test numbers (test, testGuests, included) are sent only for studies
+        # Test and inclusion numbers are sent only for studies
         # linked to a class the caller teaches, co-teaches or mentors, or to
         # admins; others get { real, realGuests }.
         # Counted the way the teacher dashboard counts them.

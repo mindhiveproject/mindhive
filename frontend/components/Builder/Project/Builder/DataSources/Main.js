@@ -13,13 +13,13 @@ import {
 } from "../../../../Mutations/DataSourceBlock";
 import { matchStudySources } from "../../../../Visuals/Helpers/studySources";
 
-import DataSourcesTopBarButton from "./TopBarButton";
+import DataSourcesMenuItem from "./MenuItem";
 import LinkDataSourceModal from "./LinkModal";
 import { useDescribedBlocks } from "../../../../../lib/yqOutputs";
 
 /**
  * Owns the study's linked data sources end to end: the "External datasource"
- * button in the canvas top bar, its popover, and the link-a-source modal that
+ * entry in the canvas's actions menu, its popover, and the link-a-source modal that
  * opens from there. Settings for one linked source live in the side panel
  * instead (Builder.js swaps DataSources/Settings in, like a block's panel),
  * so opening them here just hands the selection up and gets out of the way.
@@ -128,7 +128,7 @@ export default function DataSources({
 
   return (
     <>
-      <DataSourcesTopBarButton
+      <DataSourcesMenuItem
         sources={sources}
         suggestions={suggestions}
         isLinking={isLinking}

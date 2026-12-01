@@ -7,6 +7,7 @@ import { Message, MessageHeader } from "semantic-ui-react";
 import Button from "../../DesignSystem/Button";
 import Chip from "../../DesignSystem/Chip";
 import DropdownSelect from "../../DesignSystem/DropdownSelect";
+import { LinkIcon } from "../../DesignSystem/Icons";
 
 import { UPDATE_PROJECT_BOARD } from "../../Mutations/Proposal";
 import { UPDATE_STUDY } from "../../Mutations/Study";
@@ -72,6 +73,10 @@ export default function StudyConnector({ user, project }) {
         boardMemberIds.has(person.id)
       );
       const classes = (study?.classes || []).filter((c) => c?.id);
+      // Boards already linked to the study; this board first, if linked.
+      const boards = (study?.proposal || [])
+        .filter((b) => b?.id)
+        .sort((a, b) => (b.id === project?.id) - (a.id === project?.id));
       const title = study?.title || "";
 
       return {
@@ -81,6 +86,7 @@ export default function StudyConnector({ user, project }) {
           value: study?.id,
           labelText: title,
           searchText: [
+            ...boards.map((b) => b?.title),
             ...classes.map((c) => c?.title),
             ...people.map((person) => person?.username),
           ]
@@ -89,8 +95,34 @@ export default function StudyConnector({ user, project }) {
           label: (
             <OptionContent>
               <OptionTitle>{title}</OptionTitle>
-              {(classes.length > 0 || otherPeople.length > 0) && (
+              {(boards.length > 0 ||
+                classes.length > 0 ||
+                otherPeople.length > 0) && (
                 <OptionChips>
+                  {boards.map((b) => {
+                    const isThisBoard = b.id === project?.id;
+                    const boardTitle =
+                      b?.title ||
+                      t("project.untitledBoard", {}, {
+                        default: "Untitled board",
+                      });
+                    return (
+                      <Chip
+                        key={`board-${b.id}`}
+                        variant="static"
+                        tone="info"
+                        leading={<LinkIcon width={16} height={16} />}
+                        label={
+                          isThisBoard
+                            ? t("project.linkedToThisBoard", {}, {
+                                default: "Linked to this board",
+                              })
+                            : boardTitle
+                        }
+                        style={BOARD_CHIP_STYLE}
+                      />
+                    );
+                  })}
                   {classes.map((c) => (
                     <Chip
                       key={`class-${c.id}`}
@@ -121,7 +153,7 @@ export default function StudyConnector({ user, project }) {
 
     rows.sort((a, b) => (b.shared > 0) - (a.shared > 0) || a.index - b.index);
     return rows.map((row) => row.option);
-  }, [data, user?.id]);
+  }, [data, user?.id, project?.id, t]);
 
   const assignToStudy = async () => {
     if (!studyId) {
@@ -233,7 +265,7 @@ export default function StudyConnector({ user, project }) {
             options={studyOptions}
             searchableSingle
             searchPlaceholder={t("project.searchStudyOptions", {}, {
-              default: "Search by study, class or username",
+              default: "Search by study, board, class or username",
             })}
             placeholder={t("project.chooseStudy", {}, {
               default: "Choose a study...",
@@ -285,6 +317,7 @@ export default function StudyConnector({ user, project }) {
 }
 
 const CHIP_STYLE = { height: 24, padding: "2px 8px", maxWidth: 200 };
+const BOARD_CHIP_STYLE = { ...CHIP_STYLE, gap: 4, paddingLeft: 6 };
 
 const OptionContent = styled.span`
   display: flex;

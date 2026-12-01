@@ -23,7 +23,6 @@ import {
   serializeGraph,
   layoutGraph,
 } from "../../../../lib/studyGraph";
-import Button from "../../../DesignSystem/Button";
 import { writeGraph, meta } from "../../../../lib/studyGraph/yjs";
 import { useCardCollabSession } from "../../../../lib/useCardCollabSession";
 import { isStudyLocked } from "../../../../lib/studyLock";
@@ -969,44 +968,28 @@ function FlowEditor({
         canUndo={store.canUndo}
         undoCanvas={store.undo}
         onPanelNodeChange={onPanelNodeChange}
-        topBarExtras={
-          <>
-            {reopened ? (
-              <ReopenedNotice />
-            ) : isCanvasLocked && (provider || workingAlone) ? (
-              // also when it was locked while open here, still connected
-              <CollaborationStatus
-                connected={false}
-                tone="neutral"
-                message={t("collaboration.disabledLocked", {}, {
-                  default: "Live collaboration disabled, Study Builder locked",
-                })}
-              />
-            ) : provider ? (
-              <CollaborationStatus connected={connected} />
-            ) : workingAlone ? (
-              <CollaborationStatus
-                connected={false}
-                message={t("collaboration.unavailable", {}, {
-                  default: "Live collaboration is unavailable right now",
-                })}
-              />
-            ) : null}
-            {!isCanvasLocked && blockCount >= 2 && (
-              <Button
-                id="tidyUpButton"
-                type="button"
-                variant="subtle"
-                onClick={tidyUp}
-                title={t("canvas.tidyUpHint", {}, {
-                  default:
-                    "Arrange the blocks from the starting point down, branches side by side",
-                })}
-              >
-                {t("canvas.tidyUp", {}, { default: "Tidy up" })}
-              </Button>
-            )}
-          </>
+        tidyUp={{ onClick: tidyUp, disabled: blockCount < 2 }}
+        // only when live collaboration is off: nothing to say while it works
+        statusChip={
+          reopened ? (
+            <ReopenedNotice />
+          ) : isCanvasLocked && (provider || workingAlone) ? (
+            // also when it was locked while open here, still connected
+            <CollaborationStatus
+              tone="neutral"
+              message={t("collaboration.disabledLocked", {}, {
+                default: "Live collaboration disabled, Study Builder locked",
+              })}
+            />
+          ) : provider && !connected ? (
+            <CollaborationStatus />
+          ) : workingAlone ? (
+            <CollaborationStatus
+              message={t("collaboration.unavailable", {}, {
+                default: "Live collaboration is unavailable right now",
+              })}
+            />
+          ) : null
         }
       />
       <CycleLinkPreventedModal

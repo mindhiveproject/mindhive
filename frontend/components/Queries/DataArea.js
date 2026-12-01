@@ -5,6 +5,12 @@ export const GET_DATA_JOURNALS = gql`
   query GET_DATA_JOURNALS($where: VizJournalWhereInput) {
     vizJournals(where: $where) {
       id
+      project {
+        id
+      }
+      study {
+        id
+      }
       vizParts {
         id
         title

@@ -7,6 +7,7 @@ const {
   changedStudyMilestoneStatuses,
   carryOverStage,
   turnOffImpact,
+  dataCollectionNotice,
 } = require("./studyDataCollection");
 
 const person = (id) => ({ id, username: id });
@@ -242,4 +243,62 @@ test("turning a class milestone off: kept, left locked, or self-managed", () => 
     "c1"
   );
   assert.deepEqual(impact, { keep: 2, staysLocked: 2, selfManaged: 2 });
+});
+
+test("people list each of their boards with its main flag", () => {
+  const boards = [board("b1", "maya", { isMain: true }), board("b2", "jonah")];
+  const maya = summarize("maya", study(), boards).people.find((p) => p.id === "maya");
+  assert.deepEqual(maya.boardDetails, [{ id: "b1", title: "Board b1", isMain: true }]);
+  assert.deepEqual(maya.boards, ["Board b1"]);
+});
+
+test("submit and reopen notify the others sharing the study, linking to the builder", () => {
+  const boards = [board("b1", "maya"), board("b2", "jonah")];
+  const s = study({ title: "<Mind>" });
+  const summary = summarize("maya", s, boards);
+  const notice = dataCollectionNotice({ action: "SUBMIT", summary, study: s, boards, caller: person("maya") });
+  assert.deepEqual(notice.recipients, ["jonah"]);
+  assert.equal(notice.link, "/builder/studies?selector=s1");
+  assert.equal(notice.content.linkTitle, "Open in Study Builder");
+  assert.match(notice.content.message, /&lt;Mind&gt;/);
+
+  const reopen = dataCollectionNotice({ action: "REOPEN", summary, study: s, boards, caller: person("teacher") });
+  assert.deepEqual(reopen.recipients.sort(), ["jonah", "maya"]);
+});
+
+test("finishing also notifies the supervising class's teachers, not its mentors", () => {
+  const boards = [board("b1", "maya"), board("b2", "jonah")];
+  const s = study();
+  const summary = summarize("maya", s, boards);
+  const notice = dataCollectionNotice({ action: "FINISH", summary, study: s, boards, caller: person("maya") });
+  assert.deepEqual(notice.recipients.sort(), ["co", "jonah", "teacher"]);
+});
+
+test("no notice for other actions or a study no one else shares", () => {
+  const boards = [board("b1", "maya")];
+  const s = study({ collaborators: [] });
+  const summary = summarize("maya", s, boards);
+  assert.equal(dataCollectionNotice({ action: "SUBMIT", summary, study: s, boards, caller: person("maya") }), null);
+  assert.equal(dataCollectionNotice({ action: "SET_PARTICIPATION", summary, study: s, boards, caller: person("maya") }), null);
+});
+
+test("students reopen a collecting study only when every supervising class allows it", () => {
+  const allowing = { ...klass, settings: { studentsCanReopenStudies: true } };
+  const collecting = study({ dataCollectionStatus: "SUBMITTED" });
+  const allowed = summarize("maya", collecting, [board("b1", "maya", { usedInClass: allowing }), board("b2", "jonah", { usedInClass: allowing })]);
+  assert.equal(allowed.studentsCanReopen, true);
+  assert.equal(allowed.canReopen, true);
+  assert.deepEqual(planAction(allowed, { action: "REOPEN", callerId: "maya" }), { stage: "DESIGNING", open: false });
+
+  const mixed = summarize("maya", collecting, [board("b1", "maya", { usedInClass: allowing }), board("b2", "jonah")]);
+  assert.equal(mixed.studentsCanReopen, false);
+  assert.equal(mixed.canReopen, false);
+  assert.ok(planAction(mixed, { action: "REOPEN", callerId: "maya" }).error);
+
+  const finished = summarize("maya", study({ dataCollectionStatus: "FINISHED" }), [board("b1", "maya", { usedInClass: allowing })]);
+  assert.equal(finished.canReopen, false);
+  assert.match(planAction(finished, { action: "REOPEN", callerId: "maya" }).error, /finished/);
+
+  const teacher = summarize("teacher", study({ dataCollectionStatus: "FINISHED" }), [board("b1", "maya")]);
+  assert.equal(teacher.canReopen, true);
 });

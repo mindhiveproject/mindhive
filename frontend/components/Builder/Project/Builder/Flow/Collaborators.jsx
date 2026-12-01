@@ -1,41 +1,87 @@
 import { useEffect, useState } from "react";
 import { ViewportPortal, useStore } from "@xyflow/react";
 import useTranslation from "next-translate/useTranslation";
-import styled from "styled-components";
 
 import Button from "../../../../DesignSystem/Button";
+import Chip from "../../../../DesignSystem/Chip";
+import Tooltip from "../../../../DesignSystem/Tooltip";
+import { ErrorOutlineIcon, InfoIcon } from "../../../../DesignSystem/Icons";
+import { useSideMenuCollapsed } from "../../../../DesignSystem/SideMenu";
 
-const StyledStatus = styled.span`
-  color: ${({ $tone }) => ($tone === "neutral" ? "var(--MH-Color-Text-Secondary)" : "var(--MH-Color-Text-Critical)")};
-  font: var(--MH-Type-Label-Small);
-  white-space: nowrap;
-`;
+const STATUS_STACK_STYLE = {
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-start",
+  gap: 8,
+};
+
+const STATUS_ICON_STYLE = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  width: 40,
+  height: 40,
+};
 
 /**
- * Why live collaboration is off, for the top bar. Who is here shows in the
- * facepile in the top navigation (ConnectFacepile). `tone="neutral"` is for
- * an expected state (a locked study), not a connection problem.
+ * A status in the builder's actions menu footer: a static chip while the menu
+ * is open, its icon with the message as a tooltip on the rail.
+ * `tone="neutral"` is for an expected state (a locked study), not a problem.
  */
-export function CollaborationStatus({ connected, message, tone }) {
-  const { t } = useTranslation("builder");
-  if (connected && !message) return null;
+function StatusChip({ message, tone, action = null }) {
+  const collapsed = useSideMenuCollapsed();
+  const neutral = tone === "neutral";
+  if (collapsed) {
+    return (
+      <Tooltip content={message} side="right">
+        <span
+          role="status"
+          aria-label={message}
+          style={{
+            ...STATUS_ICON_STYLE,
+            color: neutral
+              ? "var(--MH-Theme-Neutrals-Dark, #6a6a6a)"
+              : "var(--MH-Color-Text-Critical)",
+          }}
+        >
+          {neutral ? <InfoIcon /> : <ErrorOutlineIcon />}
+        </span>
+      </Tooltip>
+    );
+  }
   return (
-    <StyledStatus $tone={tone}>
-      {message ||
+    <div role="status" style={STATUS_STACK_STYLE}>
+      <Chip
+        variant="static"
+        tone={neutral ? "neutral" : "danger"}
+        label={message}
+        labelLines={3}
+      />
+      {action}
+    </div>
+  );
+}
+
+/**
+ * Why live collaboration is off; the caller shows it only then. Without a
+ * `message`, the connection dropped.
+ */
+export function CollaborationStatus({ message, tone }) {
+  const { t } = useTranslation("builder");
+  return (
+    <StatusChip
+      tone={tone}
+      message={
+        message ||
         t("collaboration.offline", {}, {
           default: "Offline: your changes will be shared when you reconnect",
-        })}
-    </StyledStatus>
+        })
+      }
+    />
   );
 }
 
 const RELOAD_SECONDS = 5;
-
-const StyledNotice = styled.span`
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-`;
 
 /**
  * The study was reopened while open here: reload in a few seconds (or now)
@@ -53,16 +99,21 @@ export function ReopenedNotice() {
     return () => clearTimeout(timer);
   }, [seconds]);
   return (
-    <StyledNotice>
-      <StyledStatus $tone="neutral">
-        {t("collaboration.reopenedCountdown", { seconds }, {
-          default: "Study reopened: live collaboration starts in {{seconds}}s",
-        })}
-      </StyledStatus>
-      <Button type="button" variant="subtle" onClick={() => window.location.reload()}>
-        {t("collaboration.startNow", {}, { default: "Start now" })}
-      </Button>
-    </StyledNotice>
+    <StatusChip
+      tone="neutral"
+      message={t("collaboration.reopenedCountdown", { seconds }, {
+        default: "Study reopened: live collaboration starts in {{seconds}}s",
+      })}
+      action={
+        <Button
+          type="button"
+          variant="subtle"
+          onClick={() => window.location.reload()}
+        >
+          {t("collaboration.startNow", {}, { default: "Start now" })}
+        </Button>
+      }
+    />
   );
 }
 

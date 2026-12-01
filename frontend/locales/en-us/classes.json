@@ -2532,13 +2532,15 @@
 			"empty": "No one on this class's teaching team has a mentor or teacher account yet. Go to your class settings to add people to your teaching team."
 		},
 		"participation": {
+			"inData": "{{count}} in data",
 			"real": "{{count}} real",
 			"test": "{{count}} test",
-			"realHint": "Real: {{count}} ({{guests}} guests). Took part while the study was collecting data, and is not the study's author or a collaborator.",
-			"testHint": "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only took part before data collection started.",
-			"includedHint": "Included in data: {{count}}. Completed a run that is ticked for inclusion on the study's Collect page.",
-			"scopeHint": "Counts people (accounts and guests) with at least one recorded run.",
-			"headerHint": "Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details."
+			"inDataHint": "In data: {{count}}. Real participants with at least one finished block ticked for inclusion on the study's Collect page.",
+			"includedTestHint": "{{count}} test participants also have ticked blocks. Untick them on the Collect page if they should not be in the data.",
+			"realHint": "Real: {{count}} ({{guests}} guests). Finished at least one block while the study was collecting data, and is not the study's author or a collaborator.",
+			"testHint": "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only finished blocks before data collection started.",
+			"scopeHint": "Counts people (accounts and guests) with at least one finished block, meaning a block that sent its summary data. Opening a block without finishing it does not count.",
+			"headerHint": "In data: real participants with at least one finished block ticked for inclusion on the Collect page. Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details."
 		},
 		"openBuilderNewTab": "Open {{title}} in the study builder (new tab)",
 		"status": {
@@ -2587,9 +2589,10 @@
 			"turnOff": "Turn off",
 			"confirmOnBody": "Every study in this class will follow the data-collection milestone: students submit it when it is ready, which locks it and opens it to participants. Only you and your teaching team can reopen it.",
 			"carryOver": "Students already labelled {{collecting}} studies as collecting data and {{finished}} as finished. They will be marked as submitted (and finished) under your name, and locked. Their participation setting is kept.",
-			"dismiss": "Hide this card (you can show it again in Settings)",
+			"studentsReopen": "Students can move a submitted study back to designing",
+			"studentsReopenError": "Failed to update the reopening setting",
+			"studentsReopenOn": "Students can also move it back to Designing while it collects data.",
 			"settingsHint": "Students submit their study when it is ready, which locks it and opens it to participants. The Studies tab shows each study's stage.",
-			"showCard": "Show this card in the Studies tab",
 			"offKeepBoard": "{{count}} studies keep the milestone through board template {{boards}}. Nothing changes for them.",
 			"offKeep": "{{count}} studies keep the milestone through a project board or another class. Nothing changes for them.",
 			"offStaysLocked": "{{count}} submitted or finished studies stay locked, with nothing supervising them. Reopening one makes it self-managed.",

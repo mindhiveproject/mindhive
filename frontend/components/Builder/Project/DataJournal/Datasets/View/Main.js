@@ -16,6 +16,7 @@ import { StyledDatasetView } from "../../styles/StyledDatasetView";
 import Menu from "./Menu";
 import Table from "./Table";
 import useDatasourceData from "../../DataLoader/useDatasourceData";
+import InclusionBanner from "./InclusionBanner";
 import { useDatasetSaveOrCopy } from "./Menu/UpdateDatasource";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
@@ -45,6 +46,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
     loading: fetchLoading,
     error: fetchError,
     emptyReason: fetchedEmptyReason,
+    inclusionCounts,
   } = useDatasourceData({ datasource: dataset, user: effectiveUser });
 
   const [data, setData] = useState([]);
@@ -331,6 +333,10 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
         </div>
 
         <div className="right-panel">
+          <InclusionBanner
+            counts={inclusionCounts}
+            isSnapshot={!!dataset?.isCopy && !!dataset?.study?.id}
+          />
           {isGridEmpty ? (
             <div className="datasetEmpty">
               <p className="datasetEmptyTitle">

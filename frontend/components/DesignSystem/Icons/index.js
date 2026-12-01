@@ -639,6 +639,15 @@ export const TerminalIcon = filledIcon(
   "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4z",
 );
 
+// A parent node feeding two children (Material Symbols "lan" in spirit): the
+// Study Builder's Tidy up, which lays the blocks out as that tree.
+export const NetworkIcon = filledIcon(
+  "NetworkIcon",
+  0,
+  0,
+  "M8 2h8v7h-3v2h5v4h3v7h-8v-7h3v-2H8v2h3v7H3v-7h3v-4h5V9H8V2z",
+);
+
 export const ShareIcon = filledIcon(
   "ShareIcon",
   0,

@@ -85,11 +85,16 @@ const StyledProject = styled.div`
       display: flex;
       align-items: center;
     }
+    /* Same rules as StyledBuilder's .navigationUnified (Navigation/Main.js):
+       the title shrinks before the tabs, which hold --tabs-min. */
     .navTitle {
       flex: 0 1 auto;
       min-width: 0;
-      max-width: 25%;
+      max-width: 360px;
       overflow: hidden;
+    }
+    &.navBar--xl .navTitle {
+      max-width: 480px;
     }
     span.studyTitle {
       display: block;
@@ -123,9 +128,32 @@ const StyledProject = styled.div`
          remaining middle space so ResizeObserver collapse tracks available
          width (same idea as the study-builder side panel). */
       flex: 1 1 0;
-      min-width: 0;
+      min-width: var(--tabs-min, 240px);
       padding: 0 8px;
       overflow: hidden;
+    }
+    &.navBar--md {
+      column-gap: 12px;
+    }
+    &.navBar--sm {
+      flex-wrap: wrap;
+      column-gap: 8px;
+      row-gap: 4px;
+      padding: 8px 8px 0 8px;
+      .navTitle {
+        flex: 1 1 0;
+        max-width: none;
+      }
+      .builderNavbar {
+        order: 10;
+        flex: 1 0 100%;
+        min-width: 0;
+        padding: 0;
+        overflow-x: auto;
+        .navbar-container {
+          justify-content: space-around;
+        }
+      }
     }
   }
   .cardNavigation {

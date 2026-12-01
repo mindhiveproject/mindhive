@@ -236,11 +236,16 @@ export const StyledBuilderArea = styled.div`
         display: flex;
         align-items: center;
       }
+      /* The title shrinks before the tabs drop their labels: the tab strip
+         holds --tabs-min (set by Navigation/Main.js for its current mode). */
       .navTitle {
         flex: 0 1 auto;
         min-width: 0;
-        max-width: 25%;
+        max-width: 360px;
         overflow: hidden;
+      }
+      &.navBar--xl .navTitle {
+        max-width: 480px;
       }
       span.studyTitle {
         display: block;
@@ -257,7 +262,7 @@ export const StyledBuilderArea = styled.div`
       }
       .builderNavbar {
         flex: 1 1 0;
-        min-width: 0;
+        min-width: var(--tabs-min, 240px);
         padding: 0 8px;
         overflow: hidden;
       }
@@ -266,6 +271,31 @@ export const StyledBuilderArea = styled.div`
         align-items: center;
         gap: 8px;
         flex: 0 0 auto;
+      }
+      &.navBar--md {
+        column-gap: 12px;
+      }
+      /* Phone: back, title, stage and the right group on one row, the five
+         tab icons sharing a second row. */
+      &.navBar--sm {
+        flex-wrap: wrap;
+        column-gap: 8px;
+        row-gap: 4px;
+        padding: 8px 8px 0 8px;
+        .navTitle {
+          flex: 1 1 0;
+          max-width: none;
+        }
+        .builderNavbar {
+          order: 10;
+          flex: 1 0 100%;
+          min-width: 0;
+          padding: 0;
+          overflow-x: auto;
+          .navbar-container {
+            justify-content: space-around;
+          }
+        }
       }
     }
     .on {
@@ -414,13 +444,6 @@ export const StyledBuilderArea = styled.div`
 `;
 
 export const StyledCanvasBuilder = styled.div`
-  #commentButton {
-    background: var(--MH-Theme-Accent-Light) !important;
-    transition: background-color 0.2s, color 0.2s;
-  }
-  #commentButton:hover:not(:disabled) {
-    background: var(--MH-Theme-Accent-Medium) !important;
-  }
   display: grid;
   grid-template-columns: 1fr;
   padding: 0px;
@@ -429,14 +452,19 @@ export const StyledCanvasBuilder = styled.div`
   box-shadow: 0px 2px 20px rgba(0, 0, 0, 0.07);
   position: relative;
 
-  /* Warning MessageCard pinned under the study title, on the canvas side:
-     the side panel takes up to 46% of the width (see .sidepanel). */
+  /* Warning MessageCard beside the actions menu, under the study header. */
   .lockedMessageOverlay {
-    position: absolute;
-    top: 88px;
-    left: 16px;
-    width: min(440px, calc(54% - 40px));
-    z-index: 3;
+    flex: 0 1 440px;
+    min-width: 0;
+    pointer-events: auto;
+  }
+
+  /* The actions menu: under the header, as tall as its entries (scrolling
+     rather than reaching the zoom controls), the canvas showing around it. */
+  .boardActionsMenu {
+    max-height: 100%;
+    box-shadow: 4px 0px 7.5px rgba(0, 0, 0, 0.02);
+    pointer-events: auto;
   }
 
   .sidepanel {
@@ -1195,7 +1223,9 @@ export const StyledCanvasBuilder = styled.div`
     position: relative;
     overflow: hidden;
 
-    > *:not(.sidepanel):not(.boardTopBar) {
+    /* The canvas: the whole board, under the floating header, actions menu
+       and side panel. */
+    > *:not(.sidepanel):not(.boardTopStack) {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -1210,30 +1240,99 @@ export const StyledCanvasBuilder = styled.div`
     }
   }
 
-  /* Floating card at the top of the canvas, styled and spaced like the side
-     panel (8px inset, same border, radius and shadow), ending 8px before it. */
-  .boardTopBar {
+  /* Floating over the canvas, from its left edge to 8px before the side
+     panel: the study header, then a row with the actions menu and the locked
+     warning. The row stops above the bottom-left zoom controls and minimap
+     (React Flow's 150px minimap + its 15px margin, plus an 8px gap). Clicks
+     in the gaps go through to the canvas. */
+  .boardTopStack {
+    --board-canvas-controls-h: 173px;
     position: absolute;
     z-index: 10;
     top: 8px;
+    bottom: var(--board-canvas-controls-h);
     left: 8px;
     right: calc(max(280px, min(548px, 46%)) + 16px);
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 56px;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+    transition: right 220ms ease;
+
+    &.boardTopStack--wideSidepanel {
+      right: calc(max(280px, min(700px, 65%)) + 16px);
+    }
+  }
+
+  .boardTopStackBody {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  /* Floating card styled like the side panel (same border, radius and
+     shadow): the study title, then who has access to the study. */
+  .boardTopBar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    width: 100%;
+    min-width: 0;
     padding: 8px 8px 8px 16px;
     box-sizing: border-box;
     background: var(--MH-Theme-Neutrals-White, #ffffff);
     border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
     border-radius: 12px;
     box-shadow: 0px 4px 7.5px 0px rgba(0, 0, 0, 0.02);
-    transition: right 220ms ease;
+    pointer-events: auto;
+  }
 
-    &.boardTopBar--wideSidepanel {
-      right: calc(max(280px, min(700px, 65%)) + 16px);
+  /* One line of people chips, faded out at the right edge when they run past
+     it, or wrapped onto more lines ("View more"). "+" and "View more" stay on
+     the right, level with the first line. */
+  .boardTopBarPeople {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .boardTopBarPeopleChips {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 40px;
+    overflow: hidden;
+
+    > * {
+      flex-shrink: 0;
     }
+
+    /* the card is white, so fading the chips out reads as a fade to white */
+    &.boardTopBarPeopleChips--faded {
+      -webkit-mask-image: linear-gradient(
+        to right,
+        #000 calc(100% - 48px),
+        transparent
+      );
+      mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent);
+    }
+
+    &.boardTopBarPeopleChips--wrapped {
+      flex-wrap: wrap;
+    }
+  }
+
+  .boardTopBarPeopleActions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
   }
 
   .boardTopBarTitle {
@@ -1253,6 +1352,7 @@ export const StyledCanvasBuilder = styled.div`
   }
 
   .boardTopBarTitleButton {
+    align-self: flex-start;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -1302,15 +1402,6 @@ export const StyledCanvasBuilder = styled.div`
     &:focus {
       border-color: var(--MH-Theme-Primary-Dark, #336f8a);
     }
-  }
-
-  .boardTopActions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    flex-shrink: 0;
   }
 
   .background {

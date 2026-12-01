@@ -10,6 +10,7 @@ import Tooltip from "../../../../DesignSystem/Tooltip";
 import DownloadEmptyNotice, {
   getDownloadEmptyReason,
 } from "../Download/EmptyNotice";
+import { runCountsAsData } from "../../../../../lib/runInclusion";
 
 export default function Header({
   study,
@@ -25,13 +26,13 @@ export default function Header({
   //   ?.filter((dataset) => dataset?.dataPolicy !== "no")
   const fileDirs =
     study?.datasets
-      ?.filter((dataset) => dataset?.isCompleted && dataset?.isIncluded)
+      ?.filter(runCountsAsData)
       .map(
         (dataset) => dataset?.date.replaceAll("-", "/") + "/" + dataset?.token
       ) || [];
 
   const filteredDatasetTokens = study?.datasets
-    ?.filter((dataset) => dataset?.isCompleted && dataset?.isIncluded)
+    ?.filter(runCountsAsData)
     .map((dataset) => dataset?.token);
 
   const studyLink = `${origin}/studies/${slug}`;

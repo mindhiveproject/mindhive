@@ -513,7 +513,7 @@ export default function Dashboard({ myclass }) {
         headerName: "",
         checkboxSelection: true,
         headerCheckboxSelection: true,
-        width: 52,
+        initialWidth: 52,
         minWidth: 52,
         maxWidth: 56,
         pinned: "left",
@@ -530,7 +530,7 @@ export default function Dashboard({ myclass }) {
         cellRendererParams: {
           baseUrl: "/students",
         },
-        width: 180,
+        initialWidth: 180,
         minWidth: 140,
       },
     ];
@@ -546,7 +546,7 @@ export default function Dashboard({ myclass }) {
         onManageProject: setProjectRow,
       },
       minWidth: 200,
-      width: 260,
+      initialWidth: 260,
     });
 
     for (const milestone of selectedMilestones) {
@@ -566,7 +566,7 @@ export default function Dashboard({ myclass }) {
           onManageStatus: openStatusManager,
         },
         minWidth: 200,
-        width: 260,
+        initialWidth: 260,
       });
     }
 
@@ -584,7 +584,7 @@ export default function Dashboard({ myclass }) {
         sortable: false,
         filter: false,
         minWidth: 200,
-        width: 220,
+        initialWidth: 220,
       },
       {
         colId: "mainStudy",
@@ -598,7 +598,7 @@ export default function Dashboard({ myclass }) {
         },
         filter: false,
         minWidth: 200,
-        width: 220,
+        initialWidth: 220,
       }
     );
 

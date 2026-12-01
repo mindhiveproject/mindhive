@@ -43,10 +43,7 @@ import {
 import { SET_STUDY_DATA_COLLECTION } from "../../../Queries/Study";
 import { DATA_COLLECTION_REFETCH } from "../../../Builder/shared/studyDataCollection/useStudyDataCollection";
 import StudyDataCollectionDialog from "../../../Builder/shared/studyDataCollection/StudyDataCollectionDialog";
-import DataCollectionMilestoneCard, {
-  readMilestoneCardDismissed,
-  writeMilestoneCardDismissed,
-} from "./StudiesTab/DataCollectionMilestoneCard";
+import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
 import { classFollowsDataCollection } from "../../../../lib/classDataCollection";
 
 const STAGE_FILTERS = ["DESIGNING", "COLLECTING", "FINISHED"];
@@ -238,19 +235,6 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
     },
     [myclass?.id]
   );
-  // A teacher may hide the milestone card from this tab; the same control
-  // stays in the class Settings tab, which can show the card again.
-  // Remembered per class in a cookie.
-  const [milestoneCardDismissed, setMilestoneCardDismissed] = useState(false);
-  useEffect(() => {
-    setMilestoneCardDismissed(readMilestoneCardDismissed(myclass?.id));
-  }, [myclass?.id]);
-  const dismissMilestoneCard = useCallback(() => {
-    setMilestoneCardDismissed(true);
-    writeMilestoneCardDismissed(myclass?.id, true);
-    // Its stage chips go with it: show every study again.
-    setStageFilter(null);
-  }, [myclass?.id, setStageFilter]);
 
   const stageCounts = useMemo(() => {
     const counts = { DESIGNING: 0, COLLECTING: 0, FINISHED: 0 };
@@ -312,7 +296,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
       headerName: t("studies.studyTitle"),
       filter: "agTextColumnFilter",
       sortable: true,
-      flex: 2,
+      initialFlex: 2,
       minWidth: 180,
       wrapText: true,
       autoHeight: true,
@@ -328,7 +312,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             cellRendererParams: { onDataCollection: runDataCollection },
             filter: false,
             sortable: true,
-            flex: 0,
+            initialFlex: 0,
             minWidth: 230,
             autoHeight: true,
             cellStyle: { display: "flex", alignItems: "center" },
@@ -347,7 +331,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             cellRenderer: ProjectCell,
             filter: "agTextColumnFilter",
             sortable: true,
-            flex: 1,
+            initialFlex: 1,
             minWidth: 180,
             autoHeight: true,
             cellStyle: {
@@ -364,7 +348,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
       valueGetter: (params) => getCollaborators(params?.data),
       filter: "agTextColumnFilter",
       sortable: true,
-      flex: 1,
+      initialFlex: 1,
       minWidth: 160,
       wrapText: true,
       autoHeight: true,
@@ -388,7 +372,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
               t("studies.addMentors", {}, { default: "Add mentors" }),
             filter: "agTextColumnFilter",
             sortable: true,
-            flex: 1,
+            initialFlex: 1,
             minWidth: 160,
             wrapText: true,
             autoHeight: true,
@@ -410,23 +394,29 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             maxWidth: 140,
           }
         : {
-            // Sorts and filters on real participants; the cell shows both.
+            // Sorts and filters on "in data" (real participants with a
+            // ticked finished block), then on real participants.
             valueGetter: (params) =>
+              params?.data?.participation?.includedReal ??
               params?.data?.participation?.real ??
               params?.data?.participantsCount ??
               0,
+            comparator: (a, b, nodeA, nodeB) =>
+              a - b ||
+              (nodeA?.data?.participation?.real ?? 0) -
+                (nodeB?.data?.participation?.real ?? 0),
             cellRenderer: ParticipantsCell,
             headerTooltip: t("studies.participation.headerHint", {}, {
               default:
-                "Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details.",
+                "In data: real participants with at least one finished block ticked for inclusion on the Collect page. Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details.",
             }),
-            minWidth: 150,
-            maxWidth: 180,
+            minWidth: 200,
+            maxWidth: 240,
             cellStyle: { display: "flex", alignItems: "center" },
           }),
       filter: "agNumberColumnFilter",
       sortable: true,
-      flex: 0,
+      initialFlex: 0,
     },
     {
       field: "createdAt",
@@ -436,7 +426,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
         params.value ? moment(params.value).format("MMMM D, YYYY") : "",
       filter: "agDateColumnFilter",
       sortable: true,
-      flex: 1,
+      initialFlex: 1,
       minWidth: 150,
     },
     {
@@ -445,7 +435,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
       cellRenderer: ParticipantLinkCell,
       filter: false,
       sortable: false,
-      flex: 0,
+      initialFlex: 0,
       minWidth: 150,
       maxWidth: 170,
       autoHeight: true,
@@ -459,7 +449,7 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             cellRenderer: StudyBuilderCell,
             filter: false,
             sortable: false,
-            flex: 0,
+            initialFlex: 0,
             minWidth: 180,
             maxWidth: 200,
             autoHeight: true,
@@ -476,8 +466,8 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             filter: false,
             sortable: false,
             resizable: false,
-            flex: 0,
-            width: 64,
+            initialFlex: 0,
+            initialWidth: 64,
             minWidth: 64,
             maxWidth: 64,
             autoHeight: true,
@@ -604,10 +594,9 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
               </div>
             ) : null}
           </div>
-          {!readOnly && !milestoneCardDismissed ? (
+          {!readOnly ? (
             <DataCollectionMilestoneCard
               myclass={myclass}
-              onDismiss={dismissMilestoneCard}
               counts={stageCounts}
               stageFilter={stageFilter}
               onStageFilter={setStageFilter}

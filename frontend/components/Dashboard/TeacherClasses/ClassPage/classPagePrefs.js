@@ -223,6 +223,19 @@ export function writeClassTablePrefs(classId, tableId, state) {
       return;
     }
   }
+  // Still too large (many milestone columns): drop entries from the end, where
+  // columns not currently shown are kept, until it fits.
+  const trimmed = [...columnState];
+  while (trimmed.length) {
+    trimmed.pop();
+    const value = encodeURIComponent(
+      JSON.stringify({ ...base, columnState: trimmed, filterModel: {} })
+    );
+    if (value.length <= COOKIE_VALUE_LIMIT) {
+      writeCookie(tableCookieName(classId, tableId), value);
+      return;
+    }
+  }
 }
 
 // Small per-table switches (e.g. the Studies "collecting data only" toggle),

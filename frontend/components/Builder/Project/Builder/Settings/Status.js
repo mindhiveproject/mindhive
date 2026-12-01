@@ -65,6 +65,8 @@ export default function StudyStatus({ study, user }) {
   const orphaned = !!state && state.locked && !state.supervised;
   const canEdit = !!state?.canEdit;
   const canManage = !!state?.canManage;
+  // A student whose class lets them move the submitted study back.
+  const studentCanReopen = !!state?.canReopen && !canManage;
   const others = otherPeople(state, user?.id);
   const supervisingBoards = (state?.boards || []).filter((b) => b.supervising);
   // A class follows the milestone through a project board, or itself (its
@@ -170,6 +172,11 @@ export default function StudyStatus({ study, user }) {
           default:
             "Participation is closed. Only your teacher can resume data collection.",
         })
+      : studentCanReopen
+      ? t("dataCollection.lockedHintReopenable", {}, {
+          default:
+            "This study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.",
+        })
       : t("dataCollection.lockedHint", {}, {
           default:
             "This study is locked for everyone who shares it. Only your teacher can reopen it for editing.",
@@ -239,10 +246,15 @@ export default function StudyStatus({ study, user }) {
       {milestoneMode && stage === "DESIGNING" && !canManage ? (
         <>
           <p className="settingsSectionNote">
-            {t("dataCollection.designingHint", {}, {
-              default:
-                "When your study is ready, submit it for data collection. It is then locked, and only your teacher can reopen it.",
-            })}
+            {state?.studentsCanReopen
+              ? t("dataCollection.designingHintReopenable", {}, {
+                  default:
+                    "When your study is ready, submit it for data collection. It is then locked; your class lets you move it back to Designing if it needs changes.",
+                })
+              : t("dataCollection.designingHint", {}, {
+                  default:
+                    "When your study is ready, submit it for data collection. It is then locked, and only your teacher can reopen it.",
+                })}
           </p>
           {canEdit ? (
             <div>
@@ -262,7 +274,7 @@ export default function StudyStatus({ study, user }) {
 
       {lockNotice ? (
         <MessageCard
-          variant={canManage ? "information" : "warning"}
+          variant={canManage || studentCanReopen ? "information" : "warning"}
           message={lockNotice}
         />
       ) : null}
@@ -295,6 +307,17 @@ export default function StudyStatus({ study, user }) {
               default: "Mark data collection as finished",
             })}
           </Button>
+          {studentCanReopen ? (
+            <Button
+              variant="text"
+              disabled={saving}
+              onClick={() => setDialogMode("REOPEN")}
+            >
+              {t("dataCollection.moveBackToDesigning", {}, {
+                default: "Move back to designing",
+              })}
+            </Button>
+          ) : null}
         </div>
       ) : null}
 
