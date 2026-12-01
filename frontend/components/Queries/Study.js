@@ -772,6 +772,10 @@ export const STUDY_CONNECTOR_OPTIONS = gql`
         id
         title
       }
+      proposal {
+        id
+        title
+      }
     }
     proposalBoard(where: { id: $projectId }) {
       id
