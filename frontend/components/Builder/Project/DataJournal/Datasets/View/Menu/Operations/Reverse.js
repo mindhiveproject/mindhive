@@ -9,7 +9,7 @@ import {
   RECIPE_VERSION,
   deriveValue,
 } from "../../../../../../../../lib/dataJournalDerivations";
-import { Field, FIELDS_STYLE, M, nameProblem } from "./Field";
+import { Field, FIELDS_STYLE, M, nameProblem, shownName } from "./Field";
 
 const FIELD_STACK = { display: "flex", flexDirection: "column", gap: 4 };
 
@@ -36,12 +36,16 @@ function scaleProblem(inputs) {
   return null;
 }
 
-export const reversedName = (variable) => `${variable}_reversed`;
+/** `<shown name>_reversed`, so a renamed column's copy carries its new name. */
+export const reversedName = (field, variables) => {
+  const source = (variables || []).find((v) => v?.field === field);
+  return `${source ? shownName(source) : field}_reversed`;
+};
 
 export function canSubmitReverse(inputs, variables) {
   return (
     Boolean(inputs?.variable) &&
-    !nameProblem(reversedName(inputs.variable), variables) &&
+    !nameProblem(reversedName(inputs.variable, variables), variables) &&
     scaleProblem(inputs) === null
   );
 }
@@ -63,7 +67,7 @@ export default function Reverse({
       if (!canSubmitReverse(inputs, variables)) return;
       const minValue = parseBound(inputs.minValue);
       const maxValue = parseBound(inputs.maxValue);
-      const name = reversedName(inputs.variable);
+      const name = reversedName(inputs.variable, variables);
       // the recipe lets rows that arrive later get their value too
       const derived = {
         v: RECIPE_VERSION,
@@ -109,7 +113,7 @@ export default function Reverse({
         : "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   };
 
-  const newName = inputs?.variable ? reversedName(inputs.variable) : null;
+  const newName = inputs?.variable ? reversedName(inputs.variable, variables) : null;
   const nameTaken = newName && nameProblem(newName, variables) === "taken";
 
   let variableHint;

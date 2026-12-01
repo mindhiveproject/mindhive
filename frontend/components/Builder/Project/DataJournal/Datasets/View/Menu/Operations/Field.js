@@ -3,7 +3,10 @@
 import useTranslation from "next-translate/useTranslation";
 
 import Input from "../../../../../../../DesignSystem/Input";
-import { normalizeVariableName } from "../../../../../../../../lib/normalizeVariableName";
+import {
+  normalizeVariableName,
+  pyodideColumnNameFromVariable,
+} from "../../../../../../../../lib/normalizeVariableName";
 
 export const M = "dataJournal.datasetMenu.addColumnModal";
 
@@ -38,14 +41,35 @@ export function Field({ label, hint, children }) {
   );
 }
 
-/** Why a new column name can't be used, or null when it can. */
-export function nameProblem(name, variables) {
+/** The name a column shows: its rename when it has one, otherwise its key. */
+export const shownName = (variable) => pyodideColumnNameFromVariable(variable);
+
+/**
+ * Why a column name can't be used, or null when it can. A name clashes with
+ * another column's key or its rename: both end up as headers, and renamed
+ * data (Python, exports) would merge two columns under one name.
+ * `exceptField` skips one column (the one being renamed).
+ */
+export function nameProblem(name, variables, exceptField) {
   const trimmed = normalizeVariableName(name);
   if (!trimmed) return "empty";
-  if ((variables || []).some((v) => normalizeVariableName(v?.field) === trimmed)) {
-    return "taken";
-  }
-  return null;
+  const clash = (variables || []).some(
+    (v) =>
+      v?.field !== exceptField &&
+      (normalizeVariableName(v?.field) === trimmed || shownName(v) === trimmed),
+  );
+  return clash ? "taken" : null;
+}
+
+/** Dropdown options for picking a column: shows its current name, keeps its key as the value. */
+export function variableSelectOptions(variables) {
+  return (variables || [])
+    .filter((variable) => !variable?.hide && variable?.field)
+    .map((variable) => {
+      const field = String(variable.field);
+      const shown = shownName(variable) || field;
+      return { value: field, label: shown, searchText: field };
+    });
 }
 
 /** The "New column name" input shared by copy / compute / recode. */

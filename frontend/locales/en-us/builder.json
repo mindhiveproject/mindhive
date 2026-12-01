@@ -581,6 +581,7 @@
 				"renameLabel": "New name",
 				"renameCancel": "Cancel",
 				"renameSave": "Save",
+				"renameTaken": "Another column already has this name.",
 				"showAria": "Show {{name}}"
 			},
 			"variablesSearch": {
@@ -695,8 +696,9 @@
 				"derived": {
 					"formulaNote": "Follows its formula, new rows included. Cells you type into keep your value.",
 					"frozenNote": "No longer updates: a column it uses was deleted. Its values stay as they are.",
-					"resetToFormula": "Reset to formula",
-					"typedIn": "You typed this value, so the formula leaves it as is."
+					"resetHint": "Click to undo your edit and go back to the value the formula gives.",
+					"resetToFormula": "Undo edit and restore the formula value",
+					"typedIn": "You edited this cell, so it no longer follows the column's formula."
 				},
 				"error": "Error: {{message}}",
 				"loading": "Loading dataset…"

@@ -6,10 +6,12 @@ import Modal from "../../../../../../DesignSystem/Modal";
 import Button from "../../../../../../DesignSystem/Button";
 import Input from "../../../../../../DesignSystem/Input";
 import { normalizeVariableName } from "../../../../../../../lib/normalizeVariableName";
+import { nameProblem } from "./Operations/Field";
 
 export default function Variable({
   column,
   onVariableChange,
+  variables,
   allowRename = false,
 }) {
   const { t } = useTranslation("builder");
@@ -41,9 +43,12 @@ export default function Variable({
   );
 
   const normalizedRename = normalizeVariableName(renameValue);
+  // the column's own key or current name is fine; another column's is not
+  const renameTaken =
+    nameProblem(renameValue, variables, column?.field) === "taken";
   const closeRename = () => setRenameOpen(false);
   const submitRename = () => {
-    if (!normalizedRename) return;
+    if (!normalizedRename || renameTaken) return;
     onVariableChange({
       variable: column?.field,
       property: "displayName",
@@ -177,7 +182,7 @@ export default function Variable({
               <Button
                 variant="filled"
                 type="button"
-                disabled={!normalizedRename}
+                disabled={!normalizedRename || renameTaken}
                 onClick={submitRename}
               >
                 {t("dataJournal.datasetMenu.variable.renameSave", {}, {
@@ -193,6 +198,14 @@ export default function Variable({
             })}
             value={renameValue}
             onChange={setRenameValue}
+            invalid={renameTaken}
+            hint={
+              renameTaken
+                ? t("dataJournal.datasetMenu.variable.renameTaken", {}, {
+                    default: "Another column already has this name.",
+                  })
+                : undefined
+            }
             autoFocus
             onKeyDown={(e) => {
               if (e.key === "Enter") {
