@@ -2532,13 +2532,15 @@
 			"empty": "No one on this class's teaching team has a mentor or teacher account yet. Go to your class settings to add people to your teaching team."
 		},
 		"participation": {
+			"inData": "{{count}} in data",
 			"real": "{{count}} real",
 			"test": "{{count}} test",
+			"inDataHint": "In data: {{count}}. Real participants with at least one finished block ticked for inclusion on the study's Collect page.",
+			"includedTestHint": "{{count}} test participants also have ticked blocks. Untick them on the Collect page if they should not be in the data.",
 			"realHint": "Real: {{count}} ({{guests}} guests). Finished at least one block while the study was collecting data, and is not the study's author or a collaborator.",
 			"testHint": "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only finished blocks before data collection started.",
-			"includedHint": "Included in data: {{count}}. Has at least one finished block ticked for inclusion on the study's Collect page.",
 			"scopeHint": "Counts people (accounts and guests) with at least one finished block, meaning a block that sent its summary data. Opening a block without finishing it does not count.",
-			"headerHint": "Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details."
+			"headerHint": "In data: real participants with at least one finished block ticked for inclusion on the Collect page. Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details."
 		},
 		"openBuilderNewTab": "Open {{title}} in the study builder (new tab)",
 		"status": {

@@ -240,13 +240,26 @@ export function ProjectCell({ data }) {
   );
 }
 
-// "8 real · 3 test", with what each number tallies in the tooltip. Totals
-// come from keystone/lib/classDashboard.js (summarizeParticipation).
+// "5 in data · 8 real · 3 test", with what each number tallies in the
+// tooltip. "In data" counts real participants with at least one finished
+// block ticked for inclusion; ticked test runs are only mentioned in the
+// tooltip. Totals come from keystone/lib/classDashboard.js
+// (summarizeParticipation).
 export function ParticipantsCell({ data }) {
   const { t } = useTranslation("classes");
   const p = data?.participation;
   if (!p) return <span>{data?.participantsCount ?? 0}</span>;
+  const inData = p.includedReal ?? 0;
   const tip = [
+    t("studies.participation.inDataHint", { count: inData }, {
+      default:
+        "In data: {{count}}. Real participants with at least one finished block ticked for inclusion on the study's Collect page.",
+    }),
+    p.includedTest > 0 &&
+      t("studies.participation.includedTestHint", { count: p.includedTest }, {
+        default:
+          "{{count}} test participants also have ticked blocks. Untick them on the Collect page if they should not be in the data.",
+      }),
     t("studies.participation.realHint", {
       count: p.real,
       guests: p.realGuests,
@@ -261,24 +274,27 @@ export function ParticipantsCell({ data }) {
       default:
         "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only finished blocks before data collection started.",
     }),
-    t("studies.participation.includedHint", { count: p.included }, {
-      default:
-        "Included in data: {{count}}. Has at least one finished block ticked for inclusion on the study's Collect page.",
-    }),
     t("studies.participation.scopeHint", {}, {
       default:
         "Counts people (accounts and guests) with at least one finished block, meaning a block that sent its summary data. Opening a block without finishing it does not count.",
     }),
-  ].join("\n\n");
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const muted = { color: "var(--MH-Theme-Neutrals-Dark, #6b6b6b)" };
   return (
     <Tooltip content={tip} side="top">
-      <span style={{ cursor: "help" }}>
+      <span style={{ cursor: "help", whiteSpace: "nowrap" }}>
         <span className="MH-Type-Label-Base">
+          {t("studies.participation.inData", { count: inData }, {
+            default: "{{count}} in data",
+          })}
+        </span>
+        <span style={muted}>
+          {" · "}
           {t("studies.participation.real", { count: p.real }, {
             default: "{{count}} real",
           })}
-        </span>
-        <span style={{ color: "var(--MH-Theme-Neutrals-Dark, #6b6b6b)" }}>
           {" · "}
           {t("studies.participation.test", { count: p.test }, {
             default: "{{count}} test",

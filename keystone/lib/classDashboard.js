@@ -155,7 +155,9 @@ const STUDY_SELECT = {
 // everyone else with a finished run is a test participant (the team trying
 // their own study, or runs before data collection started). `included`
 // counts people with a finished run ticked for inclusion on the study's
-// Collect page. Only totals leave here.
+// Collect page, real or test; `includedReal` and `includedTest` split it, so
+// "in data" can be shown next to real without counting the team's ticked
+// trial runs. Only totals leave here.
 const PARTICIPATION_SELECT = {
   studyId: true,
   profileId: true,
@@ -185,6 +187,8 @@ function emptyParticipation() {
     test: 0,
     testGuests: 0,
     included: 0,
+    includedReal: 0,
+    includedTest: 0,
   };
 }
 
@@ -233,7 +237,11 @@ function summarizeParticipation(studies, runs, summaryTokens) {
         total.test += 1;
         if (person.guest) total.testGuests += 1;
       }
-      if (person.included) total.included += 1;
+      if (person.included) {
+        total.included += 1;
+        if (person.real) total.includedReal += 1;
+        else total.includedTest += 1;
+      }
     }
     totals.set(studyId, total);
   }
@@ -243,8 +251,11 @@ function summarizeParticipation(studies, runs, summaryTokens) {
 // The class's studies, in the shape CLASS_DASHBOARD_STUDIES_QUERY used to
 // return. A study's `classes` lists only the classes the caller may read, as
 // the Class read filter did when Keystone resolved it per study; here that
-// filter runs once for all of them.
-async function loadClassDashboardStudies(context, classId) {
+// filter runs once for all of them. Anyone who may read the class may call
+// this, students included, so only the class's staff (creator, teaching team,
+// mentors) and admins get test and inclusion numbers; everyone else gets
+// { real, realGuests }, as in loadStudiesParticipation.
+async function loadClassDashboardStudies(context, classId, { isAdmin = false } = {}) {
   const id = await assertCanReadClass(context, classId);
   const studies = await context.prisma.study.findMany({
     where: { classes: { some: { id } } },
@@ -262,13 +273,37 @@ async function loadClassDashboardStudies(context, classId) {
     studies.map((study) => study.id)
   );
   const participation = summarizeParticipation(studies, runs, summaryTokens);
-  return studies.map((study) => ({
-    id: study.id,
-    title: study.title,
-    classes: study.classes.filter((item) => readableIds.has(item.id)),
-    collaborators: study.collaborators,
-    participation: participation.get(study.id) || emptyParticipation(),
-  }));
+  const staff = isAdmin || (await isClassStaff(context, id));
+  return studies.map((study) => {
+    const totals = participation.get(study.id) || emptyParticipation();
+    return {
+      id: study.id,
+      title: study.title,
+      classes: study.classes.filter((item) => readableIds.has(item.id)),
+      collaborators: study.collaborators,
+      participation: staff ? totals : realOnly(totals),
+    };
+  });
+}
+
+// Whether the signed-in caller created, co-teaches or mentors the class.
+async function isClassStaff(context, classId) {
+  const id = String(context.session.itemId);
+  const count = await context.prisma.class.count({
+    where: {
+      id: classId,
+      OR: [
+        { creator: { id } },
+        { teachingTeam: { some: { id } } },
+        { mentors: { some: { id } } },
+      ],
+    },
+  });
+  return count > 0;
+}
+
+function realOnly({ real, realGuests }) {
+  return { real, realGuests };
 }
 
 // Participation totals for studies listed outside the teacher dashboard (the
@@ -277,7 +312,8 @@ async function loadClassDashboardStudies(context, classId) {
 // would otherwise limit a student to their own runs. Only totals leave the
 // server, and only class staff see test numbers: for a study linked to a class
 // the caller teaches, co-teaches or mentors (or for admins) the totals are the
-// full { real, realGuests, test, testGuests, included }; everyone else gets
+// full { real, realGuests, test, testGuests, included, includedReal,
+// includedTest }; everyone else gets
 // { real, realGuests }.
 // Returns { studies: { [studyId]: totals }, skipped, limit }: at most
 // MAX_PARTICIPATION_STUDIES studies are counted per request, and `skipped`
@@ -307,9 +343,6 @@ async function staffStudyIds(context, profileId, studyIds) {
   return new Set(studies.map((study) => study.id));
 }
 
-function realOnly({ real, realGuests }) {
-  return { real, realGuests };
-}
 
 async function loadStudiesParticipation(context, studyIds, { isAdmin = false } = {}) {
   if (!context.session?.itemId) throw new Error("You must be signed in.");

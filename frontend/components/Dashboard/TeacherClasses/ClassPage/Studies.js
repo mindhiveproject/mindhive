@@ -394,18 +394,24 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
             maxWidth: 140,
           }
         : {
-            // Sorts and filters on real participants; the cell shows both.
+            // Sorts and filters on "in data" (real participants with a
+            // ticked finished block), then on real participants.
             valueGetter: (params) =>
+              params?.data?.participation?.includedReal ??
               params?.data?.participation?.real ??
               params?.data?.participantsCount ??
               0,
+            comparator: (a, b, nodeA, nodeB) =>
+              a - b ||
+              (nodeA?.data?.participation?.real ?? 0) -
+                (nodeB?.data?.participation?.real ?? 0),
             cellRenderer: ParticipantsCell,
             headerTooltip: t("studies.participation.headerHint", {}, {
               default:
-                "Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details.",
+                "In data: real participants with at least one finished block ticked for inclusion on the Collect page. Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details.",
             }),
-            minWidth: 150,
-            maxWidth: 180,
+            minWidth: 200,
+            maxWidth: 240,
             cellStyle: { display: "flex", alignItems: "center" },
           }),
       filter: "agNumberColumnFilter",

@@ -888,13 +888,15 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         classDashboardProjects(classId: ID!): JSON!
         # A class's studies for its teacher dashboard, in the shape of
         # studies { ... } in CLASS_DASHBOARD_STUDIES_QUERY; each study's
-        # classes are limited to those the caller may read.
+        # classes are limited to those the caller may read. Participation
+        # test and inclusion numbers go only to the class's staff and admins.
         classDashboardStudies(classId: ID!): JSON!
-        # Participant totals ({ real, realGuests, test, testGuests, included })
+        # Participant totals ({ real, realGuests, test, testGuests, included,
+        # includedReal, includedTest })
         # per study id, for the studies the caller may read, as
         # { studies: { [id]: totals }, skipped, limit }. At most 1000 studies
         # are counted; skipped is how many beyond that got no totals.
-        # Test numbers (test, testGuests, included) are sent only for studies
+        # Test and inclusion numbers are sent only for studies
         # linked to a class the caller teaches, co-teaches or mentors, or to
         # admins; others get { real, realGuests }.
         # Counted the way the teacher dashboard counts them.
