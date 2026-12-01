@@ -704,7 +704,8 @@
 					"frozenNote": "No longer updates: a column it uses was deleted. Its values stay as they are.",
 					"resetHint": "Click to undo your edit and go back to the value the formula gives.",
 					"resetToFormula": "Undo edit and restore the formula value",
-					"typedIn": "You edited this cell, so it no longer follows the column's formula."
+					"typedIn": "You edited this cell, so it no longer follows the column's formula.",
+					"noRecipeNote": "Frozen values: this column was added before formulas were saved, so it does not update for new participants or changed results."
 				},
 				"error": "Error: {{message}}",
 				"loading": "Loading dataset…",

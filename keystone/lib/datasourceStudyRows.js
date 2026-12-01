@@ -79,7 +79,10 @@ async function classCodesByProfile(context, profileIds) {
  *   includedBlocks        blocks counted as data (ticked, with summary data)
  *   excludedBlocks        finished blocks nobody ticked
  *   unfinishedTicked      ticked blocks without summary data (never counted)
- *   participantsWithGaps  counted people missing a task others have (NA)
+ *   participantsWithGaps  counted people with fewer distinct tasks than the
+ *                         person with the most (their missing ones show as NA).
+ *                         Compared by count, not by task, so participants in
+ *                         different conditions of the flow are not flagged.
  */
 function countRuns(runs, summaryTokens) {
   const person = (run) =>
@@ -87,15 +90,13 @@ function countRuns(runs, summaryTokens) {
   const counted = runs.filter((run) => runCountsAsData(run, summaryTokens));
   // Tasks each person has data for; a repeated block counts once.
   const tasksByPerson = new Map();
-  const allTasks = new Set();
   for (const run of counted) {
     const key = person(run);
     if (!key) continue;
-    const task = run.taskId || run.token;
-    allTasks.add(task);
     if (!tasksByPerson.has(key)) tasksByPerson.set(key, new Set());
-    tasksByPerson.get(key).add(task);
+    tasksByPerson.get(key).add(run.taskId || run.token);
   }
+  const most = Math.max(0, ...[...tasksByPerson.values()].map((t) => t.size));
   return {
     participants: tasksByPerson.size,
     includedBlocks: counted.length,
@@ -106,7 +107,7 @@ function countRuns(runs, summaryTokens) {
       (run) => run.isIncluded && !runIsDone(run, summaryTokens)
     ).length,
     participantsWithGaps: [...tasksByPerson.values()].filter(
-      (tasks) => tasks.size < allTasks.size
+      (tasks) => tasks.size < most
     ).length,
   };
 }
@@ -155,11 +156,13 @@ async function loadDatasourceStudyRows(context, datasourceId) {
       },
     }),
     context.prisma.summaryResult.findMany({
-      where: { studyId, metadataId: { not: null } },
+      where: { studyId },
       select: { metadataId: true },
     }),
   ]);
-  const summaryTokens = new Set(summaryRows.map((row) => row.metadataId));
+  const summaryTokens = new Set(
+    summaryRows.map((row) => row.metadataId).filter(Boolean)
+  );
   const counts = countRuns(runs, summaryTokens);
   const tokens = runs
     .filter((run) => runCountsAsData(run, summaryTokens))
@@ -170,6 +173,9 @@ async function loadDatasourceStudyRows(context, datasourceId) {
           study: { id: { equals: studyId } },
           metadataId: { in: tokens },
         },
+        // oldest first: a participant's first run of a task fills its columns
+        // and a repeat goes to "<field>_<subtitle>" (frontend/lib/studyColumnNames.js)
+        orderBy: [{ createdAt: "asc" }],
         query: `
           metadataId
           testVersion

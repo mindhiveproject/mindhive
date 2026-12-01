@@ -49,6 +49,14 @@ export default function ProcessMain({
 
   const frozen = useMemo(() => planDerivations(variables).frozen, [variables]);
   const derivedNote = (variable) => {
+    // A column added before recipes were saved (30 Nov 2026) holds plain
+    // values: it does not fill in for new participants or changed results.
+    if (variable?.type === "user" && !isValidRecipe(variable?.derived)) {
+      return t("dataJournal.datasets.view.derived.noRecipeNote", {}, {
+        default:
+          "Frozen values: this column was added before formulas were saved, so it does not update for new participants or changed results.",
+      });
+    }
     if (!isValidRecipe(variable?.derived)) return "";
     return frozen.has(variable.field)
       ? t("dataJournal.datasets.view.derived.frozenNote", {}, {

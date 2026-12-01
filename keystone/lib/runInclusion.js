@@ -31,7 +31,7 @@ async function summaryTokensForStudies(prisma, studyIds) {
   const ids = [...new Set((studyIds || []).filter(Boolean).map(String))];
   if (!ids.length) return new Set();
   const rows = await prisma.summaryResult.findMany({
-    where: { studyId: { in: ids }, metadataId: { not: null } },
+    where: { studyId: { in: ids } },
     select: { metadataId: true },
   });
   return new Set(rows.map((row) => row.metadataId).filter(Boolean));

@@ -201,6 +201,17 @@ test("a ticked block without summary data is not served or counted", async () =>
   assert.equal(rows.counts.unfinishedTicked, 1);
 });
 
+test("participants in different conditions are not counted as missing blocks", () => {
+  const counts = countRuns(
+    [
+      { token: "m1", isIncluded: true, guestId: "g1", taskId: "MUSIC" },
+      { token: "s1", isIncluded: true, guestId: "g2", taskId: "SILENCE" },
+    ],
+    new Set(["m1", "s1"])
+  );
+  assert.equal(counts.participantsWithGaps, 0);
+});
+
 test("banner totals: participants, blocks, and people missing a task", () => {
   const run = (over) => ({ isIncluded: true, profileId: null, guestId: null, ...over });
   const counts = countRuns(
