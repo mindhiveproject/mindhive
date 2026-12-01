@@ -236,11 +236,16 @@ export const StyledBuilderArea = styled.div`
         display: flex;
         align-items: center;
       }
+      /* The title shrinks before the tabs drop their labels: the tab strip
+         holds --tabs-min (set by Navigation/Main.js for its current mode). */
       .navTitle {
         flex: 0 1 auto;
         min-width: 0;
-        max-width: 25%;
+        max-width: 360px;
         overflow: hidden;
+      }
+      &.navBar--xl .navTitle {
+        max-width: 480px;
       }
       span.studyTitle {
         display: block;
@@ -257,7 +262,7 @@ export const StyledBuilderArea = styled.div`
       }
       .builderNavbar {
         flex: 1 1 0;
-        min-width: 0;
+        min-width: var(--tabs-min, 240px);
         padding: 0 8px;
         overflow: hidden;
       }
@@ -266,6 +271,31 @@ export const StyledBuilderArea = styled.div`
         align-items: center;
         gap: 8px;
         flex: 0 0 auto;
+      }
+      &.navBar--md {
+        column-gap: 12px;
+      }
+      /* Phone: back, title, stage and the right group on one row, the five
+         tab icons sharing a second row. */
+      &.navBar--sm {
+        flex-wrap: wrap;
+        column-gap: 8px;
+        row-gap: 4px;
+        padding: 8px 8px 0 8px;
+        .navTitle {
+          flex: 1 1 0;
+          max-width: none;
+        }
+        .builderNavbar {
+          order: 10;
+          flex: 1 0 100%;
+          min-width: 0;
+          padding: 0;
+          overflow-x: auto;
+          .navbar-container {
+            justify-content: space-around;
+          }
+        }
       }
     }
     .on {

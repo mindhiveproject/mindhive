@@ -3238,6 +3238,7 @@
 		"supervisedByClassHint": "Your class follows data collection: submit this study when it is ready. Your teacher follows it.",
 		"stageOpen": "Open",
 		"stageClosed": "Closed",
+		"stageFinishedShort": "Finished",
 		"stageChipHint": "Your class follows this study's data collection. Open Study status to submit it or see its activity.",
 		"teacherLockedHintClass": "The study is locked for its students. Changes you make here are recorded in its activity.",
 		"noLongerSupervised": "No longer supervised",
