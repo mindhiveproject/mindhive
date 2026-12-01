@@ -1073,7 +1073,7 @@ export const StyledProposal = styled.div`
     }
     .headerInfoDivider {
       align-self: center;
-      width: 2px;
+      width: 1px;
       height: 24px;
       flex-shrink: 0;
       background: var(--MH-Theme-Neutrals-Light, #e6e6e6);

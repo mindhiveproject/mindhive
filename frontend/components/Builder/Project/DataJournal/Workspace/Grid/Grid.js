@@ -349,7 +349,6 @@ export default function Grid({
             <CreateJournal
               projectId={projectId}
               studyId={resolvedStudyId}
-              createNewJournalCollection={journalCollections.length === 0}
               journalCollections={journalCollections}
             />
           ) : (

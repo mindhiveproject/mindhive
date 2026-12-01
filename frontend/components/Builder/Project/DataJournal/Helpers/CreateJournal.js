@@ -10,13 +10,28 @@ import { GET_DATA_JOURNALS } from "../../../../Queries/DataArea";
 
 import JournalTemplateModal from "./JournalTemplateModal";
 
+// The collection new journals go in: the board's own on a board (a board
+// linked to a study also lists the study's collection, which the study's
+// whole team reads), the study's own on a study page. None yet: make one.
+function ownJournalCollection(journalCollections, projectId, studyId) {
+  const list = journalCollections || [];
+  if (projectId) return list.find((c) => c?.project?.id === projectId) || null;
+  if (studyId) return list.find((c) => c?.study?.id === studyId) || null;
+  return null;
+}
+
 export default function CreateJournal({
   projectId,
   studyId,
-  createNewJournalCollection,
   journalCollections,
 }) {
   const { t } = useTranslation("builder");
+  const journalCollection = ownJournalCollection(
+    journalCollections,
+    projectId,
+    studyId,
+  );
+  const createNewJournalCollection = !journalCollection;
   const [createJournal, { loading }] = useMutation(
     CREATE_VIZJOURNAL,
     {
@@ -72,7 +87,6 @@ export default function CreateJournal({
   });
 
   const addNewJournalToExistingCollection = () => {
-    const journalCollection = journalCollections[0];
     createPart({
       variables: {
         input: {
@@ -199,7 +213,7 @@ export default function CreateJournal({
         onOpenChange={setTemplateModalOpen}
         projectId={projectId}
         studyId={studyId}
-        journalCollections={journalCollections}
+        journalCollection={journalCollection}
         createNewJournalCollection={createNewJournalCollection}
       />
     </div>

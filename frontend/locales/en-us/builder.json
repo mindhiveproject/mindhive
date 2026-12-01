@@ -1159,7 +1159,10 @@
 				"queryError": "Error loading templates: {{message}}",
 				"title": "Choose a journal template",
 				"useTemplate": "Use template",
-				"liveDataBlocked": "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used."
+				"liveDataBlocked": "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used.",
+				"shareError": "Your journal was made, but your team could not be added to its datasets: {{message}}",
+				"shareWithTeamLabel": "Add the people working on this study and board as collaborators on the copied datasets",
+				"unreachableDataBlocked": "Uses a dataset you don't have access to, so it can't be copied."
 			},
 			"workspaceMore": "Workspace options"
 		},
