@@ -4,6 +4,22 @@ import { readClassTablePrefs, writeClassTablePrefs } from "./classPagePrefs";
 
 const DEFAULT_AUTO_SIZE = { type: "fitGridWidth", defaultMinWidth: 100 };
 const DEBOUNCE_MS = 300;
+// Column events AG Grid raises on its own when columnDefs are replaced (it
+// re-applies colDef widths/sorts before `newColumnsLoaded`). Saving those would
+// overwrite the teacher's layout with the defaults.
+const IGNORED_EVENT_SOURCES = new Set(["gridOptionsChanged", "gridInitializing"]);
+
+// Keep saved entries for columns that aren't in the grid right now (e.g. the
+// milestone columns of another template board, or ones not loaded yet) so they
+// come back with their width/sort when they reappear.
+function mergeColumnState(current, previous) {
+  if (!Array.isArray(previous) || !previous.length) return current;
+  const present = new Set(current.map((col) => col.colId));
+  const absent = previous.filter(
+    (col) => col && typeof col.colId === "string" && !present.has(col.colId)
+  );
+  return absent.length ? [...current, ...absent] : current;
+}
 
 function collectTableState(api) {
   if (!api) return null;
@@ -78,7 +94,14 @@ export function useClassTablePrefs(
     if (!api || applyingRef.current) return;
     if (typeof api.isDestroyed === "function" && api.isDestroyed()) return;
     const next = collectTableState(api);
-    if (next) latestRef.current = next;
+    if (!next) return;
+    latestRef.current = {
+      ...next,
+      columnState: mergeColumnState(
+        next.columnState,
+        latestRef.current?.columnState
+      ),
+    };
   }, []);
 
   const persistTo = useCallback((targetClassId, targetTableId) => {
@@ -92,8 +115,9 @@ export function useClassTablePrefs(
     persistTo(classIdRef.current, tableIdRef.current);
   }, [persistTo]);
 
-  const schedulePersist = useCallback(() => {
+  const schedulePersist = useCallback((params) => {
     if (applyingRef.current) return;
+    if (params?.source && IGNORED_EVENT_SOURCES.has(params.source)) return;
     capture();
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => {
@@ -163,7 +187,18 @@ export function useClassTablePrefs(
   const onColumnResized = useCallback(
     (params) => {
       if (params?.finished === false) return;
-      schedulePersist();
+      schedulePersist(params);
+    },
+    [schedulePersist]
+  );
+
+  // Only a page-size change is worth saving here. AG Grid also raises this
+  // event on every row refresh, often before `newColumnsLoaded`, which would
+  // capture freshly added columns at their default width ahead of the restore.
+  const onPaginationChanged = useCallback(
+    (params) => {
+      if (!params?.newPageSize) return;
+      schedulePersist(params);
     },
     [schedulePersist]
   );
@@ -180,7 +215,7 @@ export function useClassTablePrefs(
     onColumnPinned: schedulePersist,
     onSortChanged: schedulePersist,
     onFilterChanged: schedulePersist,
-    onPaginationChanged: schedulePersist,
+    onPaginationChanged,
     ...(fitToWidth && !hasSavedColumnState
       ? { autoSizeStrategy: DEFAULT_AUTO_SIZE }
       : {}),
