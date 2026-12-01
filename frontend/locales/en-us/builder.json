@@ -707,7 +707,16 @@
 					"typedIn": "You edited this cell, so it no longer follows the column's formula."
 				},
 				"error": "Error: {{message}}",
-				"loading": "Loading dataset…"
+				"loading": "Loading dataset…",
+				"inclusion": {
+					"snapshot": "This copy is a snapshot: its rows are frozen as they were when it was made. Changes in Test & Collect do not reach it.",
+					"participants": "{{count}} participants",
+					"included": "{{count}} blocks included",
+					"excluded": "{{count}} not ticked",
+					"gaps": "{{count}} with missing blocks (shown as NA)",
+					"unfinished": "{{count}} ticked but unfinished (not counted)",
+					"hint": "A block counts as data when it is ticked in Test & Collect and sent its summary data."
+				}
 			},
 			"share": {
 				"button": "Share with class",
@@ -1420,7 +1429,8 @@
 			"reviewed": "Reviewed",
 			"submittedAsProposal": "Submitted as Proposal",
 			"working": "Work in progress"
-		}
+		},
+		"noSummaryHint": "No summary data: this block is not counted, even if ticked."
 	},
 	"dataSources": {
 		"canvas": {

@@ -412,6 +412,8 @@ export default function useDatasourceData({ datasource, user }) {
         loading: false,
         error: null,
         emptyReason: data?.length ? null : emptyReason || "empty",
+        // Totals behind the dataset view's banner (datasourceStudyRows counts).
+        inclusionCounts: studyObj?.counts || null,
       };
     }
 

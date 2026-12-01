@@ -35,8 +35,8 @@ export default function Card({ study }) {
     return title.substr(0, lastSpaceIndex) + "...";
   };
 
-  // Real participants: people (accounts and guests) who took part while the
-  // study was collecting data and are not on its team. Counted on the server
+  // Real participants: people (accounts and guests) who finished at least one
+  // block while the study was collecting data and are not on its team. Counted on the server
   // like the teacher dashboard (keystone/lib/classDashboard.js).
   const activeParticipantsCount = study?.participation?.real || 0;
   // Test participants (the study team, or anyone before collection started).

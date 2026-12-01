@@ -90,6 +90,9 @@ async function loadStudyResults(context, studyId, accessFilter) {
   if (!study) {
     throw new Error("You do not have access to this study's data.");
   }
+  const summaryTokens = new Set(
+    summaryResults.map((result) => result.metadataId).filter(Boolean)
+  );
 
   return {
     id: study.id,
@@ -101,6 +104,8 @@ async function loadStudyResults(context, studyId, accessFilter) {
       task: dataset.task ?? null,
       isCompleted: !!dataset.isCompleted,
       isIncluded: !!dataset.isIncluded,
+      // Contributed summary data, so it counts once ticked (lib/runInclusion.js).
+      hasSummary: summaryTokens.has(dataset.token),
       testVersion: dataset.testVersion,
       dataPolicy: dataset.dataPolicy,
     })),

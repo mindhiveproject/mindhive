@@ -1,4 +1,4 @@
-import { list } from "@keystone-6/core";
+import { list, graphql } from "@keystone-6/core";
 import {
   json,
   text,
@@ -7,6 +7,7 @@ import {
   checkbox,
   select,
   integer,
+  virtual,
 } from "@keystone-6/core/fields";
 import { permissions } from "../access";
 const {
@@ -92,6 +93,20 @@ export const Dataset = list({
     info: json(),
     isCompleted: checkbox({ isFilterable: true }),
     isIncluded: checkbox({ isFilterable: true, defaultValue: false }),
+    // The run contributed summary data, so it counts as data once ticked
+    // (lib/runInclusion.js). Matched by token, which older runs need.
+    hasSummary: virtual({
+      field: graphql.field({
+        type: graphql.Boolean,
+        async resolve(item: any, _args: any, context: any) {
+          if (!item?.token) return false;
+          const count = await context.sudo().db.SummaryResult.count({
+            where: { metadataId: { equals: String(item.token) } },
+          });
+          return count > 0;
+        },
+      }),
+    }),
     studyStatus: select({
       options: [
         { label: "Working", value: "WORKING" },

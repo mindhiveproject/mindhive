@@ -2534,10 +2534,10 @@
 		"participation": {
 			"real": "{{count}} real",
 			"test": "{{count}} test",
-			"realHint": "Real: {{count}} ({{guests}} guests). Took part while the study was collecting data, and is not the study's author or a collaborator.",
-			"testHint": "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only took part before data collection started.",
-			"includedHint": "Included in data: {{count}}. Completed a run that is ticked for inclusion on the study's Collect page.",
-			"scopeHint": "Counts people (accounts and guests) with at least one recorded run.",
+			"realHint": "Real: {{count}} ({{guests}} guests). Finished at least one block while the study was collecting data, and is not the study's author or a collaborator.",
+			"testHint": "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only finished blocks before data collection started.",
+			"includedHint": "Included in data: {{count}}. Has at least one finished block ticked for inclusion on the study's Collect page.",
+			"scopeHint": "Counts people (accounts and guests) with at least one finished block, meaning a block that sent its summary data. Opening a block without finishing it does not count.",
 			"headerHint": "Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details."
 		},
 		"openBuilderNewTab": "Open {{title}} in the study builder (new tab)",

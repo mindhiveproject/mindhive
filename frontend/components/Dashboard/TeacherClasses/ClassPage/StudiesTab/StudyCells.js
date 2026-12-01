@@ -252,22 +252,22 @@ export function ParticipantsCell({ data }) {
       guests: p.realGuests,
     }, {
       default:
-        "Real: {{count}} ({{guests}} guests). Took part while the study was collecting data, and is not the study's author or a collaborator.",
+        "Real: {{count}} ({{guests}} guests). Finished at least one block while the study was collecting data, and is not the study's author or a collaborator.",
     }),
     t("studies.participation.testHint", {
       count: p.test,
       guests: p.testGuests,
     }, {
       default:
-        "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only took part before data collection started.",
+        "Test: {{count}} ({{guests}} guests). The study's author or collaborators trying it, or anyone who only finished blocks before data collection started.",
     }),
     t("studies.participation.includedHint", { count: p.included }, {
       default:
-        "Included in data: {{count}}. Completed a run that is ticked for inclusion on the study's Collect page.",
+        "Included in data: {{count}}. Has at least one finished block ticked for inclusion on the study's Collect page.",
     }),
     t("studies.participation.scopeHint", {}, {
       default:
-        "Counts people (accounts and guests) with at least one recorded run.",
+        "Counts people (accounts and guests) with at least one finished block, meaning a block that sent its summary data. Opening a block without finishing it does not count.",
     }),
   ].join("\n\n");
   return (

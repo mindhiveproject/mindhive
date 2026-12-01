@@ -751,6 +751,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         token: String
         isCompleted: Boolean
         isIncluded: Boolean
+        # Contributed summary data (lib/runInclusion.js): counts once ticked.
+        hasSummary: Boolean
         studyStatus: String
         studyVersion: String
         study: StudyCollectStudyRef

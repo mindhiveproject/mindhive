@@ -9,6 +9,7 @@ import {
   getTranslatedStudyStatuses,
   getStudyVersionName,
 } from "../Participant/Results/Dataset";
+import { runIsDone } from "../../../../../lib/runInclusion";
 
 function getUnique(array) {
   return [...new Set(array)];
@@ -56,9 +57,9 @@ export default function ParticipantsTable({
       ? (maxTimestamp - minTimestamp) / (1000 * 60)
       : null;
 
-    // compute the number of completed tasks
+    // the number of finished blocks: those that contributed summary data
     const numberCompleted = participant?.datasets?.filter(
-      (dataset) => dataset?.isCompleted && dataset?.study?.id === study?.id
+      (dataset) => runIsDone(dataset) && dataset?.study?.id === study?.id
     ).length;
 
     // return condition labels
@@ -79,10 +80,10 @@ export default function ParticipantsTable({
       })
       .join(", ");
 
-    // Compute whether all datasets of participant are included in analysis
+    // Whether all of the participant's finished blocks are included in analysis
     const areIncluded =
       participant?.datasets
-        ?.filter((dataset) => dataset?.isCompleted)
+        ?.filter(runIsDone)
         .map((dataset) => dataset?.isIncluded) || [];
     const includeAnalysis =
       areIncluded.length && areIncluded?.every((v) => !!v);

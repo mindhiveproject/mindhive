@@ -14,6 +14,7 @@ import useTranslation from "next-translate/useTranslation";
 
 import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
 import DownloadEmptyNotice from "./EmptyNotice";
+import { runCountsAsData } from "../../../../../lib/runInclusion";
 
 export default function DownloadByComponent({
   studyId,
@@ -189,7 +190,7 @@ export default function DownloadByComponent({
     // select only files for chosen components
     const fileDirs =
       study?.datasets
-        ?.filter((dataset) => dataset?.isCompleted && dataset?.isIncluded)
+        ?.filter(runCountsAsData)
         .map(
           (dataset) => dataset?.date.replaceAll("-", "/") + "/" + dataset?.token
         ) || [];

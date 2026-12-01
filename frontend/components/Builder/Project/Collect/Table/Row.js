@@ -4,6 +4,7 @@ import Link from "next/link";
 import ChangeDatasetStatuses from "./ChangeStatuses";
 import useTranslation from "next-translate/useTranslation";
 import { collectHref } from "../../../shared/identity";
+import { runIsDone } from "../../../../../lib/runInclusion";
 
 export default function Row({ query, studyId, participant, consents, type }) {
   const { t } = useTranslation("builder");
@@ -75,7 +76,7 @@ export default function Row({ query, studyId, participant, consents, type }) {
       <div>
         {
           participant?.datasets?.filter(
-            (dataset) => dataset?.isCompleted && dataset?.study?.id === studyId
+            (dataset) => runIsDone(dataset) && dataset?.study?.id === studyId
           ).length
         }
       </div>

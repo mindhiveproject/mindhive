@@ -8,7 +8,9 @@
 // admins, and they disagreed with who may work on the study (class staff
 // could open the page but saw no results). Here the viewer passes one check —
 // they may edit the study (studyUpdateFilter in access.ts) — and the page's
-// data is then read in three flat queries, however many participants there are.
+// data is then read in four flat queries, however many participants there are.
+
+const { runIsDone, summaryTokensForStudies } = require("./runInclusion");
 
 const PARTICIPANT_FIELDS =
   "id publicId publicReadableId type info generalInfo studiesInfo";
@@ -44,12 +46,15 @@ function groupDatasetsBy(datasets, key) {
   return groups;
 }
 
-function toDatasetOutput(dataset) {
+// `hasSummary`: the run contributed summary data, so it can count as data
+// once ticked (lib/runInclusion.js).
+function toDatasetOutput(dataset, summaryTokens) {
   return {
     id: dataset.id,
     token: dataset.token,
     isCompleted: !!dataset.isCompleted,
     isIncluded: !!dataset.isIncluded,
+    hasSummary: runIsDone(dataset, summaryTokens),
     studyStatus: dataset.studyStatus,
     studyVersion: dataset.studyVersion,
     study: dataset.studyId ? { id: dataset.studyId } : null,
@@ -58,7 +63,7 @@ function toDatasetOutput(dataset) {
 
 // Only this study's entry of studiesInfo is returned: the page reads nothing
 // else, and the other entries describe studies the viewer may not work on.
-function toParticipantOutput(item, studyId, datasets) {
+function toParticipantOutput(item, studyId, datasets, summaryTokens) {
   const studyInfo = item?.studiesInfo?.[studyId];
   return {
     id: item.id,
@@ -68,7 +73,9 @@ function toParticipantOutput(item, studyId, datasets) {
     info: item.info ?? null,
     generalInfo: item.generalInfo ?? null,
     studiesInfo: studyInfo === undefined ? {} : { [studyId]: studyInfo },
-    datasets: (datasets || []).map(toDatasetOutput),
+    datasets: (datasets || []).map((dataset) =>
+      toDatasetOutput(dataset, summaryTokens)
+    ),
   };
 }
 
@@ -82,7 +89,7 @@ async function loadStudyCollectData(context, studyId, accessFilter) {
 
   const id = String(studyId);
   const inStudy = { some: { id: { equals: id } } };
-  const [profiles, guests, datasets] = await Promise.all([
+  const [profiles, guests, datasets, summaryTokens] = await Promise.all([
     context.sudo().query.Profile.findMany({
       where: {
         OR: [
@@ -101,16 +108,17 @@ async function loadStudyCollectData(context, studyId, accessFilter) {
       where: { studyId: id },
       select: DATASET_SELECT,
     }),
+    summaryTokensForStudies(context.prisma, [id]),
   ]);
 
   const byProfile = groupDatasetsBy(datasets, "profileId");
   const byGuest = groupDatasetsBy(datasets, "guestId");
   return {
     participants: profiles.map((profile) =>
-      toParticipantOutput(profile, id, byProfile.get(profile.id))
+      toParticipantOutput(profile, id, byProfile.get(profile.id), summaryTokens)
     ),
     guests: guests.map((guest) =>
-      toParticipantOutput(guest, id, byGuest.get(guest.id))
+      toParticipantOutput(guest, id, byGuest.get(guest.id), summaryTokens)
     ),
   };
 }

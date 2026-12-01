@@ -7,6 +7,8 @@
 // Journal table needs: included runs only, public participant ids, no
 // internal profile ids or participant info.
 
+const { runCountsAsData, runIsDone } = require("./runInclusion");
+
 const STUDY_ORIGINS = ["STUDY", "TEMPLATE"];
 
 /** A participant's id as the table shows it, never the internal profile id. */
@@ -72,9 +74,47 @@ async function classCodesByProfile(context, profileIds) {
 }
 
 /**
+ * Totals for the dataset view's banner, from every run of the study:
+ *   participants          people with at least one block counted as data
+ *   includedBlocks        blocks counted as data (ticked, with summary data)
+ *   excludedBlocks        finished blocks nobody ticked
+ *   unfinishedTicked      ticked blocks without summary data (never counted)
+ *   participantsWithGaps  counted people missing a task others have (NA)
+ */
+function countRuns(runs, summaryTokens) {
+  const person = (run) =>
+    run.profileId ? `p:${run.profileId}` : run.guestId ? `g:${run.guestId}` : null;
+  const counted = runs.filter((run) => runCountsAsData(run, summaryTokens));
+  // Tasks each person has data for; a repeated block counts once.
+  const tasksByPerson = new Map();
+  const allTasks = new Set();
+  for (const run of counted) {
+    const key = person(run);
+    if (!key) continue;
+    const task = run.taskId || run.token;
+    allTasks.add(task);
+    if (!tasksByPerson.has(key)) tasksByPerson.set(key, new Set());
+    tasksByPerson.get(key).add(task);
+  }
+  return {
+    participants: tasksByPerson.size,
+    includedBlocks: counted.length,
+    excludedBlocks: runs.filter(
+      (run) => !run.isIncluded && runIsDone(run, summaryTokens)
+    ).length,
+    unfinishedTicked: runs.filter(
+      (run) => run.isIncluded && !runIsDone(run, summaryTokens)
+    ).length,
+    participantsWithGaps: [...tasksByPerson.values()].filter(
+      (tasks) => tasks.size < allTasks.size
+    ).length,
+  };
+}
+
+/**
  * The rows of a study dataset, or null when the caller cannot read the
  * dataset or it does not read a study.
- *   { flow, includedCount, summaryResults, dataSourceRecords }
+ *   { flow, includedCount, counts, summaryResults, dataSourceRecords }
  */
 async function loadDatasourceStudyRows(context, datasourceId) {
   if (!context?.session?.itemId || !datasourceId) return null;
@@ -93,7 +133,6 @@ async function loadDatasourceStudyRows(context, datasourceId) {
     query: `
       id
       flow
-      datasets(where: { isIncluded: { equals: true } }) { token }
       dataSourceRecords {
         profile { publicId }
         guest { publicId }
@@ -103,7 +142,28 @@ async function loadDatasourceStudyRows(context, datasourceId) {
   });
   if (!study) return null;
 
-  const tokens = (study.datasets || []).map((d) => d?.token).filter(Boolean);
+  // What counts as data (lib/runInclusion.js): ticked runs with summary data.
+  const [runs, summaryRows] = await Promise.all([
+    context.prisma.dataset.findMany({
+      where: { studyId },
+      select: {
+        token: true,
+        isIncluded: true,
+        profileId: true,
+        guestId: true,
+        taskId: true,
+      },
+    }),
+    context.prisma.summaryResult.findMany({
+      where: { studyId, metadataId: { not: null } },
+      select: { metadataId: true },
+    }),
+  ]);
+  const summaryTokens = new Set(summaryRows.map((row) => row.metadataId));
+  const counts = countRuns(runs, summaryTokens);
+  const tokens = runs
+    .filter((run) => runCountsAsData(run, summaryTokens))
+    .map((run) => run.token);
   const summaryResults = tokens.length
     ? await sudo.query.SummaryResult.findMany({
         where: {
@@ -138,6 +198,7 @@ async function loadDatasourceStudyRows(context, datasourceId) {
   return {
     flow: study.flow ?? null,
     includedCount: tokens.length,
+    counts,
     summaryResults: withClasses.map(shapeSummaryRow),
     dataSourceRecords: (study.dataSourceRecords || []).map(
       shapeDataSourceRecord
@@ -149,4 +210,5 @@ module.exports = {
   loadDatasourceStudyRows,
   shapeSummaryRow,
   shapeDataSourceRecord,
+  countRuns,
 };

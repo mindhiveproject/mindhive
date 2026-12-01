@@ -448,6 +448,7 @@ export const GET_STUDY_COLLECT_DATA = gql`
       id
       isCompleted
       isIncluded
+      hasSummary
       token
       studyStatus
       studyVersion

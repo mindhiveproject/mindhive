@@ -44,6 +44,11 @@ function fakeContext({
   readableClasses = [],
   runs = [],
 } = {}) {
+  // Each run gets a token; it has summary data unless marked `unfinished`.
+  const tokenRuns = runs.map((run, i) => ({ token: `t${i}`, ...run }));
+  const summaryRows = tokenRuns
+    .filter((run) => !run.unfinished)
+    .map((run) => ({ metadataId: run.token }));
   const calls = {
     classCount: [],
     classFind: [],
@@ -81,10 +86,13 @@ function fakeContext({
         },
       },
       dataset: {
-        groupBy: async (args) => {
+        findMany: async (args) => {
           calls.runs.push(args);
-          return runs;
+          return tokenRuns;
         },
+      },
+      summaryResult: {
+        findMany: async () => summaryRows,
       },
     },
     sudo() {
@@ -198,7 +206,6 @@ test("studies: participants split into real and test from recorded runs", async 
     profileId: null,
     guestId: null,
     studyStatus: "COLLECTING_DATA",
-    isCompleted: true,
     isIncluded: false,
     ...over,
   });
@@ -235,6 +242,32 @@ test("studies: participants split into real and test from recorded runs", async 
   });
 });
 
+test("studies: only finished runs make someone a participant or included", async () => {
+  const run = (over) => ({
+    studyId: "st1",
+    profileId: null,
+    guestId: null,
+    studyStatus: "COLLECTING_DATA",
+    isIncluded: false,
+    ...over,
+  });
+  const { context } = fakeContext({
+    studies: STUDIES,
+    readableClasses: ["class1"],
+    runs: [
+      // Opened a block, never finished it, even though it was ticked.
+      run({ profileId: "s1", isIncluded: true, unfinished: true }),
+      // Finished one block (not ticked) and left another unfinished but ticked.
+      run({ profileId: "s2" }),
+      run({ profileId: "s2", isIncluded: true, unfinished: true }),
+      // A guest who only opened a block.
+      run({ guestId: "g1", unfinished: true }),
+    ],
+  });
+  const [st1] = await loadClassDashboardStudies(context, "class1");
+  assert.deepEqual(st1.participation, { ...NO_PARTICIPATION, real: 1 });
+});
+
 test("studies: denied callers get no study data", async () => {
   const { context, calls } = fakeContext({ readable: 0, studies: STUDIES });
   await assert.rejects(loadClassDashboardStudies(context, "class1"), /do not have access/);
@@ -253,9 +286,9 @@ test("studiesParticipation: counts only readable studies, with every run", async
   const { context, calls } = fakeContext({
     studies: [STUDIES[0]],
     runs: [
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
-      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: true },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
     ],
   });
   context.db.Study = {
@@ -290,8 +323,8 @@ function participationContext({ staff }) {
   const { context, calls } = fakeContext({
     session: { itemId: "viewer" },
     runs: [
-      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: true },
-      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isCompleted: true, isIncluded: false },
+      { studyId: "st1", profileId: "s1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: true },
+      { studyId: "st1", profileId: "author1", guestId: null, studyStatus: "COLLECTING_DATA", isIncluded: false },
     ],
   });
   context.db.Study = { findMany: async () => [{ id: "st1" }] };

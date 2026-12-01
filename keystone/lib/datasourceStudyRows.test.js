@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const {
   loadDatasourceStudyRows,
   shapeSummaryRow,
+  countRuns,
 } = require("./datasourceStudyRows");
 
 // `readable` is what the caller's own Datasource read returns (null when the
@@ -13,12 +14,25 @@ function fakeContext({
   summaries = [],
   profiles = [],
   signedIn = true,
+  // The study's runs; by default the fixture study's `datasets`, all ticked
+  // and all with summary data.
+  runs = (study?.datasets || []).map((d) => ({
+    token: d.token,
+    isIncluded: true,
+    profileId: "p1",
+  })),
+  summaryTokens = runs.map((run) => run.token),
 }) {
   const calls = { summaryWhere: null, summaryQuery: null, profileWhere: null };
   return {
     calls,
     session: signedIn ? { itemId: "viewer" } : undefined,
     prisma: {
+      dataset: { findMany: async () => runs },
+      summaryResult: {
+        findMany: async () =>
+          summaryTokens.map((metadataId) => ({ metadataId })),
+      },
       profile: {
         findMany: async ({ where }) => {
           calls.profileWhere = where;
@@ -169,4 +183,45 @@ test("class codes are looked up once for all participants, not per row", async (
     [[{ code: "CLASS1" }], [], []]
   );
   assert.ok(!JSON.stringify(rows).includes("internal-profile-id"));
+});
+
+test("a ticked block without summary data is not served or counted", async () => {
+  const context = fakeContext({
+    readable: { id: "ds1", dataOrigin: "STUDY", study: { id: "st1" } },
+    study,
+    runs: [
+      { token: "done", isIncluded: true, profileId: "p1" },
+      { token: "opened", isIncluded: true, profileId: "p1" },
+    ],
+    summaryTokens: ["done"],
+  });
+  const rows = await loadDatasourceStudyRows(context, "ds1");
+  assert.equal(rows.includedCount, 1);
+  assert.deepEqual(context.calls.summaryWhere.metadataId, { in: ["done"] });
+  assert.equal(rows.counts.unfinishedTicked, 1);
+});
+
+test("banner totals: participants, blocks, and people missing a task", () => {
+  const run = (over) => ({ isIncluded: true, profileId: null, guestId: null, ...over });
+  const counts = countRuns(
+    [
+      // p1 did both tasks, one of them twice.
+      run({ token: "a1", profileId: "p1", taskId: "A" }),
+      run({ token: "a2", profileId: "p1", taskId: "A" }),
+      run({ token: "b1", profileId: "p1", taskId: "B" }),
+      // g1 only did task A: B shows as NA.
+      run({ token: "a3", guestId: "g1", taskId: "A" }),
+      // p2 finished A but nobody ticked it; ticked B never finished.
+      run({ token: "a4", profileId: "p2", taskId: "A", isIncluded: false }),
+      run({ token: "b2", profileId: "p2", taskId: "B" }),
+    ],
+    new Set(["a1", "a2", "b1", "a3", "a4"])
+  );
+  assert.deepEqual(counts, {
+    participants: 2,
+    includedBlocks: 4,
+    excludedBlocks: 1,
+    unfinishedTicked: 1,
+    participantsWithGaps: 1,
+  });
 });

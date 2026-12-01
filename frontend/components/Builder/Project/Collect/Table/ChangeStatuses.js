@@ -11,6 +11,7 @@ import {
 
 import { GET_STUDY_RESULTS } from "../../../../Queries/Study";
 import { GET_STUDY_COLLECT_DATA } from "../../../../Queries/User";
+import { runIsDone } from "../../../../../lib/runInclusion";
 
 export default function ChangeDatasetStatuses({
   participantId,
@@ -18,10 +19,10 @@ export default function ChangeDatasetStatuses({
   type,
   studyId,
 }) {
-  const areIncluded =
-    datasets
-      ?.filter((dataset) => dataset?.isCompleted)
-      .map((dataset) => dataset?.isIncluded) || [];
+  // Only finished blocks (with summary data) can count as data, so the
+  // checkbox reads and changes those; unfinished blocks are left as they are.
+  const finished = datasets?.filter(runIsDone) || [];
+  const areIncluded = finished.map((dataset) => dataset?.isIncluded);
   const allIncluded = areIncluded.length && areIncluded?.every((v) => !!v);
 
   const queriesToRefetch =
@@ -42,7 +43,7 @@ export default function ChangeDatasetStatuses({
   });
 
   const change = () => {
-    datasets.forEach((dataset) => {
+    finished.forEach((dataset) => {
       changeStatus({
         variables: {
           token: dataset?.token,
