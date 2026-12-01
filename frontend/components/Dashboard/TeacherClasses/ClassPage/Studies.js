@@ -43,10 +43,7 @@ import {
 import { SET_STUDY_DATA_COLLECTION } from "../../../Queries/Study";
 import { DATA_COLLECTION_REFETCH } from "../../../Builder/shared/studyDataCollection/useStudyDataCollection";
 import StudyDataCollectionDialog from "../../../Builder/shared/studyDataCollection/StudyDataCollectionDialog";
-import DataCollectionMilestoneCard, {
-  readMilestoneCardDismissed,
-  writeMilestoneCardDismissed,
-} from "./StudiesTab/DataCollectionMilestoneCard";
+import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
 import { classFollowsDataCollection } from "../../../../lib/classDataCollection";
 
 const STAGE_FILTERS = ["DESIGNING", "COLLECTING", "FINISHED"];
@@ -238,19 +235,6 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
     },
     [myclass?.id]
   );
-  // A teacher may hide the milestone card from this tab; the same control
-  // stays in the class Settings tab, which can show the card again.
-  // Remembered per class in a cookie.
-  const [milestoneCardDismissed, setMilestoneCardDismissed] = useState(false);
-  useEffect(() => {
-    setMilestoneCardDismissed(readMilestoneCardDismissed(myclass?.id));
-  }, [myclass?.id]);
-  const dismissMilestoneCard = useCallback(() => {
-    setMilestoneCardDismissed(true);
-    writeMilestoneCardDismissed(myclass?.id, true);
-    // Its stage chips go with it: show every study again.
-    setStageFilter(null);
-  }, [myclass?.id, setStageFilter]);
 
   const stageCounts = useMemo(() => {
     const counts = { DESIGNING: 0, COLLECTING: 0, FINISHED: 0 };
@@ -604,10 +588,9 @@ export default function Studies({ myclass, user, query, readOnly = false }) {
               </div>
             ) : null}
           </div>
-          {!readOnly && !milestoneCardDismissed ? (
+          {!readOnly ? (
             <DataCollectionMilestoneCard
               myclass={myclass}
-              onDismiss={dismissMilestoneCard}
               counts={stageCounts}
               stageFilter={stageFilter}
               onStageFilter={setStageFilter}

@@ -208,10 +208,17 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
       }
       # A study's data-collection lifecycle, shared by every board linked
       # to it. See keystone/lib/studyDataCollection.js.
+      type StudyDataCollectionPersonBoard {
+        id: ID!
+        title: String
+        isMain: Boolean!
+      }
       type StudyDataCollectionPerson {
         id: ID!
         username: String
         boards: [String!]!
+        # Their boards, with whether each is set as their main project.
+        boardDetails: [StudyDataCollectionPersonBoard!]!
       }
       type StudyDataCollectionBoard {
         id: ID!
@@ -229,6 +236,11 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         open: Boolean!
         canEdit: Boolean!
         canManage: Boolean!
+        # Every supervising class lets its students move the study back to
+        # Designing (Class.settings.studentsCanReopenStudies).
+        studentsCanReopen: Boolean!
+        # The caller may move it back to Designing now.
+        canReopen: Boolean!
         boards: [StudyDataCollectionBoard!]!
         # The study's classes; supervising: the class follows data
         # collection itself (no board needed).

@@ -7,10 +7,14 @@ import Button from "../../../DesignSystem/Button";
 import Checkbox from "../../../DesignSystem/Checkbox";
 import Chip from "../../../DesignSystem/Chip";
 import MessageCard from "../../../DesignSystem/MessageCard";
+import Tooltip from "../../../DesignSystem/Tooltip";
 import { otherPeople } from "./useStudyDataCollection";
 
 const StyledDialogBody = styled.div`
   display: grid;
+  /* One column no wider than the modal: a long chip ellipsises instead of
+     widening the column and scrolling the dialog sideways. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   color: var(--MH-Theme-Neutrals-Black, #171717);
 
@@ -23,8 +27,9 @@ const StyledDialogBody = styled.div`
     gap: 8px;
   }
 
-  .dialogGroupLabel {
-    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+  .dialogChipBoards {
+    display: grid;
+    gap: 4px;
   }
 
   .dialogChips {
@@ -53,9 +58,10 @@ const StyledDialogBody = styled.div`
  * The one confirmation for submitting a study for data collection or marking
  * its data collection finished, opened from the board's data-collection
  * card, the study builder's Status card and the teacher's Studies tab. It
- * lists every person and board sharing the study (the decision applies to all
- * of them), and whoever confirms ticks the box: the mutation refuses without
- * it and records their name and the time in the logs.
+ * lists every person sharing the study (the decision applies to all of them;
+ * hovering a person shows their boards and which is their main project), and
+ * whoever confirms ticks the box: the mutation refuses without it and records
+ * their name and the time in the logs. The others are notified (backend).
  *
  * `onConfirm(acknowledgedProfileIds)` runs the action.
  */
@@ -79,13 +85,15 @@ export default function SubmitStudyDialog({
   if (!open || !state) return null;
 
   const others = otherPeople(state, userId);
-  const boards = (state.boards || []).filter((board) => board.milestoneKey);
   const isFinish = mode === "FINISH";
   // A teacher reopening the study: no box to tick (it unlocks; nothing is
   // committed on the students' behalf), but the same list of who it affects.
   const isReopen = mode === "REOPEN";
   const needsConfirm = !isReopen;
   const shared = others.length > 0;
+  // The class lets students move it back to Designing: submitting is not
+  // final, so the lock warning becomes a reminder to agree on it together.
+  const reversible = !!state.studentsCanReopen && !isFinish && !isReopen;
 
   const title = isReopen
     ? t("dataCollection.dialog.reopenTitle", { title: studyTitle }, {
@@ -172,51 +180,58 @@ export default function SubmitStudyDialog({
                   })}
             </p>
             <div className="dialogChips">
-              {others.map((person) => (
-                <Chip
-                  key={person.id}
-                  variant="static"
-                  label={person.username}
-                  title={person.boards?.join(", ") || undefined}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        {boards.length > 1 ? (
-          <div className="dialogGroup">
-            <p className="MH-Type-Label-Base dialogGroupLabel">
-              {t("dataCollection.dialog.boards", { count: boards.length }, {
-                default:
-                  "The data-collection milestone of these {{count}} project boards will be updated:",
+              {others.map((person) => {
+                const personBoards = person.boardDetails || [];
+                const chip = (
+                  <Chip
+                    key={person.id}
+                    variant="static"
+                    label={person.username}
+                  />
+                );
+                if (!personBoards.length) return chip;
+                return (
+                  <Tooltip
+                    key={person.id}
+                    maxWidth={320}
+                    content={
+                      <span className="dialogChipBoards">
+                        {personBoards.map((board) => (
+                          <span key={board.id}>
+                            {board.title ||
+                              t("dataCollection.untitledBoard", {}, {
+                                default: "Untitled project",
+                              })}
+                            {" · "}
+                            {board.isMain
+                              ? t("dataCollection.dialog.mainBoard", {}, {
+                                  default: "Main project",
+                                })
+                              : t("dataCollection.dialog.notMainBoard", {}, {
+                                  default: "Not set as main",
+                                })}
+                          </span>
+                        ))}
+                      </span>
+                    }
+                  >
+                    {chip}
+                  </Tooltip>
+                );
               })}
-            </p>
-            <div className="dialogChips">
-              {boards.map((board) => (
-                <Chip
-                  key={board.id}
-                  variant="static"
-                  tone="neutral"
-                  label={[
-                    board.title ||
-                      t("dataCollection.untitledBoard", {}, {
-                        default: "Untitled project",
-                      }),
-                    board.classTitle,
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-                />
-              ))}
             </div>
           </div>
         ) : null}
 
         <MessageCard
-          variant={isReopen ? "information" : "warning"}
+          variant={isReopen || reversible ? "information" : "warning"}
           message={
-            isReopen
+            reversible
+              ? t("dataCollection.dialog.submitReversible", {}, {
+                  default:
+                    "The study will be locked for everyone while it collects data. Your class lets you move it back to Designing later, but data collection starts now: it is still something to discuss with your collaborators first.",
+                })
+              : isReopen
               ? t("dataCollection.dialog.reopenInfo", {}, {
                   default:
                     "Participation closes and the data-collection milestone of every linked board goes back to in progress. Students can edit the study again and submit it later.",

@@ -9,24 +9,11 @@ import ToggleSwitch from "../../../../DesignSystem/ToggleSwitch";
 import Modal from "../../../../DesignSystem/Modal";
 import Button from "../../../../DesignSystem/Button";
 import MessageCard from "../../../../DesignSystem/MessageCard";
-import IconButton from "../../../../DesignSystem/IconButton";
-import { CloseIcon } from "../../../../DesignSystem/Icons";
-import { readClassTableOption, writeClassTableOption } from "../classPagePrefs";
-
-// Whether the teacher hid the card from the Studies tab (its ✕), per class.
-// The Settings section's "Show this card" switch writes the same preference.
-export const MILESTONE_CARD_DISMISSED = "milestoneCardDismissed";
-
-export function readMilestoneCardDismissed(classId) {
-  return readClassTableOption(classId, "studies", MILESTONE_CARD_DISMISSED) === true;
-}
-
-export function writeMilestoneCardDismissed(classId, dismissed) {
-  writeClassTableOption(classId, "studies", MILESTONE_CARD_DISMISSED, !!dismissed);
-}
+import { EDIT_CLASS } from "../../../../Mutations/Classes";
 import {
   CLASS_DATA_COLLECTION,
   SET_CLASS_DATA_COLLECTION,
+  GET_CLASS,
 } from "../../../../Queries/Classes";
 import { DATA_COLLECTION_REFETCH } from "../../../../Builder/shared/studyDataCollection/useStudyDataCollection";
 
@@ -98,33 +85,57 @@ const STAGES = ["DESIGNING", "COLLECTING", "FINISHED"];
  * interchangeable (keystone/lib/studyDataCollection.js). The stage chips
  * count the studies and filter the table.
  *
- * `placement`: "studies" (the card, with stage chips; `onDismiss` hides it
- * from the Studies tab) or "settings" (the class Settings tab section, always
- * available, so a teacher who dismissed the card keeps the same control).
+ * `placement`: "studies" (the card, with stage chips) or "settings" (the
+ * class Settings tab section, which also lets the teacher allow students to
+ * move a submitted study back to Designing, like teachers can:
+ * Class.settings.studentsCanReopenStudies).
  * `counts`: studies per stage. `stageFilter` / `onStageFilter`: the table's
  * stage filter (null shows every study).
  */
 export default function DataCollectionMilestoneCard({
   myclass,
   placement = "studies",
-  onDismiss,
   counts,
   stageFilter,
   onStageFilter,
 }) {
   const { t } = useTranslation("classes");
   const [confirming, setConfirming] = useState(null);
-  // Settings only: is the card shown in the Studies tab? Read after mount
-  // (cookie) to keep SSR in sync.
-  const [cardShown, setCardShown] = useState(true);
+  // Settings only: students may move a submitted study back to Designing.
+  const savedStudentsCanReopen =
+    myclass?.settings?.studentsCanReopenStudies === true;
+  const [studentsCanReopen, setStudentsCanReopen] = useState(
+    savedStudentsCanReopen
+  );
   useEffect(() => {
-    if (placement === "settings") {
-      setCardShown(!readMilestoneCardDismissed(myclass?.id));
-    }
-  }, [placement, myclass?.id]);
-  const changeCardShown = (next) => {
-    setCardShown(next);
-    writeMilestoneCardDismissed(myclass?.id, !next);
+    setStudentsCanReopen(savedStudentsCanReopen);
+  }, [savedStudentsCanReopen]);
+  const [editClass, { loading: savingReopen }] = useMutation(EDIT_CLASS, {
+    refetchQueries: [
+      { query: GET_CLASS, variables: { code: myclass?.code } },
+      ...DATA_COLLECTION_REFETCH,
+    ],
+  });
+  const changeStudentsCanReopen = (next) => {
+    setStudentsCanReopen(next);
+    const existing =
+      myclass?.settings && typeof myclass.settings === "object"
+        ? myclass.settings
+        : {};
+    editClass({
+      variables: {
+        id: myclass.id,
+        settings: { ...existing, studentsCanReopenStudies: next },
+      },
+    }).catch((err) => {
+      setStudentsCanReopen(!next);
+      alert(
+        err?.message ||
+          t("studies.milestoneCard.studentsReopenError", {}, {
+            default: "Failed to update the reopening setting",
+          })
+      );
+    });
   };
   const { data, refetch } = useQuery(CLASS_DATA_COLLECTION, {
     variables: { classId: myclass?.id },
@@ -202,6 +213,12 @@ export default function DataCollectionMilestoneCard({
       default:
         "Off: studies are self-managed. Students label them freely and nothing locks. Turn on to supervise submission, participation and finishing.",
     });
+  }
+  if (supervised && studentsCanReopen) {
+    description = `${description} ${t("studies.milestoneCard.studentsReopenOn", {}, {
+      default:
+        "Students can also move it back to Designing while it collects data.",
+    })}`;
   }
 
   const dialog = confirming ? (
@@ -376,16 +393,21 @@ export default function DataCollectionMilestoneCard({
                 })}
               />
             ) : null}
-            <ToggleSwitch
-              checked={cardShown}
-              onChange={changeCardShown}
-              label={t("studies.milestoneCard.showCard", {}, {
-                default: "Show this card in the Studies tab",
-              })}
-              aria-label={t("studies.milestoneCard.showCard", {}, {
-                default: "Show this card in the Studies tab",
-              })}
-            />
+            {state?.canManage ? (
+              <ToggleSwitch
+                checked={studentsCanReopen}
+                loading={savingReopen}
+                onChange={changeStudentsCanReopen}
+                label={t("studies.milestoneCard.studentsReopen", {}, {
+                  default:
+                    "Students can move a submitted study back to designing",
+                })}
+                aria-label={t("studies.milestoneCard.studentsReopen", {}, {
+                  default:
+                    "Students can move a submitted study back to designing",
+                })}
+              />
+            ) : null}
             <p className="classDescriptionSettingsHint">
               {t("studies.milestoneCard.settingsHint", {}, {
                 default:
@@ -416,20 +438,6 @@ export default function DataCollectionMilestoneCard({
         </h4>
         <div className="milestoneCardActions">
           {toggle}
-          {onDismiss ? (
-            <IconButton
-              variant="neutral"
-              elevated={false}
-              icon={<CloseIcon />}
-              onClick={onDismiss}
-              ariaLabel={t("studies.milestoneCard.dismiss", {}, {
-                default: "Hide this card (you can show it again in Settings)",
-              })}
-              title={t("studies.milestoneCard.dismiss", {}, {
-                default: "Hide this card (you can show it again in Settings)",
-              })}
-            />
-          ) : null}
         </div>
       </div>
       <p className="milestoneCardText">{description}</p>
