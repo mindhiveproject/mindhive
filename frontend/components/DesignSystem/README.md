@@ -91,6 +91,7 @@ Components are being moved from `.js` to `.tsx` as they're touched, newest first
 | `Radio` | ✅ `.tsx` |
 | `Slider` | ✅ `.tsx` |
 | `SplitPane` | ✅ `.tsx` |
+| `SideMenu` (+ `SideMenuGroup`, `SideMenuItem`) | ✅ `.tsx` |
 | `DropdownSelect` | ✅ `.tsx` |
 | `DropdownMenu` | ✅ `.tsx` |
 | `dropdownViewportPlacement` | ✅ `.ts` |
