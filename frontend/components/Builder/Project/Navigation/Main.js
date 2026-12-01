@@ -276,7 +276,9 @@ export default function Navigation({
         )}
 
         {/* People: the board's on the board tab, the study's elsewhere
-            (lib/studyBoardLinks.js facepilePeople). */}
+            (lib/studyBoardLinks.js facepilePeople). On the Study Builder
+            tab the canvas header lists them too (StudyPeopleRow); the
+            facepile is where live presence shows. */}
         {mode === "project" &&
           (tab === "board" || !project?.study?.id ? (
             <PeopleButton user={user} boardId={project?.id} hasUnsavedChanges={hasStudyChanged} />

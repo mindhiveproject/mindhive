@@ -125,7 +125,13 @@
 		"addStartingPoint": "Add starting point",
 		"lockedMessage": "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
 		"studyBuilderLocked": "Study Builder Locked",
-		"undo": "Undo"
+		"undo": "Undo",
+		"actionsMenu": "Actions",
+		"openActionsMenu": "Open actions menu",
+		"closeActionsMenu": "Close actions menu",
+		"viewMorePeople": "View more",
+		"viewLessPeople": "View less",
+		"peopleManagedByTeacher": "Only the teaching team can add people to this study"
 	},
 	"builderSection": {
 		"cloneDialog": {

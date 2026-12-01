@@ -15,14 +15,27 @@ import { StyledCanvasBuilder } from "../../../styles/StyledBuilder";
 import Modal from "./Modal/Main";
 import StudyPreview from "../../../Studies/Preview/Main";
 import StudyTitle from "./StudyTitle";
+import StudyPeopleRow from "./StudyPeopleRow";
 
-import InDev from "../../../Global/InDev";
 import { GET_CLASSES } from "../../../Queries/Classes";
 import StudyConnector from "../../../Projects/StudyConnector/Main";
-import Button from "../../../DesignSystem/Button";
-import IconButton from "../../../DesignSystem/IconButton";
 import MessageCard from "../../../DesignSystem/MessageCard";
-import { FeedbackIcon } from "../../../DesignSystem/Icons";
+import SideMenu, {
+  SideMenuGroup,
+  SideMenuItem,
+} from "../../../DesignSystem/SideMenu";
+import {
+  AddIcon,
+  FeedbackIcon,
+  NetworkIcon,
+  UndoIcon,
+} from "../../../DesignSystem/Icons";
+
+// The actions menu's open width: room for its longest label ("External
+// datasource") on one line, uncropped; no descriptions.
+const ACTIONS_MENU_WIDTH = 272;
+// Remembers, per browser, whether the actions menu was left open.
+const ACTIONS_MENU_STORAGE_KEY = "mindhive.studyBuilder.actionsMenuOpen";
 
 export default function Builder({
   query,
@@ -40,8 +53,10 @@ export default function Builder({
   isCanvasLocked,
   canUndo,
   undoCanvas,
-  // optional: shown in the top bar (e.g. who else is editing)
-  topBarExtras = null,
+  // optional: why live collaboration is off, at the foot of the actions menu
+  statusChip = null,
+  // optional: the "Tidy up" action ({ onClick, disabled }), React Flow only
+  tidyUp = null,
   // optional: told which block is open in the side panel (id or null)
   onPanelNodeChange,
 }) {
@@ -72,6 +87,28 @@ export default function Builder({
   // Held here rather than in Menu so the data source settings panel can send
   // the user to the Study Flow tab.
   const [menuTab, setMenuTab] = useState("addBlock");
+
+  // The actions menu on the canvas's left: open by default, then as the
+  // viewer last left it (read after mount so the server render matches).
+  const [isActionsMenuOpen, setActionsMenuOpen] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(ACTIONS_MENU_STORAGE_KEY);
+      if (saved === "false") setActionsMenuOpen(false);
+    } catch (e) {
+      // storage blocked: keep the default
+    }
+  }, []);
+  const toggleActionsMenu = () => {
+    setActionsMenuOpen((open) => {
+      try {
+        window.localStorage.setItem(ACTIONS_MENU_STORAGE_KEY, String(!open));
+      } catch (e) {
+        // storage blocked: the choice lasts this visit only
+      }
+      return !open;
+    });
+  };
 
   // The header's stage chip (StudyStageChip) opens Settings → Study status,
   // directly or through `?panel=status` from another tab.
@@ -262,31 +299,91 @@ export default function Builder({
   // visuals need.
   const canvasTaskIds = canvas?.getTaskIds?.() || [];
 
+  const wideSidepanel =
+    sidepanelMode === "block" || sidepanelMode === "design";
+  const actionsLabel = t("builder.actionsMenu", {}, { default: "Actions" });
+
+  // The canvas's actions, one list with no section headings.
+  const actionsMenu = (
+    <SideMenu
+      className="boardActionsMenu"
+      title={actionsLabel}
+      ariaLabel={actionsLabel}
+      collapsed={!isActionsMenuOpen}
+      onToggle={toggleActionsMenu}
+      openLabel={t("builder.openActionsMenu", {}, {
+        default: "Open actions menu",
+      })}
+      closeLabel={t("builder.closeActionsMenu", {}, {
+        default: "Close actions menu",
+      })}
+      width={ACTIONS_MENU_WIDTH}
+    >
+      <SideMenuGroup>
+        <SideMenuItem
+          id="commentButton"
+          icon={<FeedbackIcon />}
+          label={t("builder.addComment", {}, { default: "Add a comment" })}
+          onClick={lockedAddFunctions.addComment}
+          disabled={isCanvasLocked}
+        />
+        {/* only while the canvas has no starting point */}
+        {needsStartingPoint && (
+          <SideMenuItem
+            id="addStartingPointButton"
+            icon={<AddIcon />}
+            label={t("builder.addStartingPoint", {}, {
+              default: "Add starting point",
+            })}
+            onClick={lockedAddFunctions.addAnchor}
+            disabled={isCanvasLocked}
+          />
+        )}
+        {tidyUp && (
+          <SideMenuItem
+            id="tidyUpButton"
+            icon={<NetworkIcon />}
+            label={t("canvas.tidyUp", {}, { default: "Tidy up" })}
+            title={t("canvas.tidyUpHint", {}, {
+              default:
+                "Arrange the blocks from the starting point down, branches side by side",
+            })}
+            onClick={tidyUp.onClick}
+            disabled={isCanvasLocked || tidyUp.disabled}
+          />
+        )}
+        {typeof undoCanvas === "function" && (
+          <SideMenuItem
+            id="undoButton"
+            icon={<UndoIcon />}
+            label={t("builder.undo", {}, { default: "Undo" })}
+            onClick={undoCanvas}
+            disabled={isCanvasLocked || !canUndo}
+          />
+        )}
+      </SideMenuGroup>
+      {physiologicalDataEnabled && (
+        <SideMenuGroup divided>
+          <DataSources
+            study={study}
+            user={user}
+            canvasTaskIds={canvasTaskIds}
+            dataSourceSettingsId={dataSourceSettingsId}
+            onOpenSettings={openDataSourceSettings}
+          />
+        </SideMenuGroup>
+      )}
+      {/* why live collaboration is off, right after the actions */}
+      {statusChip && (
+        <SideMenuGroup>
+          <li>{statusChip}</li>
+        </SideMenuGroup>
+      )}
+    </SideMenu>
+  );
+
   return (
     <StyledCanvasBuilder>
-      {isCanvasLocked && (
-        // Pinned to the canvas, clear of the side panel (whose Settings tab
-        // holds the study status controls).
-        <div className="lockedMessageOverlay">
-          <MessageCard
-            variant="warning"
-            message={
-              <>
-                <strong>
-                  {t("builder.studyBuilderLocked", {}, {
-                    default: "Study Builder Locked",
-                  })}
-                </strong>
-                {". "}
-                {t("builder.lockedMessage", {}, {
-                  default:
-                    "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
-                })}
-              </>
-            }
-          />
-        </div>
-      )}
       <div
         className="board"
         id="board"
@@ -298,11 +395,7 @@ export default function Builder({
           openStudyPreview,
         })}
         <div
-          className={clsx(
-            "sidepanel",
-            (sidepanelMode === "block" || sidepanelMode === "design") &&
-              "sidepanel--block"
-          )}
+          className={clsx("sidepanel", wideSidepanel && "sidepanel--block")}
           id="sidepanel"
         >
           <div
@@ -363,14 +456,16 @@ export default function Builder({
             />
           )}
         </div>
-        {!isPreviewOpen && (
-          <div
-            className={clsx(
-              "boardTopBar",
-              (sidepanelMode === "block" || sidepanelMode === "design") &&
-                "boardTopBar--wideSidepanel"
-            )}
-          >
+        {/* Floating over the canvas, left of the side panel: the study's
+            header (title, then who has access) and, under it, the actions
+            menu (down to the zoom controls) beside the locked warning. */}
+        <div
+          className={clsx(
+            "boardTopStack",
+            wideSidepanel && "boardTopStack--wideSidepanel"
+          )}
+        >
+          <div className="boardTopBar">
             <StudyTitle
               study={study}
               projectId={project?.id}
@@ -379,62 +474,37 @@ export default function Builder({
                 handleChange?.({ target: { name: "title", value: title } })
               }
             />
-            <div className="boardTopActions">
-              {topBarExtras}
-              {typeof undoCanvas === "function" &&
-                canUndo &&
-                !isCanvasLocked && (
-                  <IconButton
-                    id="undoButton"
-                    type="button"
-                    variant="text"
-                    onClick={undoCanvas}
-                    ariaLabel={t("builder.undo", {}, { default: "Undo" })}
-                    title={t("builder.undo", {}, { default: "Undo" })}
-                    icon={
-                      <img
-                        src="/assets/tiptapIcons/undo.svg"
-                        alt=""
-                        width="24"
-                        height="24"
-                      />
-                    }
-                  />
-                )}
-              <Button
-                id="commentButton"
-                type="button"
-                variant="subtle"
-                onClick={lockedAddFunctions.addComment}
-                disabled={isCanvasLocked}
-                leadingIcon={(<FeedbackIcon style={{ width: "20px", height: "20px" }} />)}
-              >
-                {t("builder.addComment", {}, { default: "Add a comment" })}
-              </Button>
-              {physiologicalDataEnabled && (
-                <DataSources
-                  study={study}
-                  user={user}
-                  canvasTaskIds={canvasTaskIds}
-                  dataSourceSettingsId={dataSourceSettingsId}
-                  onOpenSettings={openDataSourceSettings}
-                />
-              )}
-              {needsStartingPoint && (
-                <Button
-                  type="button"
-                  variant="tonal"
-                  onClick={lockedAddFunctions.addAnchor}
-                  disabled={isCanvasLocked}
-                >
-                  {t("builder.addStartingPoint", {}, {
-                    default: "Add starting point",
-                  })}
-                </Button>
-              )}
-            </div>
+            <StudyPeopleRow
+              user={user}
+              studyId={study?.id}
+            />
           </div>
-        )}
+          <div className="boardTopStackBody">
+            {actionsMenu}
+            {isCanvasLocked && (
+              // The side panel's Settings tab holds the study status controls.
+              <div className="lockedMessageOverlay">
+                <MessageCard
+                  variant="warning"
+                  message={
+                    <>
+                      <strong>
+                        {t("builder.studyBuilderLocked", {}, {
+                          default: "Study Builder Locked",
+                        })}
+                      </strong>
+                      {". "}
+                      {t("builder.lockedMessage", {}, {
+                        default:
+                          "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
+                      })}
+                    </>
+                  }
+                />
+              </div>
+            )}
+          </div>
+        </div>
       </div>
 
       {isPreviewOpen && componentId && (
