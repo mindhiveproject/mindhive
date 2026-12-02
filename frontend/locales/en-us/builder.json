@@ -767,6 +767,12 @@
 				"noOneElse": "Nobody else works on this dataset's study or project board yet, so there is no one to add."
 			}
 		},
+		"dataNotice": {
+			"noRows": "This dataset has no rows to analyze. Check the dataset's filters, or wait until data has been collected.",
+			"sdNeedsTwoValues": "(needs at least 2 values)",
+			"summaryNoValues": "None of the selected columns has values to summarize. Check that they contain numbers (for a quantitative summary) and that the dataset's filters keep some rows.",
+			"testNoVariation": "This test can't be computed with this data: the values don't vary (for example, every value in a group or variable is the same). The test needs some variation to compare."
+		},
 		"export": {
 			"button": "Export canva to PDF",
 			"emptyCanvas": "Add at least one component to the canvas before exporting.",
