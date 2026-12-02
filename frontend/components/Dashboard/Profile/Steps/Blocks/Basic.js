@@ -14,13 +14,14 @@ import {
 import { FIND_ORG_FOR_PROFILE_SAVE } from "../../../../Queries/Organization";
 
 import { StyledInput } from "../../../../styles/StyledForm";
-import { StyledSaveButton } from "../../../../styles/StyledProfile";
+import Button from "../../../../DesignSystem/Button";
 import { useState, useEffect } from "react";
 import { getProfileImageUrl } from "../../../../../lib/profileStudyImageUrls";
 import {
   resolveLinkedOrganization,
   resolveProfileType,
 } from "../../../../../lib/profileEditNavigation";
+import { formatOrganizationLabel } from "../../../../../lib/organizationLabels";
 
 const PRIMARY_DOMAIN_KEYS = [
   "academic",
@@ -54,7 +55,8 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
   const { inputs, handleChange } = useForm(
     isOrganization
       ? {
-          organization: existingOrg?.name || user?.organization,
+          organization:
+            existingOrg?.name || formatOrganizationLabel(user?.organization),
           department: existingOrg?.department || user?.department,
           website: existingOrg?.website || user?.website,
           location: existingOrg?.location || user?.location,
@@ -69,7 +71,7 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
           email: user?.email,
           pronouns: user?.pronouns,
           location: user?.location,
-          organization: user?.organization,
+          organization: formatOrganizationLabel(user?.organization),
           tagline: user?.tagline,
           profileType,
         },
@@ -169,12 +171,7 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
           setSavedOrgId(createData?.createOrganization?.id || null);
         }
         setLogoUpload(null);
-        await updateProfile({
-          variables: {
-            id: user?.id,
-            input: { profileType: "organization" },
-          },
-        });
+        // Do not stamp profileType=organization — Profiles manage Organizations.
       } else {
         await updateProfile({
           variables: { id: user?.id, input: { ...inputs } },
@@ -256,7 +253,10 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
 
             <div className="inputLineBlock">
               <p className="fieldLabel">Organization logo</p>
-              <p style={{ fontSize: 13, color: "#5f6871", marginTop: 0 }}>
+              <p
+                className="MH-Type-Body-Base"
+                style={{ color: "#5f6871", marginTop: 0 }}
+              >
                 A square logo works best (JPG, PNG, or WEBP). Up to{" "}
                 {MAX_LOGO_BYTES / 1024 / 1024} MB.
               </p>
@@ -306,8 +306,8 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
               />
               {logoUpload && (
                 <div
+                  className="MH-Type-Body-Base"
                   style={{
-                    fontSize: 12,
                     color: "#1d8f47",
                     marginTop: 4,
                   }}
@@ -527,11 +527,14 @@ export default function BasicInformation({ query, user, onDirtyChange }) {
           </>
         )}
 
-        <StyledSaveButton changed={changed}>
-          <button onClick={handleSubmit} disabled={!changed}>
-            {t("basic.saveChanges")}
-          </button>
-        </StyledSaveButton>
+        <Button
+          variant="filled"
+          type="button"
+          onClick={handleSubmit}
+          disabled={!changed}
+        >
+          {t("basic.saveChanges")}
+        </Button>
       </StyledInput>
     </div>
   );

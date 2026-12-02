@@ -16,6 +16,7 @@ export const UPDATE_VIZPART = gql`
       id
       title
       description
+      isPrivate
       createdAt
       updatedAt
     }

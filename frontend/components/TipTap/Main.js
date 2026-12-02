@@ -12,13 +12,15 @@ import { TableHeader } from "@tiptap/extension-table-header";
 import { TableCell } from "@tiptap/extension-table-cell";
 import Collaboration from "@tiptap/extension-collaboration";
 import { HocuspocusProvider } from "@hocuspocus/provider";
-import { Button, Dropdown } from "semantic-ui-react";
+import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import { useApolloClient } from "@apollo/client";
 
 import CollaborationCursorExtension from "./CollaborationCursorExtension";
 import { collabWsUrl } from "../../config";
 
 import DesignSystemButton from "../DesignSystem/Button";
+import CompactActionButton from "../DesignSystem/CompactActionButton";
+import DropdownMenu from "../DesignSystem/DropdownMenu";
 import { StyledTipTap } from "./StyledTipTap";
 import { PasteImageExtension } from "./pasteImageExtension";
 import MediaLibraryModal from "./MediaLibraryModal";
@@ -40,6 +42,26 @@ function TipTapToolbarIcon({ file, width = 18, height = 18 }) {
       height={height}
       className="tiptap-toolbar-icon"
       draggable={false}
+    />
+  );
+}
+
+function TipTapToolbarButton({
+  icon,
+  onClick,
+  disabled = false,
+  selected = false,
+  ariaLabel,
+}) {
+  return (
+    <CompactActionButton
+      kind="ghost"
+      icon={icon}
+      onClick={onClick}
+      disabled={disabled}
+      selected={selected}
+      ariaLabel={ariaLabel}
+      aria-pressed={selected}
     />
   );
 }
@@ -98,7 +120,9 @@ const CURSOR_COLORS = [
   "#3b82f6",
 ];
 
-function getUserColor(userId) {
+// Exported so every collaborative editor in the app (the visual builder's docs
+// tab included) draws the same person in the same colour.
+export function getUserColor(userId) {
   if (!userId) return CURSOR_COLORS[0];
   let hash = 0;
   const str = String(userId);
@@ -108,7 +132,60 @@ function getUserColor(userId) {
   return CURSOR_COLORS[Math.abs(hash) % CURSOR_COLORS.length];
 }
 
-export default function TipTapEditor({
+export default function TipTapEditor(props) {
+  // A parent that manages the connection itself (e.g. one provider shared by
+  // every editor of a card) passes `collaboration.provider`, already synced.
+  const externalProvider = props.collaboration?.provider || null;
+  const collabDocumentName =
+    props.collaboration?.documentName ||
+    externalProvider?.configuration?.name ||
+    null;
+  const collabField = props.collaboration?.field || null;
+  const [provider, setProvider] = useState(null);
+  const [collabSynced, setCollabSynced] = useState(false);
+
+  // Connect first; only bind Collaboration after the document has synced.
+  // If the collab server is down, we keep a normal HTML editor so Save and
+  // reload still work from the HTML columns.
+  useEffect(() => {
+    if (externalProvider || !collabDocumentName || !collabField) {
+      setProvider(null);
+      setCollabSynced(false);
+      return undefined;
+    }
+    const p = new HocuspocusProvider({
+      url: getCollaborationUrl(),
+      name: collabDocumentName,
+      // Auth travels with the session cookie on the WS upgrade — no token needed.
+      token: "",
+    });
+    setProvider(p);
+    const markSynced = () => setCollabSynced(true);
+    if (p.synced) markSynced();
+    p.on("synced", markSynced);
+    return () => {
+      p.off("synced", markSynced);
+      p.destroy();
+      setProvider(null);
+      setCollabSynced(false);
+    };
+  }, [externalProvider, collabDocumentName, collabField]);
+
+  const activeProvider = externalProvider || (collabSynced ? provider : null);
+  const collabReady = !!(activeProvider && collabField);
+
+  return (
+    <TipTapEditorInner
+      key={collabReady ? "collab" : "html"}
+      {...props}
+      provider={collabReady ? activeProvider : null}
+      collabDocumentName={collabReady ? collabDocumentName : null}
+      collabField={collabReady ? collabField : null}
+    />
+  );
+}
+
+function TipTapEditorInner({
   content,
   onUpdate,
   onBlur: onBlurCallback,
@@ -123,62 +200,52 @@ export default function TipTapEditor({
   usedInVizSectionIds = null,
   /** When set, shown over the editor while the document is empty (pointer-events: none). */
   emptyInvite = null,
-  floatingToolbarTop = null,
-  floatingToolbarAutoOffset = false,
-  /**
-   * Enables real-time collaborative editing for this editor instance.
-   * Shape: { documentName: string, field: string }
-   *   - documentName: the shared Yjs doc, e.g. `proposalCard:<id>`
-   *   - field: the named Yjs fragment for this editor, e.g. "description"
-   * When set, Yjs owns the content (the `content` prop is ignored and not
-   * hydrated) and the Hocuspocus server mirrors it back to the HTML field.
-   */
-  collaboration = null,
-  /** Identity for the remote cursor label: { id, name }. */
+  /** { x, y } client coordinates (or true for the end): focus there once the editor is editable. */
+  focusRequest = null,
   collaborationUser = null,
+  provider = null,
+  collabDocumentName = null,
+  collabField = null,
 }) {
   const { t } = useTranslation("builder");
   const apolloClient = useApolloClient();
-  const [hasUserInteracted, setHasUserInteracted] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  // Opening a toolbar menu moves focus into it (blurring the editor); keep the
+  // toolbar shown meanwhile so the menu isn't hidden along with it.
+  const [toolbarMenuOpen, setToolbarMenuOpen] = useState(false);
   const [docEmpty, setDocEmpty] = useState(true);
   const [mediaLibraryModalOpen, setMediaLibraryModalOpen] = useState(false);
-  const [computedFloatingToolbarTop, setComputedFloatingToolbarTop] = useState(null);
   const editorRef = useRef(null);
-  const editorHostRef = useRef(null);
+  const toolbarRef = useRef(null);
+  const onUpdateRef = useRef(onUpdate);
+  const onBlurCallbackRef = useRef(onBlurCallback);
+  onUpdateRef.current = onUpdate;
+  onBlurCallbackRef.current = onBlurCallback;
+  // Keep the original HTML for first-load seeding even if a parent briefly
+  // passes an empty `content` after a stale onUpdate.
+  const contentSeedRef = useRef(content);
+  if (content) {
+    contentSeedRef.current = content;
+  }
 
-  // ── Collaboration provider lifecycle ────────────────────────────────────────
-  // One Hocuspocus provider per collaborative editor instance. Multiple editors
-  // on the same card share the server-side Yjs doc (same documentName) but bind
-  // different named fragments via `field`, and each gets its own awareness so
-  // remote cursors don't collide across the card's editors.
-  const collabDocumentName = collaboration?.documentName || null;
-  const collabField = collaboration?.field || null;
-  const [provider, setProvider] = useState(null);
   // Guards one-time seeding of an empty shared document from the initial HTML.
   const collabSeededRef = useRef(false);
+  // True while the seeding setContent runs, so its update is reported as "sync".
+  const seedingRef = useRef(false);
+  // Pass a stable object: a new identity is treated as a new request.
+  const pendingFocusRef = useRef(null);
+  const lastFocusRequestRef = useRef(null);
+  if (focusRequest && focusRequest !== lastFocusRequestRef.current) {
+    lastFocusRequestRef.current = focusRequest;
+    pendingFocusRef.current = focusRequest;
+  }
   useEffect(() => {
     collabSeededRef.current = false;
   }, [collabDocumentName, collabField]);
 
-  useEffect(() => {
-    if (!collabDocumentName || !collabField) {
-      setProvider(null);
-      return undefined;
-    }
-    const p = new HocuspocusProvider({
-      url: getCollaborationUrl(),
-      name: collabDocumentName,
-      // Auth travels with the session cookie on the WS upgrade — no token needed.
-      token: "",
-    });
-    setProvider(p);
-    return () => {
-      p.destroy();
-      setProvider(null);
-    };
-  }, [collabDocumentName, collabField]);
-
+  // One Hocuspocus provider per collaborative editor instance (created by the
+  // wrapper). Multiple editors on the same card share the server-side Yjs doc
+  // (same documentName) but bind different named fragments via `field`.
   const collabEnabled = !!(provider && collabField);
 
   const pasteImageContextRef = useRef({});
@@ -275,13 +342,20 @@ export default function TipTapEditor({
     [collabEnabled, provider, collabField, collabUserName, collabUserColor],
   );
 
+  // `origin` tells the parent where a change came from: "local" (this user),
+  // "remote" (a peer, via Yjs) or "sync" (loaded/seeded from the shared doc).
+  const emitHtmlToParent = (html, origin = "local") => {
+    onUpdateRef.current?.(html, { origin });
+  };
+
   const editor = useEditor({
     extensions,
     content: "",
-    onUpdate: ({ editor }) => {
-      if (hasUserInteracted && onUpdate) {
-        onUpdate(editor.getHTML());
-      }
+    onUpdate: ({ editor, transaction }) => {
+      let origin = "local";
+      if (seedingRef.current) origin = "sync";
+      else if (transaction?.getMeta(ySyncPluginKey)?.isChangeOrigin) origin = "remote";
+      emitHtmlToParent(editor.getHTML(), origin);
     },
     editable: isEditable,
     immediatelyRender: false,
@@ -292,6 +366,9 @@ export default function TipTapEditor({
   }, [extensions]);
 
   // Expose getContent so parent can read latest HTML before submit (e.g. Mark as complete)
+  if (getContentRef) {
+    getContentRef.current = editor ? () => editor.getHTML() : getContentRef.current;
+  }
   useEffect(() => {
     if (!getContentRef || !editor) return;
     getContentRef.current = () => editor.getHTML();
@@ -304,12 +381,38 @@ export default function TipTapEditor({
   useEffect(() => {
     if (!editor) return;
     const handleBlur = () => {
-      if (onUpdate) onUpdate(editor.getHTML());
-      onBlurCallback?.();
+      emitHtmlToParent(editor.getHTML());
+      onBlurCallbackRef.current?.();
     };
     editor.on("blur", handleBlur);
     return () => editor.off("blur", handleBlur);
-  }, [editor, onUpdate, onBlurCallback]);
+  }, [editor]);
+
+  // `editable` is only read when the editor is created; follow later changes.
+  useEffect(() => {
+    if (editor && !editor.isDestroyed && editor.isEditable !== isEditable) {
+      editor.setEditable(isEditable, false);
+    }
+  }, [editor, isEditable]);
+
+  // Honour a focus request once the editor can take it. The timeout lets the
+  // Yjs binding render the shared content first, so click coordinates map to
+  // the right position.
+  useEffect(() => {
+    if (!editor || !isEditable || !pendingFocusRef.current) return undefined;
+    const request = pendingFocusRef.current;
+    pendingFocusRef.current = null;
+    const timer = setTimeout(() => {
+      if (editor.isDestroyed) return;
+      let position = "end";
+      if (typeof request === "object" && request.x != null) {
+        const hit = editor.view.posAtCoords({ left: request.x, top: request.y });
+        if (hit) position = hit.pos;
+      }
+      editor.commands.focus(position);
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [editor, isEditable, focusRequest]);
 
   // Set content when editor + content are ready.
   // In collaborative mode Yjs owns the document — never hydrate from the `content`
@@ -342,11 +445,20 @@ export default function TipTapEditor({
       if (!provider.synced) return; // wait for the initial sync
       if (!editor.isEmpty) {
         // yjsState or a peer already provided content — nothing to seed.
+        // Still push HTML to the parent so Save writes the live document,
+        // not an empty ref from before sync.
         collabSeededRef.current = true;
+        emitHtmlToParent(editor.getHTML(), "sync");
         return;
       }
-      if (!content) return; // initial HTML not available yet; retry on change
-      editor.commands.setContent(content, { emitUpdate: true });
+      const seedHtml = contentSeedRef.current;
+      if (!seedHtml) return; // initial HTML not available yet; retry on change
+      seedingRef.current = true;
+      try {
+        editor.commands.setContent(seedHtml, { emitUpdate: true });
+      } finally {
+        seedingRef.current = false;
+      }
       collabSeededRef.current = true;
     };
 
@@ -371,27 +483,14 @@ export default function TipTapEditor({
     };
   }, [editor, emptyInvite]);
 
-  // Set "user has interacted" flag
-  useEffect(() => {
-    if (!editor) return;
 
-    const handleTransaction = () => {
-      if (!hasUserInteracted) {
-        setHasUserInteracted(true);
-      }
-    };
-    
-    editor.on('transaction', handleTransaction);
-    
-    return () => {
-      editor.off('transaction', handleTransaction);
-    };
-    
-  }, [editor, hasUserInteracted]);
+  // The toolbar is always laid out inside the editor box (its space is reserved
+  // by padding on .ProseMirror) and only fades in on focus, so focusing never
+  // shifts the layout.
+  const renderToolbar = () => {
+    if (!editor || !toolbarVisible) return null;
 
-
-  const Toolbar = () => {
-    if (!editor || !toolbarVisible || !isFocused) return null;
+    const toolbarShown = (isFocused || toolbarMenuOpen) && editor.isEditable;
 
     const handleStyleClick = (command, e) => {
       e.preventDefault();
@@ -408,7 +507,10 @@ export default function TipTapEditor({
       if (!editor.isEditable) return;
     
       const previousUrl = editor.getAttributes('link').href;
-      const url = window.prompt('Enter link URL:', previousUrl);
+      const url = window.prompt(
+        t("tiptap.linkPrompt", {}, { default: "Enter link URL:" }),
+        previousUrl,
+      );
     
       // Cancelled
       if (url === null) return;
@@ -467,15 +569,7 @@ export default function TipTapEditor({
 
       return (
         <>
-          <div
-            style={{
-              width: "1px",
-              background: "#D3E0E3",
-              height: "32px",
-              alignSelf: "center",
-              margin: "0 4px",
-            }}
-          />
+          <div className="toolbarDivider" />
           <div
             className="toolbarGroup specialButtonGroup"
             style={{ marginLeft: "auto" }}
@@ -503,8 +597,7 @@ export default function TipTapEditor({
     const tableOptions = [
       {
         key: "insert",
-        text: "Insert Table",
-        value: "insert",
+        label: t("tiptap.toolbar.tableInsert", {}, { default: "Insert Table" }),
         iconSrc: `${TIPTAP_ICONS_BASE}/table.svg`,
         onClick: () =>
           editor
@@ -515,95 +608,104 @@ export default function TipTapEditor({
       },
       {
         key: "addColumnBefore",
-        text: "Add Column Before",
-        value: "addColumnBefore",
+        label: t("tiptap.toolbar.tableAddColumnBefore", {}, { default: "Add Column Before" }),
         onClick: () => editor.chain().focus().addColumnBefore().run(),
         disabled: !editor.can().addColumnBefore(),
       },
       {
         key: "addColumnAfter",
-        text: "Add Column After",
-        value: "addColumnAfter",
+        label: t("tiptap.toolbar.tableAddColumnAfter", {}, { default: "Add Column After" }),
         onClick: () => editor.chain().focus().addColumnAfter().run(),
         disabled: !editor.can().addColumnAfter(),
       },
       {
         key: "deleteColumn",
-        text: "Delete Column",
-        value: "deleteColumn",
+        label: t("tiptap.toolbar.tableDeleteColumn", {}, { default: "Delete Column" }),
         onClick: () => editor.chain().focus().deleteColumn().run(),
         disabled: !editor.can().deleteColumn(),
       },
       {
         key: "addRowBefore",
-        text: "Add Row Before",
-        value: "addRowBefore",
+        label: t("tiptap.toolbar.tableAddRowBefore", {}, { default: "Add Row Before" }),
         onClick: () => editor.chain().focus().addRowBefore().run(),
         disabled: !editor.can().addRowBefore(),
       },
       {
         key: "addRowAfter",
-        text: "Add Row After",
-        value: "addRowAfter",
+        label: t("tiptap.toolbar.tableAddRowAfter", {}, { default: "Add Row After" }),
         onClick: () => editor.chain().focus().addRowAfter().run(),
         disabled: !editor.can().addRowAfter(),
       },
       {
         key: "deleteRow",
-        text: "Delete Row",
-        value: "deleteRow",
+        label: t("tiptap.toolbar.tableDeleteRow", {}, { default: "Delete Row" }),
         onClick: () => editor.chain().focus().deleteRow().run(),
         disabled: !editor.can().deleteRow(),
       },
       {
         key: "deleteTable",
-        text: "Delete Table",
-        value: "deleteTable",
+        label: t("tiptap.toolbar.tableDeleteTable", {}, { default: "Delete Table" }),
         onClick: () => editor.chain().focus().deleteTable().run(),
         disabled: !editor.can().deleteTable(),
       },
       {
         key: "toggleHeaderColumn",
-        text: "Toggle Header Column",
-        value: "toggleHeaderColumn",
+        label: t("tiptap.toolbar.tableToggleHeaderColumn", {}, { default: "Toggle Header Column" }),
         onClick: () => editor.chain().focus().toggleHeaderColumn().run(),
         disabled: !editor.can().toggleHeaderColumn(),
       },
       {
         key: "toggleHeaderRow",
-        text: "Toggle Header Row",
-        value: "toggleHeaderRow",
+        label: t("tiptap.toolbar.tableToggleHeaderRow", {}, { default: "Toggle Header Row" }),
         onClick: () => editor.chain().focus().toggleHeaderRow().run(),
         disabled: !editor.can().toggleHeaderRow(),
       },
       {
         key: "toggleHeaderCell",
-        text: "Toggle Header Cell",
-        value: "toggleHeaderCell",
+        label: t("tiptap.toolbar.tableToggleHeaderCell", {}, { default: "Toggle Header Cell" }),
         onClick: () => editor.chain().focus().toggleHeaderCell().run(),
         disabled: !editor.can().toggleHeaderCell(),
       },
       {
         key: "mergeCells",
-        text: "Merge Cells",
-        value: "mergeCells",
+        label: t("tiptap.toolbar.tableMergeCells", {}, { default: "Merge Cells" }),
         onClick: () => editor.chain().focus().mergeCells().run(),
         disabled: !editor.can().mergeCells(),
       },
       {
         key: "splitCell",
-        text: "Split Cell",
-        value: "splitCell",
+        label: t("tiptap.toolbar.tableSplitCell", {}, { default: "Split Cell" }),
         onClick: () => editor.chain().focus().splitCell().run(),
         disabled: !editor.can().splitCell(),
       },
     ];
 
+    const tableMenuItems = tableOptions.map((option) => ({
+      key: option.key,
+      label: option.label,
+      icon: option.iconSrc ? (
+        <img
+          src={option.iconSrc}
+          alt=""
+          width={18}
+          height={18}
+          style={{ flexShrink: 0 }}
+          draggable={false}
+        />
+      ) : null,
+      onClick: option.disabled ? undefined : option.onClick,
+      static: option.disabled,
+    }));
+
     // Limited toolbar mode - only show: bold, italic, underline, link, bullet list, ordered list
     if (limitedToolbar) {
       return (
-        <div className={`floatingToolbar ${isFocused ? "visible" : ""}`}>
-          <div className="toolbar">
+        <div
+          ref={toolbarRef}
+          className={`inlineToolbar ${toolbarShown ? "visible" : ""}`}
+          aria-hidden={!toolbarShown}
+        >
+          <div className="toolbar" onMouseDown={(e) => e.preventDefault()}>
             <div
               className="toolbarGroup"
               onMouseDown={(e) => {
@@ -611,92 +713,73 @@ export default function TipTapEditor({
                 e.stopPropagation();
               }}
             >
-              <Button
-                icon
-                className="toolbarButton"
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="bold" />}
                 onClick={(e) =>
                   handleStyleClick(() => editor.commands.toggleBold(), e)
                 }
                 disabled={!editor.isEditable}
-                active={editor.isActive("bold")}
-                aria-label="Toggle bold"
-              >
-                <TipTapToolbarIcon file="bold" />
-              </Button>
-              <Button
-                icon
-                className="toolbarButton"
+                selected={editor.isActive("bold")}
+                ariaLabel={t("tiptap.toolbar.toggleBold", {}, { default: "Toggle bold" })}
+              />
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="italics" />}
                 onClick={(e) =>
                   handleStyleClick(() => editor.commands.toggleItalic(), e)
                 }
                 disabled={!editor.isEditable}
-                active={editor.isActive("italic")}
-                aria-label="Toggle italic"
-              >
-                <TipTapToolbarIcon file="italics" />
-              </Button>
-              <Button
-                icon
-                className="toolbarButton"
+                selected={editor.isActive("italic")}
+                ariaLabel={t("tiptap.toolbar.toggleItalic", {}, { default: "Toggle italic" })}
+              />
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="underline" />}
                 onClick={(e) =>
                   handleStyleClick(() => editor.commands.toggleUnderline(), e)
                 }
                 disabled={!editor.isEditable}
-                active={editor.isActive("underline")}
-                aria-label="Toggle underline"
-              >
-                <TipTapToolbarIcon file="underline" />
-              </Button>
-              <Button
-                icon
-                className="toolbarButton"
+                selected={editor.isActive("underline")}
+                ariaLabel={t("tiptap.toolbar.toggleUnderline", {}, { default: "Toggle underline" })}
+              />
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="link" />}
                 onClick={handleLinkClick}
                 disabled={!editor.isEditable}
-                active={editor.isActive("link")}
-                aria-label="Insert/edit link"
-              >
-                <TipTapToolbarIcon file="link" />
-              </Button>
-              <Button
-                icon
-                className="toolbarButton"
+                selected={editor.isActive("link")}
+                ariaLabel={t("tiptap.toolbar.insertLink", {}, { default: "Insert/edit link" })}
+              />
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="bulletList" />}
                 onClick={(e) =>
                   handleStyleClick(() => editor.commands.toggleBulletList(), e)
                 }
                 disabled={!editor.isEditable}
-                active={editor.isActive("bulletList")}
-                aria-label="Toggle bullet list"
-              >
-                <TipTapToolbarIcon file="bulletList" />
-              </Button>
-              <Button
-                icon
-                className="toolbarButton"
+                selected={editor.isActive("bulletList")}
+                ariaLabel={t("tiptap.toolbar.toggleBulletList", {}, { default: "Toggle bullet list" })}
+              />
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="numberedList" />}
                 onClick={(e) =>
                   handleStyleClick(() => editor.commands.toggleOrderedList(), e)
                 }
                 disabled={!editor.isEditable}
-                active={editor.isActive("orderedList")}
-                aria-label="Toggle numbered list"
-              >
-                <TipTapToolbarIcon file="numberedList" />
-              </Button>
+                selected={editor.isActive("orderedList")}
+                ariaLabel={t("tiptap.toolbar.toggleNumberedList", {}, { default: "Toggle numbered list" })}
+              />
               {mediaLibraryId && (
-                <Button
-                  className="toolbarButton"
+                <TipTapToolbarButton
+                  icon={MEDIA_LIBRARY_ICON}
                   onClick={(e) => {
                     e.preventDefault();
                     e.stopPropagation();
                     setMediaLibraryModalOpen(true);
                   }}
                   disabled={!editor.isEditable}
-                  aria-label={t(
+                  ariaLabel={t(
                     "tiptap.mediaLibraryAria",
-                    "Open media library",
+                    {},
+                    { default: "Open media library" },
                   )}
-                >
-                  {MEDIA_LIBRARY_ICON}
-                </Button>
+                />
               )}
             </div>
             {renderSpecialButton()}
@@ -707,8 +790,12 @@ export default function TipTapEditor({
 
     // Full toolbar mode
     return (
-      <div className={`floatingToolbar ${isFocused ? "visible" : ""}`}>
-        <div className="toolbar">
+      <div
+        ref={toolbarRef}
+        className={`inlineToolbar ${toolbarShown ? "visible" : ""}`}
+        aria-hidden={!toolbarShown}
+      >
+        <div className="toolbar" onMouseDown={(e) => e.preventDefault()}>
           <div
             className="toolbarGroup"
             onMouseDown={(e) => {
@@ -716,38 +803,24 @@ export default function TipTapEditor({
               e.stopPropagation();
             }}
           >
-            <Button
-              icon
-              className="toolbarButton"
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="undo" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.chain().focus().undo().run(), e)
               }
               disabled={!editor.isEditable || !editor.can().undo()}
-              aria-label="Undo"
-            >
-              <TipTapToolbarIcon file="undo" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              ariaLabel={t("tiptap.toolbar.undo", {}, { default: "Undo" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="redo" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.chain().focus().redo().run(), e)
               }
               disabled={!editor.isEditable || !editor.can().redo()}
-              aria-label="Redo"
-            >
-              <TipTapToolbarIcon file="redo" />
-            </Button>
+              ariaLabel={t("tiptap.toolbar.redo", {}, { default: "Redo" })}
+            />
           </div>
-          <div
-            style={{
-              width: "1px",
-              background: "#D3E0E3",
-              height: "32px",
-              alignSelf: "center",
-              margin: "0 4px",
-            }}
-          />
+          <div className="toolbarDivider" />
           <div
             className="toolbarGroup"
             onMouseDown={(e) => {
@@ -757,9 +830,8 @@ export default function TipTapEditor({
           >
             {/* Text formatting */}
 
-            <Button
-              icon
-              className="toolbarButton"
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="h1" />}
               onClick={(e) =>
                 handleStyleClick(
                   () => editor.commands.toggleHeading({ level: 1 }),
@@ -767,68 +839,46 @@ export default function TipTapEditor({
                 )
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("heading", { level: 1 })}
-              aria-label="Toggle heading 1"
-            >
-              <TipTapToolbarIcon file="h1" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              selected={editor.isActive("heading", { level: 1 })}
+              ariaLabel={t("tiptap.toolbar.toggleHeading1", {}, { default: "Toggle heading 1" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="bold" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleBold(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("bold")}
-              aria-label="Toggle bold"
-            >
-              <TipTapToolbarIcon file="bold" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              selected={editor.isActive("bold")}
+              ariaLabel={t("tiptap.toolbar.toggleBold", {}, { default: "Toggle bold" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="italics" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleItalic(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("italic")}
-              aria-label="Toggle italic"
-            >
-              <TipTapToolbarIcon file="italics" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              selected={editor.isActive("italic")}
+              ariaLabel={t("tiptap.toolbar.toggleItalic", {}, { default: "Toggle italic" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="underline" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleUnderline(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("underline")}
-              aria-label="Toggle underline"
-            >
-              <TipTapToolbarIcon file="underline" />
-            </Button>
+              selected={editor.isActive("underline")}
+              ariaLabel={t("tiptap.toolbar.toggleUnderline", {}, { default: "Toggle underline" })}
+            />
             {/* Link */}
-            <Button
-              icon
-              className="toolbarButton"
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="link" />}
               onClick={handleLinkClick}
               disabled={!editor.isEditable}
-              active={editor.isActive("link")}
-              aria-label="Insert/edit link"
-            >
-              <TipTapToolbarIcon file="link" />
-            </Button>
+              selected={editor.isActive("link")}
+              ariaLabel={t("tiptap.toolbar.insertLink", {}, { default: "Insert/edit link" })}
+            />
             </div>
-          <div
-            style={{
-              width: "1px",
-              background: "#D3E0E3",
-              height: "32px",
-              alignSelf: "center",
-              margin: "0 4px",
-            }}
-          />
+          <div className="toolbarDivider" />
           <div
             className="toolbarGroup"
             onMouseDown={(e) => {
@@ -836,52 +886,35 @@ export default function TipTapEditor({
               e.stopPropagation();
             }}
           >
-            <Button
-              icon
-              className="toolbarButton"
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="bulletList" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleBulletList(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("bulletList")}
-              aria-label="Toggle bullet list"
-            >
-              <TipTapToolbarIcon file="bulletList" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              selected={editor.isActive("bulletList")}
+              ariaLabel={t("tiptap.toolbar.toggleBulletList", {}, { default: "Toggle bullet list" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="numberedList" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleOrderedList(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("orderedList")}
-              aria-label="Toggle numbered list"
-            >
-              <TipTapToolbarIcon file="numberedList" />
-            </Button>
-            <Button
-              icon
-              className="toolbarButton"
+              selected={editor.isActive("orderedList")}
+              ariaLabel={t("tiptap.toolbar.toggleNumberedList", {}, { default: "Toggle numbered list" })}
+            />
+            <TipTapToolbarButton
+              icon={<TipTapToolbarIcon file="quotes" />}
               onClick={(e) =>
                 handleStyleClick(() => editor.commands.toggleBlockquote(), e)
               }
               disabled={!editor.isEditable}
-              active={editor.isActive("blockquote")}
-              aria-label="Toggle blockquote"
-            >
-              <TipTapToolbarIcon file="quotes" />
-            </Button>
+              selected={editor.isActive("blockquote")}
+              ariaLabel={t("tiptap.toolbar.toggleBlockquote", {}, { default: "Toggle blockquote" })}
+            />
           </div>
-          <div
-            style={{
-              width: "1px",
-              background: "#D3E0E3",
-              height: "32px",
-              alignSelf: "center",
-              margin: "0 4px",
-            }}
-          />
+          <div className="toolbarDivider" />
           <div
             className="toolbarGroup"
             onMouseDown={(e) => {
@@ -892,16 +925,16 @@ export default function TipTapEditor({
             
             {/* Image: URL only when no board media scope (e.g. assignments) */}
             {!mediaLibraryId && (
-              <Button
-                icon
-                className="toolbarButton"
+              <TipTapToolbarButton
+                icon={<TipTapToolbarIcon file="imagePlus" />}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   const url = window.prompt(
                     t(
                       "tiptap.insertImagePrompt",
-                      "Enter image URL:",
+                      {},
+                      { default: "Enter image URL:" },
                     ),
                   );
                   if (url && editor.isEditable) {
@@ -909,78 +942,43 @@ export default function TipTapEditor({
                   }
                 }}
                 disabled={!editor.isEditable}
-                aria-label={t("tiptap.insertImageAria", "Insert image")}
-              >
-                <TipTapToolbarIcon file="imagePlus" />
-              </Button>
+                ariaLabel={t("tiptap.insertImageAria", {}, { default: "Insert image" })}
+              />
             )}
             {mediaLibraryId && (
-              <Button
-                className="toolbarButton"
+              <TipTapToolbarButton
+                icon={MEDIA_LIBRARY_ICON}
                 onClick={(e) => {
                   e.preventDefault();
                   e.stopPropagation();
                   setMediaLibraryModalOpen(true);
                 }}
                 disabled={!editor.isEditable}
-                aria-label={t(
+                ariaLabel={t(
                   "tiptap.mediaLibraryAria",
-                  "Open media library",
+                  {},
+                  { default: "Open media library" },
                 )}
-              >
-                {MEDIA_LIBRARY_ICON}
-              </Button>
+              />
             )}
-            <Dropdown
-              trigger={
-                <Button
-                  icon
-                  className="toolbarButton"
+            <DropdownMenu
+              ariaLabel={t("tiptap.toolbar.tableOptions", {}, { default: "Table options" })}
+              items={tableMenuItems}
+              onOpenChange={setToolbarMenuOpen}
+              renderTrigger={({ onClick, open, ariaLabel: triggerAriaLabel }) => (
+                <TipTapToolbarButton
+                  icon={<TipTapToolbarIcon file="table" />}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onClick();
+                  }}
                   disabled={!editor.isEditable}
-                  active={editor.isActive("table")}
-                  aria-label="Table options"
-                >
-                  <TipTapToolbarIcon file="table" />
-                </Button>
-              }
-              pointing
-              className="table-dropdown"
-              disabled={!editor.isEditable}
-            >
-              <Dropdown.Menu>
-                {tableOptions.map((option) => (
-                  <Dropdown.Item
-                    key={option.key}
-                    disabled={option.disabled}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      option.onClick();
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 10,
-                      }}
-                    >
-                      {option.iconSrc ? (
-                        <img
-                          src={option.iconSrc}
-                          alt=""
-                          width={18}
-                          height={18}
-                          style={{ flexShrink: 0 }}
-                          draggable={false}
-                        />
-                      ) : null}
-                      {option.text}
-                    </span>
-                  </Dropdown.Item>
-                ))}
-              </Dropdown.Menu>
-            </Dropdown>
+                  selected={open || editor.isActive("table")}
+                  ariaLabel={triggerAriaLabel}
+                />
+              )}
+            />
           </div>
         {renderSpecialButton()}
         </div>
@@ -995,54 +993,32 @@ export default function TipTapEditor({
     editor.chain().focus().run();
   };
 
+  // Reserve exactly the toolbar's height (it wraps on narrow editors) so the
+  // text never sits under it.
   useEffect(() => {
-    if (!floatingToolbarAutoOffset || !toolbarVisible) return;
-
-    const resolveToolbarTop = (width) => {
-      if (width <= TOOLBAR_WIDTH_BREAKPOINTS.narrowMax) {
-        return TOOLBAR_TOP_BY_WIDTH.narrow;
-      }
-      if (width <= TOOLBAR_WIDTH_BREAKPOINTS.mediumMax) {
-        return TOOLBAR_TOP_BY_WIDTH.medium;
-      }
-      return TOOLBAR_TOP_BY_WIDTH.wide;
-    };
-
-    const updateOffsetFromWidth = () => {
-      const hostWidth = editorHostRef.current?.getBoundingClientRect?.().width;
-      const width = hostWidth || window.innerWidth;
-      setComputedFloatingToolbarTop(resolveToolbarTop(width));
-    };
-
-    updateOffsetFromWidth();
-    window.addEventListener("resize", updateOffsetFromWidth);
-
-    return () => {
-      window.removeEventListener("resize", updateOffsetFromWidth);
-    };
-  }, [floatingToolbarAutoOffset, toolbarVisible]);
+    const toolbarEl = toolbarRef.current;
+    const hostEl = editorRef.current;
+    if (!toolbarEl || !hostEl || typeof ResizeObserver === "undefined") return undefined;
+    const sync = () =>
+      hostEl.style.setProperty("--tiptap-toolbar-height", `${toolbarEl.offsetHeight}px`);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(toolbarEl);
+    return () => observer.disconnect();
+  }, [editor, toolbarVisible, limitedToolbar]);
 
   return (
     <>
       <StyledTipTap
         ref={editorRef}
-        style={{
-          ...(floatingToolbarTop
-            ? { "--tiptap-floating-toolbar-top": floatingToolbarTop }
-            : {}),
-          ...(floatingToolbarAutoOffset && computedFloatingToolbarTop
-            ? {
-                "--tiptap-floating-toolbar-top": computedFloatingToolbarTop,
-              }
-            : {}),
-        }}
+        className={toolbarVisible ? "hasInlineToolbar" : undefined}
       >
         <div className="editorContainer">
           <div
-            ref={editorHostRef}
             className="tiptapEditorHost"
             onMouseDown={handleEditorHostMouseDown}
           >
+            {renderToolbar()}
             <EditorContent
               editor={editor}
               className="tiptapEditor"
@@ -1055,7 +1031,6 @@ export default function TipTapEditor({
               </div>
             ) : null}
           </div>
-          <Toolbar />
         </div>
       </StyledTipTap>
       {mediaLibraryId && (

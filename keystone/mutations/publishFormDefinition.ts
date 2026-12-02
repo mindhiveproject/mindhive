@@ -7,14 +7,18 @@
 // classNetwork) tuple — only one "live" version per scope at a time.
 //
 // Permission: canManageUsers OR canManageForms (organization scope), or
-// the class creator for a project_board-scoped template form.
+// class creator / Class.mentors / board collaborators for a
+// project_board-scoped class template form.
 //
 // Before flipping status, runs validateFormDefinition() — refuses to
 // publish a definition with broken field wiring (typo'd storageColumn,
 // missing options on a select, etc.). All errors surface together so
 // the admin can fix them in one pass.
 import { validateFormDefinition } from "./formValidation";
-import { canMutateFormDefinition } from "../access";
+import {
+  canMutateFormDefinition,
+  CLASS_TEMPLATE_BOARD_ACCESS_QUERY,
+} from "../access";
 
 async function publishFormDefinition(
   root: any,
@@ -37,7 +41,10 @@ async function publishFormDefinition(
     (p: any) => p.canManageUsers || p.canManageForms
   );
 
-  const target = await context.query.FormDefinition.findOne({
+  // Loaded as sudo so the board's class links are complete for the
+  // canMutateFormDefinition check below (a board collaborator outside the
+  // class could not read them). Writes below still run as the caller.
+  const target = await context.sudo().query.FormDefinition.findOne({
     where: { id },
     query: `
       id
@@ -50,10 +57,9 @@ async function publishFormDefinition(
         members { id }
       }
       classNetwork { id }
+      class { id creator { id } teachingTeam { id } mentors { id } }
       proposalBoard {
-        id
-        templateForClasses { creator { id } }
-        templatesForClass { creator { id } }
+        ${CLASS_TEMPLATE_BOARD_ACCESS_QUERY}
       }
       cards(orderBy: { order: asc }) {
         id
@@ -127,20 +133,23 @@ async function publishFormDefinition(
       status: { equals: "published" },
       id: { not: { equals: id } },
     },
-    query: "id organization { id } classNetwork { id } proposalBoard { id }",
+    query: "id organization { id } classNetwork { id } class { id } proposalBoard { id }",
   });
 
   const targetOrgId = target.organization?.id || null;
   const targetNetId = target.classNetwork?.id || null;
+  const targetClassId = target.class?.id || null;
   const targetBoardId = target.proposalBoard?.id || null;
 
   const toArchive = candidates.filter((c: any) => {
     const orgId = c.organization?.id || null;
     const netId = c.classNetwork?.id || null;
+    const klassId = c.class?.id || null;
     const boardId = c.proposalBoard?.id || null;
     return (
       orgId === targetOrgId &&
       netId === targetNetId &&
+      klassId === targetClassId &&
       boardId === targetBoardId
     );
   });

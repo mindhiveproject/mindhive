@@ -1,7 +1,38 @@
 {
+	"mainProject": {
+		"tooltipMember": "This is your main project for this class. It shows your teacher that this is the project you'll keep working on. Click to change this.",
+		"unsetTitle": "Remove as main project?",
+		"unsetConfirm": "Remove as main project",
+		"unsetExplanation": "This project will no longer be your main project. Until you choose another one, your teacher won't see which project you're focusing on in this class.",
+		"unsetShared": "This project is shared, so it will stop being the main project for everyone working on it.",
+		"setShared": "This project is shared, so it will become the main project for everyone working on it.",
+		"label": "Main project",
+		"setAsMain": "Set as main project",
+		"tooltip": "This is your main project for this class. It shows your teacher that this is the project you'll keep working on.",
+		"modalTitle": "Make this your main project?",
+		"explanation": "Your main project shows your teacher which project you'll keep working on in this class. You can have one main project per class.",
+		"replaces": "{{titles}} will no longer be your main project.",
+		"replacesShared": "{{titles}} will no longer be marked as main project.",
+		"secondMainWarning": "This is a main project, and {{names}} already has a main project in this class. If you add them, they will have two main projects, and their teacher will see both until one is removed as main project.",
+		"blockedByShared": "You can have one main project per class, and {{titles}} is already a main project in this class. It is shared with other students, so it is not changed automatically. Open it and remove it as main project first.",
+		"cancel": "Cancel",
+		"confirm": "Set as main project"
+	},
+	"studyOptions": {
+		"linkedStudy": "Linked study",
+		"changeLinkedClass": "Change linked class",
+		"linkedClassInfo": "Linking this study to a class shares it with that class: the class's teachers can follow and review it, and the class's settings (such as available data sources) apply to it. Removing the class takes the study out of that class.",
+		"unlink": "Unlink",
+		"unlinkStudy": "Unlink study from this board",
+		"unlinkStudyConfirm": "Unlink \"{{study}}\" from this board? The study and the board are kept; only the link between them is removed.",
+		"class": "Class",
+		"none": "None",
+		"change": "Change",
+		"classShort": "The class's teachers can follow and review this study."
+	},
 	"actionCard": {
 		"clickToSubmit": "Click to submit for {{title}}",
-		"customStep": "Review step",
+		"customStep": "Milestone",
 		"dataCollection": "Data Collection",
 		"deleteCardConfirmation": "Are you sure you want to delete this card? This action cannot be undone.",
 		"deleteConfirm": "Are you sure you want to delete this card? This action cannot be undone.",
@@ -99,11 +130,19 @@
 	"build-intro": "In this builder, you can create a new study, upload your own tasks, or use tasks from the library.",
 	"buildBlockFromScratch": "Select this option if you would prefer to build a block entirely from scratch.",
 	"builder": {
+		"studyTitle": "Study title",
+		"renameStudy": "Click to rename the study",
 		"addComment": "Add a comment",
 		"addStartingPoint": "Add starting point",
 		"lockedMessage": "This study has been submitted and cannot be edited. To make changes, please ask your teacher to un-submit the study.",
 		"studyBuilderLocked": "Study Builder Locked",
-		"undo": "Undo"
+		"undo": "Undo",
+		"actionsMenu": "Actions",
+		"openActionsMenu": "Open actions menu",
+		"closeActionsMenu": "Close actions menu",
+		"viewMorePeople": "View more",
+		"viewLessPeople": "View less",
+		"peopleManagedByTeacher": "Only the teaching team can add people to this study"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -124,6 +163,7 @@
 		"downloadAggregatedBy": "Download aggregated data {{by}}",
 		"downloadRaw": "Download raw data",
 		"noSubtitle": "no subtitle",
+		"preparing": "Preparing download…",
 		"selectTasks": "Select tasks or surveys",
 		"wait": "Wait ..."
 	},
@@ -142,6 +182,20 @@
 			"notStarted": "Not started"
 		}
 	},
+	"cardBuilder": {
+		"milestones": "Milestones",
+		"milestonesNone": "No milestones on the board yet",
+		"milestonesPlaceholder": "Add a milestone",
+		"milestonesText": "Students submit this card's content with these milestones. Only milestones on the board are listed.",
+		"studentTaskSelection": "Student task & survey selection",
+		"studentTaskSelectionOff": "Off",
+		"studentTaskSelectionOn": "Students can pick tasks and surveys",
+		"studentTaskSelectionSaving": "Saving…",
+		"studentTaskSelectionUpdating": "Updating student boards… This can take a minute.",
+		"studentTaskSelectionSaveError": "Couldn't save this setting. Please try again.",
+		"studentTaskSelectionPushError": "Saved on the template, but student boards weren't updated. Save the card to try again.",
+		"studentTaskSelectionText": "Let students pick tasks and surveys for their copy of this card, from the ones their class can use."
+	},
 	"cardNavigation": {
 		"back": "back",
 		"save": "Save"
@@ -152,8 +206,8 @@
 	},
 	"checklistTemplate": {
 		"completeCards": {
-			"description": "The text in your proposal cards will be aggregated and exported as a PDF file.",
-			"title": "Double check that all your proposal cards are complete"
+			"description": "The text in your cards will be aggregated and exported as a PDF file.",
+			"title": "Double check that all your cards are complete"
 		},
 		"exportPdf": {
 			"description": "Your reviewers will be viewing your proposal as a PDF. It is important to check over your proposal as a PDF before submitting. You will also want to make sure to save your PDF so you can refer back to your original proposal at any time.",
@@ -174,12 +228,19 @@
 	},
 	"cloneAndModify": "Clone & modify a {{taskType}}",
 	"closeButton": "Close",
+	"collaboration": {
+		"disabledLocked": "Live collaboration disabled, Study Builder locked",
+		"hereNow": "{{name}} · here now",
+		"reopenedCountdown": "Study reopened: live collaboration starts in {{seconds}}s",
+		"startNow": "Start now"
+	},
 	"codeExecution": {
 		"codeRunningMessage": "The code is running.",
 		"justOneSecondTitle": "Just one second",
 		"librariesLoadingMessage": "The data analysis libraries are loading."
 	},
 	"collect": {
+		"loadError": "The study's data could not be loaded. If you work on this study and see this message, please contact tech support at support.mindhive@nyu.edu.",
 		"noProjectFound": "No project found, please save your project first.",
 		"noStudyAttachedHeader": "🤷🏻 Your project has no Study attached to it.",
 		"noStudyAttachedMessage": "Let your teacher know so they can create one and associate it. If you need help, please contact tech support at support.mindhive@nyu.edu."
@@ -193,12 +254,14 @@
 		"close": "Close",
 		"linkedClass": "Linked class",
 		"noAuthor": "No Author",
+		"open": "Connect",
 		"projectBoardCollaborators": "Project board collaborators",
 		"projectCreator": "Project creator is {{username}}",
 		"projectTitle": "Project title",
 		"saveAndClose": "Save & Close",
 		"selectClass": "Select the class",
-		"studyAuthor": "Study author is {{username}}"
+		"studyAuthor": "Study author is {{username}}",
+		"title": "Connect"
 	},
 	"connectStudyModal": {
 		"adminInfo": "This information is visible only for ADMIN",
@@ -207,13 +270,16 @@
 		"linkedProjects": "Linked projects",
 		"linkedProjectsDescription": "Projects that share access to your study {{title}}",
 		"noAuthor": "No Author",
+		"open": "Connect",
 		"openInNewTab": "Open in a new tab",
 		"saveAndClose": "Save & Close",
 		"studyAuthor": "Study author is {{username}}",
-		"studyCollaborators": "Study collaborators"
+		"studyCollaborators": "Study collaborators",
+		"title": "Connect"
 	},
 	"consentSelector": {
-		"typeConsentProtocol": "Type consent protocol"
+		"typeConsentProtocol": "Type consent protocol",
+		"manageProtocols": "Manage consent protocols"
 	},
 	"createBlock": {
 		"currentlySelected": "Currently selected language: ",
@@ -228,6 +294,12 @@
 	},
 	"createdBy": "created by {{username}}",
 	"createNewBlock": "Create new block",
+	"projectCard": {
+		"typeLabel": "Project"
+	},
+	"studyCard": {
+		"typeLabel": "Study"
+	},
 	"createProposal": {
 		"copyStudyProposal": "Copy the study proposal",
 		"create": "Create",
@@ -241,6 +313,14 @@
 	},
 	"createStudyWithoutProject": "Create a study without a project",
 	"dataJournal": {
+		"collaborators": {
+			"title": "Journal collaborators",
+			"description": "Collaborators can see and edit this journal, even while it is private. You can add people from the study's team and from the project boards linked to it.",
+			"loading": "Loading…",
+			"empty": "No one else is on this study's or board's team yet.",
+			"save": "Save",
+			"saveError": "Could not save the collaborators."
+		},
 		"addComponent": "Component",
 		"addNotes": "Add Notes",
 		"code": {
@@ -257,7 +337,13 @@
 				"ariaLabel": "Choose dataset",
 				"label": "Dataset",
 				"optionFallback": "{{origin}} · {{idSuffix}}",
-				"placeholder": "Select a dataset"
+				"placeholder": "Select a dataset",
+				"missingTitle": "This component's dataset is no longer in the journal",
+				"missingBody": "Open the component and choose a dataset, or add its dataset back to the journal.",
+				"unassignedTitle": "No dataset chosen",
+				"unassignedBody": "Open the component and choose which dataset it reads.",
+				"missingHint": "The dataset this component used is no longer in the journal. Choose one to show it again.",
+				"unassignedHint": "Choose which dataset this component reads."
 			},
 			"delete": "Delete",
 			"deleteConfirm": "Are you sure you want to delete this component?",
@@ -282,29 +368,91 @@
 			"unsupportedType": "Unsupported component type: {{type}}",
 			"untitled": "Untitled"
 		},
+		"dataSourceGroup": "{{task}} · Data sources",
 		"datasetForm": {
 			"actions": {
 				"cancel": "Cancel",
 				"create": "Create dataset"
 			},
+			"blockers": {
+				"file": "Choose a CSV or JSON file to upload.",
+				"name": "Add a dataset name to continue.",
+				"noStudy": "This project has no linked study.",
+				"participants": "The number of participants must be a whole number from 1 to {{max}}.",
+				"source": "Choose a data source to continue.",
+				"studyLoading": "Loading the study flow…",
+				"variables": "Fix the settings of {{count}} variable(s) marked in red."
+			},
 			"dataSourceLabel": "Data source",
+			"errorUploadingFile": "Error uploading file:",
 			"errorCreatingDataset": "Error creating dataset:",
 			"errorLoadingStudy": "Error loading study:",
 			"loadingDataSources": "Loading data sources…",
 			"nameHelp": "You can rename this later from the dataset settings.",
 			"nameLabel": "Dataset name",
 			"namePlaceholder": "e.g. Pre-test responses, Spring 2026",
+			"simulated": {
+				"conditionProbability": "{{probability}}% of participants",
+				"emptyFlow": "This study has no blocks in its flow yet.",
+				"errors": {
+					"maxBelowMin": "The maximum must be greater than or equal to the minimum.",
+					"meanOutsideRange": "The mean must be between the minimum and the maximum.",
+					"negativeSd": "The standard deviation cannot be negative.",
+					"noIntegerInRange": "There is no whole number between the minimum and the maximum.",
+					"notNumber": "Every value must be a number."
+				},
+				"loading": "Loading study flow…",
+				"locked": "Locked",
+				"lockedHint": "Data collection was submitted, so the study design will not change.",
+				"modal": {
+					"apply": "Apply",
+					"applyToBlock": "Apply to all {{count}} variables in {{block}}",
+					"modeLabel": "Mode",
+					"previewStats": "Mean {{mean}} · SD {{sd}} · Lowest {{min}} · Highest {{max}}",
+					"previewTitle": "Preview of {{count}} draws",
+					"previewUnavailable": "Fix the values above to see a preview.",
+					"title": "How should {{name}} be simulated?"
+				},
+				"modeSettings": "Simulation mode",
+				"modeSettingsAria": "Simulation mode for {{name}}",
+				"modes": {
+					"integer": {
+						"description": "Whole numbers between the minimum and maximum, each equally likely — e.g. a 1–7 Likert item.",
+						"label": "Integer range (Likert, counts)",
+						"shortLabel": "Integer range"
+					},
+					"normal": {
+						"description": "Values cluster around the mean; about 68% fall within one standard deviation. Draws outside the minimum and maximum are redrawn.",
+						"label": "Normal distribution",
+						"shortLabel": "Normal"
+					},
+					"uniform": {
+						"description": "Every decimal value between the minimum and maximum is equally likely.",
+						"label": "Uniform",
+						"shortLabel": "Uniform"
+					}
+				},
+				"noVariables": "This block has no key variables to simulate.",
+				"optionDescription": "Generate a sham dataset showing what the current study could produce. Only testers can see it.",
+				"optionTitle": "Simulated",
+				"params": {
+					"max": "Maximum",
+					"mean": "Mean (μ)",
+					"min": "Minimum",
+					"sd": "SD (σ)"
+				},
+				"participants": "Number of participants",
+				"unlocked": "Not locked",
+				"unlockedHint": "The study design can still change; regenerate the simulated data if it does."
+			},
 			"study": {
 				"currentStudy": "Study: {{title}}",
 				"currentStudyMissing": "No study linked to this project",
 				"optionDisabled": "No study is linked to this project. Link a study to enable this option.",
-				"optionTitle": "Use data from the current study"
+				"optionTitle": "Use data from the current study",
+				"loading": "Loading the study…"
 			},
 			"subtitle": "Name your dataset and choose where the data should come from.",
-			"template": {
-				"optionDescription": "Choose a template dataset (coming soon).",
-				"optionTitle": "Copy from an existing dataset"
-			},
 			"title": "New dataset",
 			"upload": {
 				"fileHelp": "First row should contain column names.",
@@ -324,7 +472,8 @@
 				"saveAsCopy": "Save as copy…",
 				"saving": "Saving…",
 				"showAll": "",
-				"showAllVariables": "Show all variables"
+				"showAllVariables": "Show all variables",
+				"makeCopy": "Make a copy"
 			},
 			"addColumnModal": {
 				"aria": {
@@ -342,18 +491,63 @@
 					"firstVariable": "First variable",
 					"operation": "Operation",
 					"secondVariable": "Second variable",
-					"sourceVariable": "Select variable to copy",
-					"variablesForAverage": "Select variable(s)",
-					"variableToRecode": "Select variable to recode",
-					"variableToReverse": "Select variable to reverse"
+					"sourceVariable": "Variable to copy",
+					"variablesForAverage": "Variables to average",
+					"variableToRecode": "Variable to recode",
+					"variableToReverse": "Variable to reverse",
+					"newName": "New column name",
+					"maxValue": "Scale maximum",
+					"originalValue": "Original value",
+					"replacementValue": "New value",
+					"recodeValues": "Values",
+					"minValue": "Scale minimum",
+					"saveAs": "Save new values as"
 				},
 				"placeholders": {
 					"selectOperation": "Select operation",
 					"selectVariable": "Select variable",
-					"selectVariables": "Select variable(s)"
+					"selectVariables": "Select variable(s)",
+					"newName": "e.g. total_score",
+					"maxValue": "e.g. 5",
+					"minValue": "e.g. 1"
 				},
 				"submit": "Add column",
-				"title": "Add a column"
+				"title": "Add a column",
+				"descriptions": {
+					"copy": "Duplicate a column under a new name.",
+					"compute": "Combine columns with arithmetic or an average.",
+					"reverse": "Flip a scale so high scores become low.",
+					"recode": "Replace each value of a column with a new one."
+				},
+				"computeOperations": {
+					"add": "Addition (+)",
+					"subtract": "Subtraction (−)",
+					"multiply": "Multiplication (×)",
+					"divide": "Division (÷)",
+					"average": "Average (x̄)"
+				},
+				"hints": {
+					"average": "Empty or non-numeric cells are skipped. Results are rounded to 2 decimals.",
+					"recode": "Empty cells stay empty in the new column.",
+					"reversedName": "Creates a new column named {{name}}.",
+					"reverseScale": "New value = min + max − value. On a 1–5 scale: 1 → 5, 2 → 4.",
+					"saveAsText": "All new values are saved as text, e.g. \"3\".",
+					"saveAsNumberMixed": "{{count}} value(s) aren't numbers and will be saved as text.",
+					"saveAsNumber": "Numeric values are saved as numbers, e.g. 3."
+				},
+				"errors": {
+					"nameTaken": "A column with this name already exists.",
+					"reversedTaken": "A column named {{name}} already exists.",
+					"wholeNumber": "Enter a whole number.",
+					"minBelowMax": "Minimum must be lower than maximum."
+				},
+				"empty": {
+					"noValues": "This variable has no values to recode."
+				},
+				"saveAs": {
+					"number": "Numbers",
+					"text": "Text"
+				}
 			},
 			"alerts": {
 				"saveError": "There was an error: {{statusText}}",
@@ -376,15 +570,19 @@
 				"sharedWithCount": "Shared: {{count}}"
 			},
 			"operations": {
+				"compute": "Compute",
 				"computeNew": "Compute new variable",
 				"copyExisting": "Copy existing variable",
+				"recode": "Recode",
 				"recodeVariable": "Recode a variable",
+				"reverse": "Reverse",
 				"reverseScore": "Reverse score"
 			},
-			"readOnlyToolbarHint": "Open this journal from a workspace to edit or copy this dataset.",
+			"readOnlyToolbarHint": "Sign in to make your own copy of this dataset and edit it.",
 			"sections": {
 				"generalVariables": "General variables",
 				"originalVariables": "Original variables",
+				"otherTaskVariables": "Other task variables",
 				"taskVariables": "Task Variables",
 				"uploadedVariables": "Uploaded variables",
 				"userVariables": "User variables"
@@ -404,6 +602,11 @@
 				"originalNameInMenu": "Original name: {{field}}",
 				"rename": "Rename",
 				"renamePrompt": "Please enter new name:",
+				"renameTitle": "Rename variable",
+				"renameLabel": "New name",
+				"renameCancel": "Cancel",
+				"renameSave": "Save",
+				"renameTaken": "Another column already has this name.",
 				"showAria": "Show {{name}}"
 			},
 			"variablesSearch": {
@@ -414,12 +617,16 @@
 		},
 		"datasets": {
 			"addDataset": "Add dataset",
+			"cancel": "Cancel",
 			"copyConfirm": {
 				"confirm": "Save copy",
-				"message": "A new dataset you own will be created with your changes and linked to this journal. You can choose whether collaborators may edit the copy."
+				"nameLabel": "Name of your copy",
+				"unattachedMessage": "A copy of this dataset, including any changes you made, will be created. It is yours alone unless you share it with your team below. Next, you can add it to a journal."
 			},
 			"copyOnSave": {
-				"successAlert": "We made a copy you own. You're now editing the copy."
+				"successAlert": "We made a copy you own. You're now editing the copy.",
+				"errorAlert": "The copy could not be made: {{message}}",
+				"shareErrorAlert": "Your copy was made, but your team could not be added: {{message}}"
 			},
 			"copyTitlePrefix": "Copy of ",
 			"deleteConfirm": "Are you sure you want to delete this dataset?",
@@ -440,10 +647,15 @@
 				"workspaceLabel": "This workspace",
 				"workspaceTooltip": "This dataset is stored on the current project or study.",
 				"yourLibraryLabel": "Your dataset",
-				"yourLibraryTooltip": "You created this dataset, but it is not currently attached to this project or study. It appears here so you can find and reuse it."
+				"yourLibraryTooltip": "You created this dataset, but it is not currently attached to this project or study. It appears here so you can find and reuse it.",
+				"classSharedLabel": "Shared with your class",
+				"classSharedTooltip": "A teacher shared this dataset with a class you belong to."
 			},
 			"listIntro": "This list includes datasets stored on this workspace, datasets linked through journal parts, and your own datasets so you can reuse them.",
 			"loading": "Loading datasets…",
+			"loadingMore": "Loading…",
+			"showMore": "Show more",
+			"showingCount": "Showing {{shown}} of {{total}} datasets",
 			"meta": {
 				"byAuthor": "by {{author}}",
 				"byYou": "by you",
@@ -454,33 +666,39 @@
 			},
 			"originTooltip": "How this dataset was created.",
 			"renameDisabledNotOwner": "Only the creator of this dataset can rename it.",
+			"saveChanges": "Save changes",
+			"saving": "Saving…",
 			"scopes": {
+				"ariaLabel": "Filter datasets",
 				"classNetwork": "Class network",
 				"empty": {
 					"classNetwork": "No datasets from your class network for this project or study.",
 					"me": "No datasets available to you yet.",
-					"myClass": "No datasets from your classes yet.",
+					"myClass": "Your teacher hasn't shared any datasets with your class yet.",
 					"public": "No public datasets found.",
-					"sharedWithMe": "No datasets have been shared with you.",
+					"sharedWithMe": "No datasets from studies or projects you collaborate on yet.",
+					"simulated": "No simulated datasets yet.",
 					"uploaded": "No uploaded datasets yet."
 				},
+				"filterBy": "Filter by:",
 				"intro": {
-					"classNetwork": "Datasets on this project or study from classes in your class networks.",
-					"me": "All datasets you can see — uploaded, shared with you, from your class, class network, or public.",
-					"myClass": "Datasets linked to studies or projects in your classes.",
-					"public": "Datasets from public journal templates.",
-					"sharedWithMe": "Datasets others shared with you as a collaborator.",
+					"classNetwork": "Under construction (visible to testers only). Datasets on this project or study from classes in your class networks.",
+					"me": "All datasets you can see: your own, those from studies and projects you work on, those your teacher shared with your class, and public ones.",
+					"myClass": "Datasets your teacher shared with your class.",
+					"public": "Datasets anyone signed in can use.",
+					"sharedWithMe": "Datasets from studies and projects you collaborate on.",
+					"simulated": "Sham datasets generated from a study design. Only testers can see them.",
 					"uploaded": "Datasets you uploaded."
 				},
 				"me": "Me",
 				"myClass": "My class",
 				"public": "Public",
 				"sharedWithMe": "Shared with me",
+				"simulated": "Simulated",
 				"uploaded": "Uploaded"
 			},
 			"sharing": {
 				"allowEditingLabel": "Allow journal collaborators to edit this dataset",
-				"journalOnlyTooltip": "Collaborators from this journal’s study or project will be connected when you create the dataset.",
 				"roles": {
 					"projectAuthor": "Project author",
 					"projectCollaborator": "Project collaborator",
@@ -488,12 +706,83 @@
 					"studyCollaborator": "Study collaborator"
 				},
 				"rolesSeparator": ", ",
-				"summary": "This dataset will be shared with {{count}} people tied to this journal’s study or project.",
-				"summaryJournalOnly": "This dataset will be linked to your current journal; collaborators may be added automatically.",
+				"summary": "Everyone working on this study or project can see this dataset. {{count}} of them will be added as collaborators.",
 				"tooltipRow": "{{name}} — {{roles}}",
-				"whoTooltipAria": "Who will receive access"
+				"whoTooltipAria": "Who will receive access",
+				"shareWithTeamOnCopyLabel": "Add the people working on this study and board as collaborators"
 			},
-			"untitled": "Untitled Dataset"
+			"untitled": "Untitled Dataset",
+			"view": {
+				"empty": {
+					"generic": "There are no rows to display.",
+					"noneIncluded": "No participants are included in the analysis yet. Include them in Test & Collect, then return here.",
+					"title": "This dataset is empty"
+				},
+				"derived": {
+					"formulaNote": "Follows its formula, new rows included. Cells you type into keep your value.",
+					"frozenNote": "No longer updates: a column it uses was deleted. Its values stay as they are.",
+					"resetHint": "Click to undo your edit and go back to the value the formula gives.",
+					"resetToFormula": "Undo edit and restore the formula value",
+					"typedIn": "You edited this cell, so it no longer follows the column's formula.",
+					"noRecipeNote": "Frozen values: this column was added before formulas were saved, so it does not update for new participants or changed results."
+				},
+				"error": "Error: {{message}}",
+				"loading": "Loading dataset…",
+				"inclusion": {
+					"snapshot": "This copy is a snapshot: its rows are frozen as they were when it was made. Changes in Test & Collect do not reach it.",
+					"participants": "{{count}} participants",
+					"included": "{{count}} blocks included",
+					"excluded": "{{count}} not ticked",
+					"gaps": "{{count}} with missing blocks (shown as NA)",
+					"unfinished": "{{count}} ticked but unfinished (not counted)",
+					"hint": "A block counts as data when it is ticked in Test & Collect and sent its summary data."
+				}
+			},
+			"share": {
+				"button": "Share with class",
+				"title": "Share with your classes",
+				"intro": "Students and staff of the classes you tick can see “{{title}}” in their dataset library.",
+				"untitledClass": "Untitled class",
+				"cancel": "Cancel",
+				"save": "Save",
+				"saving": "Saving…",
+				"error": "Sharing could not be saved. Try again.",
+				"sharedCount_one": "Shared with 1 class",
+				"sharedCount_other": "Shared with {{count}} classes",
+				"sharedCount": "Shared with {{count}} classes",
+				"linkedClass": "linked to this study or project",
+				"studyWarningTitle": "You are sharing participant data",
+				"studyWarningAnswers": "Everyone in the classes you tick will see every included participant's answers to every task in this study.",
+				"studyWarningIds": "Participants appear under public ids, not names or emails, along with their class codes. Classmates may still recognise each other from their answers.",
+				"studyWarningCopies": "Students can download the data or save their own copy. Unsharing later does not remove those.",
+				"studyWarningConsent": "Only share if your participants' consent allows their data to be shown to these classes.",
+				"studyConfirm": "I understand these classes will see this participant data."
+			},
+			"audience": {
+				"privateLabel": "Only you",
+				"privateTooltip": "Only you can see this dataset. Edit it to add collaborators from your study and board team.",
+				"teamLabel": "Study & board team",
+				"teamTooltip": "Everyone working on this dataset's study and project board can see it.",
+				"collaboratorsLabel": "{{count}} collaborators",
+				"collaboratorsTooltip": "Its author and the collaborators they picked can see and edit this dataset.",
+				"collaboratorsLabel_one": "1 collaborator",
+				"collaboratorsLabel_other": "{{count}} collaborators"
+			},
+			"collaborators": {
+				"addWholeTeam": "Add the whole team",
+				"help": "Collaborators can see and edit this dataset. Only people working on its study or project board can be added.",
+				"loading": "Loading the team…",
+				"noTeam": "This dataset is not linked to a study or project board, so it stays private to you.",
+				"notOnTeam": "(no longer on the team)",
+				"title": "Collaborators",
+				"noOneElse": "Nobody else works on this dataset's study or project board yet, so there is no one to add."
+			}
+		},
+		"dataNotice": {
+			"noRows": "This dataset has no rows to analyze. Check the dataset's filters, or wait until data has been collected.",
+			"sdNeedsTwoValues": "(needs at least 2 values)",
+			"summaryNoValues": "None of the selected columns has values to summarize. Check that they contain numbers (for a quantitative summary) and that the dataset's filters keep some rows.",
+			"testNoVariation": "This test can't be computed with this data: the values don't vary (for example, every value in a group or variable is the same). The test needs some variation to compare."
 		},
 		"export": {
 			"button": "Export canva to PDF",
@@ -752,6 +1041,7 @@
 					"fallbackNumberOfConditions": "number of"
 				},
 				"common": {
+					"searchOrTypeVariable": "Search or type your own",
 					"help": {
 						"ariaLabel": "Resources and help",
 						"resourcesIntro": "Use the buttons below to open a reference in a new tab when a link is available."
@@ -830,9 +1120,11 @@
 			"addComponent": "Component",
 			"addComponentAria": "Add a component to this workspace",
 			"addJournal": "Journal",
+			"addJournalAria": "Add a new journal",
 			"addJournalScratch": "Create a journal from scratch",
 			"addJournalTemplate": "Add a journal template",
 			"addWorkspace": "Add workspace",
+			"addWorkspaceAria": "Add a workspace to this journal",
 			"addWorkspaceDropdown": "Workspace",
 			"addWorkspaceError": "Error adding workspace",
 			"addWorkspaceLoading": "Adding…",
@@ -889,6 +1181,20 @@
 			"journalMore": "Journal options",
 			"lastUpdatedAt": "Last updated: {{date}}",
 			"manageDatasets": "Manage datasets",
+			"makePrivate": "Make private",
+			"privateChip": "Private",
+			"privateChipNamesMore": "{{names}} +{{count}}",
+			"privateChipSharedByTeacher": "Shared by teacher with {{names}}",
+			"privateChipAlsoShared": "Also shared with {{names}}",
+			"privateChipTooltipSharedByTeacher": "Only you and the teaching team can see this journal. Your teacher also shared it with {{names}}.",
+			"privateChipTooltipYouAndOthers": "The teaching team shared it with you and {{names}}.",
+			"privateChipTooltipYou": "The teaching team shared it with you.",
+			"privateChipTooltip": "Only its author and the teaching team can see this journal.",
+			"privateChipTooltipAuthor": "{{name}} made this journal private. Only they and the teaching team can see it.",
+			"shareWithTeam": "Share with my team",
+			"shareDisabledHint": "Your teacher hasn't turned on sharing journals.",
+			"manageCollaborators": "Collaborators",
+			"privateChipCollaborators": "Collaborators: {{names}}.",
 			"noDataSources": "No data sources",
 			"noJournalsYet": "It looks like you still don't have any data journals!",
 			"openComponentEditor": "Edit {{title}} on canvas",
@@ -907,7 +1213,11 @@
 				"newCollectionTitle": "Unnamed journal collection",
 				"queryError": "Error loading templates: {{message}}",
 				"title": "Choose a journal template",
-				"useTemplate": "Use template"
+				"useTemplate": "Use template",
+				"liveDataBlocked": "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used.",
+				"shareError": "Your journal was made, but your team could not be added to its datasets: {{message}}",
+				"shareWithTeamLabel": "Add the people working on this study and board as collaborators on the copied datasets",
+				"unreachableDataBlocked": "Uses a dataset you don't have access to, so it can't be copied."
 			},
 			"workspaceMore": "Workspace options"
 		},
@@ -1128,6 +1438,23 @@
 		"workspaceArea": {
 			"error": "Could not load workspace: {{message}}",
 			"loading": "Loading workspace…"
+		},
+		"attachDataset": {
+			"title": "Add this dataset to a journal?",
+			"intro": "“{{title}}” is saved. Add it to a journal to analyze it there, or leave it unattached: you can add it from a journal's data sources later.",
+			"groupLabel": "Journal",
+			"newJournal": "A new journal",
+			"newJournalName": "Journal name",
+			"untitledJournal": "Unnamed journal",
+			"loading": "Loading journals…",
+			"skip": "Leave unattached",
+			"attach": "Add to journal",
+			"createAndAttach": "Create journal and add",
+			"error": "The dataset could not be attached. It is saved, unattached."
+		},
+		"topNav": {
+			"tidy": "Tidy",
+			"tidyHint": "Move components up to remove empty space"
 		}
 	},
 	"dataJournals": "Journals",
@@ -1146,7 +1473,77 @@
 			"reviewed": "Reviewed",
 			"submittedAsProposal": "Submitted as Proposal",
 			"working": "Work in progress"
-		}
+		},
+		"noSummaryHint": "No summary data: this block is not counted, even if ticked."
+	},
+	"dataSources": {
+		"canvas": {
+			"recordingMany": "Recording · {{count}} devices",
+			"recordingOne": "Recording · {{name}}"
+		},
+		"favoriteAddLabel": "Add to favorites",
+		"favoriteRemoveLabel": "Remove from favorites",
+		"linkLabel": "Link",
+		"linkedLabel": "Linked",
+		"linkedList": "Linked: {{names}}",
+		"linkModal": {
+			"catalogEmpty": "No data sources match your search.",
+			"catalogHeading": "All Data Sources",
+			"close": "Close",
+			"continue": "Continue",
+			"description": "Add external data sources to collect physiological data while a study is happening.",
+			"filterAuthorship": "Created by",
+			"filterMine": "Created by you",
+			"filterModality": "Modality",
+			"filterOfficial": "Created by MindHive",
+			"filterShowOutputs": "Show Outputs",
+			"linkedHeading": "Linked Data Sources",
+			"noneLinkedYet": "You haven't linked any data sources yet.",
+			"searchPlaceholder": "Search for data sources",
+			"title": "Link a Data Source",
+			"warning": "Proceed only if you know what you're doing or if you need external data sources in your study."
+		},
+		"more": "More",
+		"needed": {
+			"heading": "Visuals in this study need these devices",
+			"linkAll": "Link all"
+		},
+		"panelEmpty": "No data sources linked to this study yet.",
+		"panelSubtitle": "This study collects data from external devices",
+		"panelTitle": "External data sources",
+		"topBarButton": "External datasource",
+		"settings": {
+			"close": "Close",
+			"confirmUnlink": "Unlink this data source from the study?",
+			"copyAndEdit": "Copy & Edit",
+			"editNotice": "To change how the data is aggregated, add more inputs, or add more analysis steps, you must edit this block.",
+			"general": "General",
+			"goToStudyFlow": "Go to Study Flow",
+			"linkedBlocksHint": "Change which blocks this data source is linked to from the Study Flow.",
+			"notFound": "This data source is no longer linked to the study.",
+			"outputs": "Outputs",
+			"outputsHint": "Review the outputs of the device and filter out the ones you won't be using.",
+			"connection": "Connection",
+			"connectionHint": "Where this study's devices are reached. Their outputs appear once a device connects.",
+			"lslAddressHint": "The LSL relay's address, on the participant's computer.",
+			"remoteUrlHint": "The WebSocket address the streams are sent from.",
+			"linkSerial": "USB cable (serial)",
+			"linkBluetooth": "Bluetooth",
+			"recordParticipantData": "Record participant data",
+			"recordParticipantDataHint": "Save the device's output as part of your dataset.",
+			"streamToNextBlock": "Stream the output to the next block",
+			"streamToNextBlockHint": "After calculating aggregate data, stream the output to the next block",
+			"title": "{{title}} Settings",
+			"viewSignal": "Allow participants to view the signal",
+			"viewSignalHint": "View the raw signal during participation."
+		},
+		"settingsLabel": "Settings",
+		"tab": "Data source",
+		"unlinkLabel": "Unlink"
+	},
+	"dataUpload": {
+		"chooseDataFile": "Choose the data file",
+		"useStudyData": "Use study data"
 	},
 	"dataUsage": {
 		"and": "and",
@@ -1194,31 +1591,63 @@
 	"developA": "Develop a {{develop}}",
 	"developHeaderDescription": "Create, edit, and manage your studies, tasks, and surveys here.",
 	"developNew": "Develop new",
+	"developNewMenu": {
+		"block": "Block",
+		"study": "Study",
+		"survey": "Survey",
+		"task": "Task",
+		"visual": "Visual"
+	},
 	"developProjects": {
 		"activeProjects": "Active projects",
 		"allProjects": "All projects",
 		"archivedProjects": "Archived projects",
 		"classFilterPlaceholder": "Select classes",
+		"empty": "No projects to show.",
+		"loading": "Loading your projects…",
 		"filterByClass": "Filter by class",
 		"filterByStatus": "Filter by status",
 		"unnamedClass": "Class"
 	},
+	"developSections": "Develop sections",
 	"developStudies": {
 		"classFilterPlaceholder": "Select classes",
+		"empty": "No studies to show.",
+		"loading": "Loading your studies…",
 		"filterByClass": "Filter by class",
 		"filterByStatus": "Filter by status",
 		"unnamedClass": "Class"
+	},
+	"developTasks": {
+		"emptyBlock": "No blocks to show.",
+		"emptySurvey": "No surveys to show.",
+		"emptyTask": "No tasks to show.",
+		"filterCreatedByMe": "Created by me",
+		"filterFavorited": "Favorited",
+		"filterPublic": "Public",
+		"loading": "Loading…",
+		"tabBlocks": "Blocks",
+		"tabSurveys": "Surveys",
+		"tabTasks": "Tasks",
+		"filterSharedWithMe": "Shared with me"
 	},
 	"duplicateEditBlock": "Duplicate and edit a pre-existing MindHive block and its parameters.",
 	"duplicateEditSurvey": "Duplicate and edit a pre-existing MindHive survey and its parameters.",
 	"duration": "Duration",
 	"durationHelp": "Approximately how long will it take for someone to complete the {{taskType}}?",
+	"originalTask": {
+		"pageNotice": "This is your original task template. Other people's studies run their own copy, so your changes here don't reach them. Blocks in your own studies that still use the original will update."
+	},
 	"engine": {
 		"copy": "COPY",
+		"copyFailed": "This block could not get its own copy of the task. Remove it and add it again.",
 		"cycleLinkPrevented": "This connection would create a circular flow with no valid end. Choose a different path so the study can finish.",
 		"cycleLinkPreventedTitle": "Circular flow not allowed",
+		"duplicate": "Duplicate block",
+		"duplicateFailed": "This block could not be duplicated. Please try again.",
 		"save": "Save",
 		"saveFailed": "The study could not be saved: {{message}}. Please check your connection and try again.",
+		"saveVersion": "Save version",
 		"studyLocked": "The study has been locked"
 	},
 	"externalDataWarning": "The data will not be saved to the MH database",
@@ -1231,6 +1660,7 @@
 		"condition": "Condition",
 		"consent": "Consent",
 		"duration": "Duration",
+		"loadingParticipants": "Loading participant data…",
 		"numberCompleted": "Number Completed",
 		"open": "Open",
 		"publicId": "Public Id",
@@ -1239,8 +1669,18 @@
 		"studyStatus": "Study Status"
 	},
 	"header": {
+		"clickToRename": "Click to rename the project",
+		"addPeople": "Add people",
+		"noCollaboratorsYet": "No collaborators yet.",
 		"addCollaborator": "Add collaborator",
 		"allDataOneFile": "All data in one file",
+		"downloadData": "Download data",
+		"downloadLoading": "Loading the study's data…",
+		"downloadNoCompleted": "Participants have started your study, but none has completed a task yet. Downloads appear once a task is completed.",
+		"downloadNoData": "No data yet. Data appears here once participants take part in your study. Share the study link to invite them.",
+		"downloadNoTasks": "Your study has no tasks or surveys yet. Add them in the Study builder to download their data separately.",
+		"downloadNoneIncluded": "None of the completed data is included in analysis yet. Tick the Analysis box for the participants you want to include in the table below, and the downloads will appear here.",
+		"downloadSelectTasks": "Select one or more tasks or surveys above to download their data.",
 		"allowAddingCards": "Allow adding new cards",
 		"allowAddingSections": "Allow adding new sections",
 		"allowMovingCards": "Allow moving cards",
@@ -1249,8 +1689,10 @@
 		"classTemplateReadOnly": "Class template (used by class board)",
 		"collaborators": "Collaborators",
 		"copyLink": "Copy study link",
+		"copyLinkAria": "Copy study link to clipboard",
 		"createYourStudyProposal": "Create your study proposal here to begin your research journey ",
 		"descriptionPlaceholder": "Enter project board description",
+		"editTitle": "Edit title",
 		"error": "Error",
 		"linkCopied": "The link is copied",
 		"linked": "Linked",
@@ -1269,6 +1711,8 @@
 		"testStudy": "Test your study",
 		"titlePlaceholder": "Enter project board title",
 		"unlinked": "No study linked",
+		"studyLinked": "Linked",
+		"openStudyBuilder": "Open the Study builder",
 		"updateCollaboratorsFailed": "Failed to update collaborators. Please try again.",
 		"userNoClasses": "You are not associated with any classes."
 	},
@@ -1296,15 +1740,60 @@
 		"status": "Status"
 	},
 	"inner": {
+		"addMilestoneToBoard": "Add to board",
+		"addMilestoneToBoardAria": "Add {{title}} to the board",
+		"addMilestoneToBoardFailed": "Failed to add the milestone to the board.",
 		"addSection": "Add section",
+		"addingMilestoneToBoard": "Adding…",
+		"associateCardsFailed": "Failed to update review step cards.",
+		"associateCardsPlaceholder": "Choose a review step",
+		"associateCardsSaving": "Saving…",
+		"associateCardsUnsavedLeave": "You have unsaved card changes for this review step. Leave anyway and discard them?",
+		"associateCardsUnsavedSwitch": "You have unsaved card changes for this review step. Switch anyway and discard them?",
+		"cancel": "Cancel",
+		"close": "Close",
+		"deleteItems": "Remove items",
+		"deleteItemsConfirmBody": "Permanently delete {{count}} <0>board item(s)</0>? This cannot be undone.",
+		"deleteItemsConfirmCardsOnlyNote": "The <0>sections</0> these items belong to will remain on the board.",
+		"deleteItemsConfirmMixedBody": "Permanently delete {{sectionCount}} <0>section(s)</0> (and all items in them) and {{cardCount}} additional <1>board item(s)</1>? Empty sections for individually removed items will remain. This cannot be undone.",
+		"deleteItemsConfirmSectionsBody": "Permanently delete {{sectionCount}} <0>section(s)</0> and all items in them? This cannot be undone.",
+		"deleteItemsConfirmTitle": "Remove items",
+		"deleteItemsFailed": "Failed to delete items.",
+		"deleteMilestones": "Delete milestones",
+		"deleteMilestonesBody": "the same, and the milestones are deleted too.",
+		"deleteMilestonesCustomNote": "<0>Custom milestones</0> are deleted. The <1>review forms you created for them</1> are kept but become unavailable on this board, and past student submissions or reviews may no longer have a matching milestone.",
+		"deleteMilestonesDefaultNote": "MindHive default milestones are shared with other boards, so they can't be deleted and stay available to add back.",
+		"editAddedMilestone": "Edit milestone",
+		"firstSectionTitle": "Column 1",
+		"linkCardsToAddedMilestone": "Link cards",
+		"linkMilestoneToCards": "Link a milestone to cards",
+		"milestoneAddedToBoard": "{{title}} added to the board.",
+		"milestonesNotOnBoard": "Not on the board",
 		"newSection": "New section",
-		"sectionTitlePlaceholder": "Enter section title"
+		"removeItemsCardsHeading": "Cards and sections",
+		"removeItemsDelete": "Delete",
+		"removeItemsDeleted": "✓ Deleted",
+		"removeItemsMilestonesHeading": "Milestones",
+		"removeItemsMilestonesInSectionsNote": "Milestone cards inside these sections go with them, and cards are unlinked from those milestones. You can still delete the milestones below.",
+		"removeItemsRemovedFromBoard": "✓ Removed from the board",
+		"removeMilestonesFromBoard": "Remove from board",
+		"removeMilestonesFromBoardBody": "the milestone cards leave the board and every card is unlinked from these milestones. The milestones are kept, and you can put them back from \"Link a milestone to cards\" → \"Add to board\".",
+		"save": "Save",
+		"sectionTitlePlaceholder": "Enter section title",
+		"selectItem": "Select item",
+		"selectSection": "Select section"
 	},
 	"interests": "Interests",
 	"introductionVideo": "Introduction video",
 	"link": "Link",
 	"linkClass": {
-		"doNotConnectClass": "Do not connect to class"
+		"notLinked": "Not linked to a class",
+		"doNotConnectClass": "Do not connect to class",
+		"lockedMain": "This is a main project in {{title}}, so it cannot be moved to another class. You can have one main project per class. To move it, remove it as main project first, or ask the support team for help.",
+		"lockedSubmitted": "This project has work that was submitted or reviewed in {{title}}, so it cannot be moved to another class. If it is in the wrong class, the support team can help.",
+		"firstLinkNotice": "Check that this is the right class. Its teacher will see this project, and you can have one main project per class. Once this is your main project or you have submitted work, it can no longer be moved to another class.",
+		"moveNotice": "This takes the project out of {{title}}: its teacher will no longer see it. It can only move to a class that uses the same project board.",
+		"staffMoveNotice": "This takes the project out of {{title}}. If it is a main project, it will stop being one."
 	},
 	"main": {
 		"errorLoadingStudy": "Error loading study: {{errorMessage}}",
@@ -1313,13 +1802,27 @@
 		"projectChat": "Project chat"
 	},
 	"mainCard": {
+		"studentTasks": {
+			"description": "Pick the tasks and surveys you plan to use for this part of your project.",
+			"favoriteAdd": "Add to favorites",
+			"favoriteRemove": "Remove from favorites",
+			"favoritesGroup": "Your favorites",
+			"placeholder": "Add a task or survey",
+			"surveysGroup": "Surveys",
+			"tasksGroup": "Tasks",
+			"title": "Your tasks & surveys"
+		},
+		"leaveWithFailedSave": "Some changes could not be saved. Leave anyway?",
 		"askToClose": "Ask the user to close the card or wait until the card is released.",
 		"assignedTo": "Assigned to",
 		"cardWillBeReleased": "The card will be released",
 		"chooseReviewStep": "Choose which step of the peer review a card should go in",
 		"comments": "Comments",
+		"milestones": "Milestones",
 		"commentsPlaceholder": "Add your comment here...",
 		"expandOriginalEntry": "Expand to see your original entry",
+		"originalEntry": "Your original entry",
+		"previousEntries": "Your previous entries",
 		"forTeacherAndCollaborators": "For my teacher and project collaborators only",
 		"instructions": "Instructions",
 		"lockedMessage": "The card is currently being edited by",
@@ -1357,12 +1860,14 @@
 	"modal": {
 		"addCondition": "Add condition",
 		"back": "←",
+		"conditionDefault": "Condition {{number}}",
 		"delete": "Delete",
 		"id": "ID",
-		"name": "Name",
-		"participants": "Participants",
+		"name": "Condition name",
+		"noneAssigned": "None yet",
+		"participants": "Assigned",
 		"probability": "Probability (0 - 100%)",
-		"removeCondition": "Remove condition",
+		"removeCondition": "Remove",
 		"update": "Update"
 	},
 	"my-studies": "My studies",
@@ -1371,9 +1876,20 @@
 	"myStudies": "My studies",
 	"mySurveys": "My surveys",
 	"myTasks": "My tasks",
+	"myVisuals": "Visuals",
 	"navigation": {
 		"back": "back",
+		"chat": "Chat",
 		"cloneSavePrompt": "Change the study name and click the Save button",
+		"goBack": "Go back",
+		"lastSaved": "Saved {{time}}",
+		"retrySave": "Retry",
+		"saveFailed": "Couldn't save",
+		"savedRecently": "Saved recently",
+		"saving": "Saving…",
+		"versionSaved": "Version saved",
+		"versionUnchanged": "No changes since the last version",
+		"settings": "Settings",
 		"enoughComments": "Enough comments? Let reviewers know",
 		"enoughParticipants": "Enough participants?",
 		"lockFeedback": "Lock Feedback",
@@ -1404,12 +1920,16 @@
 		"nameYourStudy": "Name your study",
 		"noTemplatesSubtitle": "To start a project, you need a project board template. Your teacher may not have allowed any templates to be copied in your classes.",
 		"noTemplatesTitle": "There are no project board templates available",
+		"publicTemplateWarningBody": "This board is not connected to a teacher-assigned class template. You can still attach it to a class for collaborators and context, but it will not use your class's template settings.",
+		"publicTemplateWarningTitle": "Not a class template",
 		"selectClass": "Select the class",
 		"selectTemplate": "Select template",
 		"selectTemplateAlert": "Please choose the proposal template",
 		"selectTemplateHelp": "Choose a project board template your teacher has made available to copy.",
+		"selectTemplateHelpPublic": "No class templates are available. Choose a platform public template instead. The new board will not be connected to a teacher-assigned class template.",
 		"templateClassLabel": "Class: {{className}}",
 		"templateOptionLabel": "{{templateName}} — {{className}}",
+		"templatePublicLabel": "Platform public template",
 		"untitledProject": "Untitled Project",
 		"untitledStudy": "Untitled Study"
 	},
@@ -1420,14 +1940,22 @@
 	"onlyTeachersMentorsAssignCards": "Students cannot assign others to their cards themselves",
 	"overview": {
 		"actions": "Actions",
-		"copy": "Copy",
-		"createNewProposal": "Create a new proposal",
+		"createProjectBoard": "Create project board",
+		"createNewProposal": "Create a new board",
 		"dateCreated": "Date created",
 		"delete": "Delete",
+		"noBoardYet": "You haven't created a project board yet. Once you create a project board, it will appear here.",
+		"noClassTemplate": "You cannot create a project board yet, because your class does not have a project board associated with it. If you think this is an error, please check with your teacher.",
+		"connectStudyToClass": "Connect this study to a class to create a project board.",
+		"connectToClass": "Connect to class",
+		"confirmMain": "Are you sure you want to make this proposal the main one?",
+		"mainBoard": "Main",
+		"moreActions": "More actions",
 		"notSubmitted": "Not submitted",
 		"open": "Open",
 		"proposalName": "Proposal name",
 		"selectAsMain": "Select as main",
+		"favoriteRequiredForTeacher": "There must always be a proposal selected as favorite for the teacher to see.",
 		"status": "Status",
 		"submitted": "Submitted",
 		"zeroState1": "You haven't created any proposals yet.",
@@ -1447,6 +1975,8 @@
 		"askDataUsage": "Ask students a data usage question after the task",
 		"getFromTemplate": "Get parameters from the template",
 		"noParameters": "The template does not contain any parameters.",
+		"paramExample": "Example: {{example}}",
+		"paramName": "Name: {{name}}",
 		"participationSettings": "Participation settings",
 		"subtitle": "Subtitle",
 		"taskParameters": "Task parameters",
@@ -1477,6 +2007,8 @@
 	},
 	"participantPage": "Participant Page",
 	"participantPageMain": {
+		"settingsTitle": "Participant page settings",
+		"slugTaken": "This study URL is already taken",
 		"cloneOf": "Clone of",
 		"noStudyHeader": "🤷🏻 Your project has no Study attached to it.",
 		"noStudyMessage": "Let your teacher know so they can create one and associate it. If you need help, please contact tech support at support.mindhive@nyu.edu.",
@@ -1503,10 +2035,21 @@
 	},
 	"participate": "Participate",
 	"participateAsGuest": "Participate as a guest",
+	"studyClosedForParticipation": "This study has been closed for participation by the researcher.",
+	"partSettings": {
+		"closeWithoutSaving": "Close without saving",
+		"saveAndClose": "Save & Close"
+	},
 	"pleaseLogin": "Please first log in!",
+	"pleaseLoginLink": "Log in to continue",
 	"preview": {
+		"timePlaceholder": "e.g. 15 minutes",
 		"description": "Description",
 		"timeToComplete": "Time to complete",
+		"rename": "Rename",
+		"renameCancel": "Cancel",
+		"renameNotice": "Renaming changes the title participants and collaborators see. It is saved as soon as you click Save title.",
+		"renameSave": "Save title",
 		"title": "Title",
 		"updateStudyImage": "Update study image",
 		"uploadPreview": "Upload preview",
@@ -1523,6 +2066,9 @@
 		"connectStudy": "Connect Study",
 		"connectToStudy": "Connect to a Study",
 		"connectToStudyDescription": "Link this project to an existing study or create a new one",
+		"searchStudyOptions": "Search by study, board, class or username",
+		"linkedToThisBoard": "Linked to this board",
+		"untitledBoard": "Untitled board",
 		"createAndConnect": "Create & Connect",
 		"createNewStudy": "Create New Study",
 		"delete": "Delete Project",
@@ -1532,8 +2078,11 @@
 		"giveProjectNameFirst": "Give the project a name first",
 		"noStudyConnected": "No study connected",
 		"selectExistingStudy": "Select Existing Study",
+		"selectOwnedStudyForProject": "You can select another study you own to associate with {{title}}.",
 		"selectStudyFirst": "Select the study first",
 		"study": "Study:",
+		"studyNotLinkedToClassBody": "This project board is not connected to a class. The study you create will not be linked to a class either. You can still create and connect a study.",
+		"studyNotLinkedToClassTitle": "Not connected to a class",
 		"typeDeleteAlert": "Please type DELETE to delete your project",
 		"typeDeleteToConfirm": "Type \"DELETE\" to confirm"
 	},
@@ -1552,12 +2101,12 @@
 		"boardTypeMindHive": "",
 		"boardTypeYouQuantified": "",
 		"classTemplateLabel": "This board is a class template",
-		"copy": "Copy",
 		"create": "Create a new proposal",
 		"dateCreated": "Date created",
 		"delete": "Delete",
 		"editingClassProjectTemplateSubtitle": "Decide how you want to propagate changes from this Project board to your student's copies.",
 		"editingClassProjectTemplateTitle": "Editing Class Project Template",
+		"editTitle": "Edit board title",
 		"expandCollapseTemplateBanner": "Expand or minimize template section",
 		"makeTemplate": "Make this project board a public template",
 		"name": "Proposal name",
@@ -1569,6 +2118,7 @@
 		"saveAndUpdateStudentBoards": "Save & Update student boards",
 		"saveAndUpdateStudentBoardsHelp": "Will update: section names and order, card titles and positions, linked assignments/resources/tasks/studies. Will NOT change: students' own written answers, comments, and submissions.",
 		"saving": "Saving",
+		"scrollColumnsRight": "Scroll columns to the right",
 		"sectionTitlePlaceholder": "Enter section title",
 		"selectAsMain": "Select as main",
 		"status": "Status",
@@ -1600,6 +2150,8 @@
 		"comments": "Comments",
 		"completeAllBeforeSubmit": "Please make sure all cards listed below are marked as \"completed\" before you submit.",
 		"completeAllRequired": "Please complete all required cards before submitting your proposal for feedback.",
+		"feedbackFormModalClose": "Close",
+		"feedbackFormModalTitle": "Feedback form attached to this milestone",
 		"feedbackCenterPreview": "This is how your proposal will appear in the Feedback Center",
 		"lockedForFeedback": "The proposal was locked for feedback",
 		"notStarted": "Not started",
@@ -1611,7 +2163,8 @@
 		"submitForFeedbackIntro": "Once you submit your proposal for feedback:",
 		"submitForTitle": "Submit your proposal for {{name}}",
 		"submittedForReview": "The proposal was submitted for review",
-		"unlockedForFeedback": "The proposal was unlocked for feedback"
+		"unlockedForFeedback": "The proposal was unlocked for feedback",
+		"viewAttachedFeedbackForm": "View feedback form attached to this milestone."
 	},
 	"proposalBoard": {
 		"allowAddingCards": "Allow adding new cards",
@@ -1627,17 +2180,39 @@
 		"titlePlaceholder": "Enter project board title"
 	},
 	"proposalPage": {
+		"untitledBoard": "Project board",
+		"downloadPdf": "Download PDF",
+		"closePdf": "Close",
+		"pdfIndex": "Index",
+		"pdfTasksAndSurveys": "Selected tasks & surveys",
+		"pdfTypeTask": "Task",
+		"pdfTypeSurvey": "Survey",
+		"pdfTypeBlock": "Block",
+		"pdfStudyUrl": "Study URL",
+		"pdfGeneratedOn": "Generated on {{date}}",
+		"pdfEmpty": "No cards match the selected filters, or no card is marked to be included in the report.",
 		"confirmLeaveListView": "Do you want to leave the list view and go back to the board? Your unsaved changes will be lost.",
 		"download": "Download",
 		"downloadTooltip": "Download content is based on the status and review step filters selected below.",
 		"preview": "Preview",
 		"previewInfo": "Content from cards marked as \"complete\" in edit mode will appear here, in preview mode, displaying what your reviewers will see.",
-		"submittedLocked": "The proposal has been submitted and locked 🔒",
+		"submittedLocked": "The proposal has been submitted and locked",
 		"viewBoard": "Board View",
-		"viewFlattenBoard": "List View"
+		"viewFlattenBoard": "List View",
+		"viewBoardShort": "Board",
+		"viewListShort": "List"
 	},
 	"proposalPDF": {
+		"autosave": {
+			"beingEditedBy": "Being edited by {{names}}",
+			"connecting": "Connecting…",
+			"failed": "Not saved",
+			"retry": "Retry",
+			"saved": "Saved",
+			"saving": "Saving…"
+		},
 		"filters": {
+			"milestones": "Filter by milestone",
 			"assignedTo": {
 				"disable": "Disable assigning students to cards",
 				"disableStudentsAssign": "Restrict to teachers and mentors",
@@ -1648,11 +2223,18 @@
 			"emptyState": "No cards match the selected filters. Please adjust your status, review step, or assigned filters to see cards.",
 			"reviewSteps": "Review Steps",
 			"title": "Filter by"
+		},
+		"studentTasks": {
+			"linkedByTeacher": "Linked by your teacher: {{tasks}}"
 		}
 	},
 	"proposalSelector": {
 		"linkToProposal": "Link to proposal",
 		"selectCard": "Select card"
+	},
+	"proposalTemplates": {
+		"create": "Create proposal template",
+		"myTemplates": "My proposal templates"
 	},
 	"resource": "Resource",
 	"resources": "Resources",
@@ -1663,35 +2245,69 @@
 		"closedForParticipation": "Closed for Participation",
 		"collectingData": "COLLECTING DATA",
 		"collectingDataMenu": "Collecting data",
+		"loadingStudies": "Loading studies…",
 		"collectingDataTag": "Collecting data",
 		"comment": "comment{{count !== 1 ? 's' : ''}}",
 		"commentBtn": "Comment",
 		"featuredProject": "Featured project",
+		"studentNames": "Students",
 		"feedbackCenter": "Feedback Center",
 		"filterByClasses": "Filter by classes",
+		"noClassesAvailable": "You are not connected to any classes yet.",
+		"noMilestonesForClass": "This class has no review milestones on its project template yet.",
+		"selectClass": "Select a class",
+		"selectClassPrompt": "Choose a class to see its review milestones.",
 		"inReview": "In review",
 		"intro": "Whether you're starting your study or collecting participants, use this page to review community brainstorms and studies.",
 		"least_comments": "Least comments",
 		"least_participants": "Least participants",
 		"locked": "Locked",
 		"matchingKeyword": " matching \"{{keyword}}\"",
+		"matchingSuggestedTasks": " that were suggested {{tasks}}",
+		"matchingStudentTasks": " whose students picked {{tasks}}",
+		"matchingSuggestedOrStudentTasks": " that were suggested or picked {{tasks}}",
+		"noStudentPickedTasks": "No tasks or surveys picked",
+		"studentPickedTask": "Picked by students",
+		"studentPickedTasks": "Tasks and surveys picked by students",
+		"taskFilterNoMatchAll": "No task or survey matches",
+		"taskFilterNoMatchStudent": "No task or survey students picked matches",
+		"taskFilterNoStudentPicks": "Students haven't picked tasks or surveys at this milestone",
+		"taskFilterNoTasks": "No tasks or surveys at this milestone yet",
+		"taskFilterPlaceholderAll": "Filter by task or survey suggested or picked",
+		"taskFilterPlaceholderStudent": "Filter by task or survey students picked",
+		"taskSourceAll": "All sources",
+		"taskSourceLabel": "Task & survey source",
+		"taskSourceMentor": "Suggested by mentors",
+		"taskSourceStudent": "Picked by students",
+		"taskFilterLabel": "Filter by tasks and surveys suggested in reviews",
+		"taskFilterPlaceholder": "Filter by suggested task or survey",
+		"taskFilterNoMatch": "No suggested task or survey matches",
+		"taskFilterNoSuggestions": "No tasks or surveys suggested at this milestone yet",
+		"taskFilterProposalCount_one": "{{count}} proposal",
+		"taskFilterProposalCount_other": "{{count}} proposals",
 		"most_comments": "Most comments",
 		"most_participants": "Most participants",
 		"newest": "Newest",
 		"oldest": "Oldest",
+		"openForParticipation": "Open for participation",
 		"overviewIntro": "Whether you're starting your study or collecting participants, use this page to give feedback to your fellow peers on their proposals and finalized studies",
 		"participantOverOne": "{{count}} participant",
 		"participantOverOnePlural": "{{count}} participants",
 		"participantUnder": "No participants yet",
+		"participantsNotCounted": "Participants not counted",
+		"participantsNotCountedNotice": "Participants were counted for the first {{limit}} studies only; {{count}} studies show \"Participants not counted\" and are listed last when sorting by participants.",
 		"participate": "Participate",
+		"testParticipants": "{{count}} test",
 		"peerReviewTag": "Peer Review",
 		"projectReport": "Project report",
 		"proposal": "PROPOSAL",
 		"proposals": "Proposals",
 		"proposalTag": "Proposal",
 		"review": "Review",
+		"reviewOverOne": "{{count}} reviews",
 		"reviewPlural": "reviews",
 		"reviewSingular": "review",
+		"reviewUnder": "No reviews yet",
 		"search": "Search",
 		"showingAllProjects": "Showing all projects",
 		"showingAllStudies": "Showing all studies",
@@ -1709,8 +2325,16 @@
 		"undefined": "Undefined"
 	},
 	"reviewDetail": {
+		"cancel": "Cancel",
+		"resizeColumns": "Resize columns",
+		"ok": "OK",
 		"addTaskSuggestion": "Add MindHive survey or task suggestions",
+		"taskHiddenForClass": "Hidden for this class",
+		"hiddenTasksNote_one": "1 grayed-out block is hidden from this student's class by their teacher, so they can't use it in their study.",
+		"hiddenTasksNote_other": "{{count}} grayed-out blocks are hidden from this student's class by their teacher, so they can't use them in their study.",
 		"backToFeedbackCenter": "Back to Feedback Center",
+		"milestoneContext": "{{milestone}}",
+		"reviewNavLabel": "Review sections",
 		"cannotViewSection": "You cannot view this section yet",
 		"cannotViewSectionDescription": "To access this section, you must review or participate in the study once it moves beyond the proposal phase.",
 		"collaborators": "Collaborators",
@@ -1745,7 +2369,16 @@
 	},
 	"reviewProposal": {
 		"feedback": "Feedback",
-		"instruction": "Once you submit your proposal or study, your reviews will appear here."
+		"instruction": "Once you submit your proposal or study, your reviews will appear here.",
+		"needChecklist": "Before you submit your study for feedback make sure you check that you have completed the checklist",
+		"needProjectBoard": "Before you submit your study for feedback make sure you created your project board and selected it as the main one",
+		"step1": "Step 1: Submit proposal",
+		"step2": "Step 2: Submit study for feedback",
+		"submitProposal": "Submit Proposal",
+		"submitProposalConfirm": "Are you sure you want to submit this proposal? You will not be able to undo it later.",
+		"submitStudyConfirm": "Are you sure you want to submit this study for feedback? You will not be able to undo it later.",
+		"submitStudyForFeedback": "Submit Study for Feedback",
+		"viewSubmission": "View submission"
 	},
 	"reviewTabs": {
 		"howTab": "How",
@@ -1773,22 +2406,22 @@
 		"isQuestionAnswerable": "",
 		"mindhive": {
 			"additionalComments": "Use the space below for any additional comments or suggestions.",
-			"additionalCommentsSubtitle": "You can mention anything here, but you might consider: clarity and/or relevance of the investigation question, feasibility within the scope of MindHive, ethical obstacles, study motivation/background research, alignment of participant population with the investigation question.",
+			"additionalCommentsSubtitle": "You can mention anything here, but you might consider: clarity and/or relevance of the research question, feasibility within the scope of MindHive, ethical obstacles, study motivation/background research, alignment of participant population with the research question.",
 			"confoundsQuestion": "How do the researchers address potential confounds and biases in their study design?",
 			"confoundsSubA": "If the researchers are unable to account for some of these confounds or biases in their study design, how do they address them in their study proposals (e.g. alternative explanations/study limitations)?",
 			"confoundsSubB": "What changes would you make to the study design to minimize researcher bias or the impacts of confounds? Explain your answer.",
-			"designQuestion": "How well does the study design address the investigation question?",
-			"designSubA": "Consider whether the study design (i.e. tasks and surveys used; study flow) would generate the data necessary to answer the investigation question.",
+			"designQuestion": "How well does the study design address the research question?",
+			"designSubA": "Consider whether the study design (i.e. tasks and surveys used; study flow) would generate the data necessary to answer the research question.",
 			"designSubB": "How might you improve on the study design? Explain your answer.",
 			"hypothesisQuestion": "How well-defined is the hypothesis?",
-			"hypothesisSubA": "Consider whether the independent and dependent variables are identified in the hypothesis and whether they are aligned with the investigation question.",
+			"hypothesisSubA": "Consider whether the independent and dependent variables are identified in the hypothesis and whether they are aligned with the research question.",
 			"hypothesisSubB": "How would you improve the hypothesis? Explain your answer.",
-			"importanceQuestion": "How important is the investigation question?",
+			"importanceQuestion": "How important is the research question?",
 			"importanceSubA": "Consider whether it addresses a problem that is relevant to society or fills a knowledge gap in a particular field.",
-			"importanceSubB": "How would you revise the investigation question to clarify its importance? Explain your answer.",
-			"isQuestionAnswerable": "Is the investigation question answerable using MindHive tools? Do the proposed tasks and surveys align with the investigation question? Do you have any suggestions for additional or alternative tasks and surveys that might be suitable for this investigation question?",
+			"importanceSubB": "How would you revise the research question to clarify its importance? Explain your answer.",
+			"isQuestionAnswerable": "Is the research question answerable using MindHive tools? Do the proposed tasks and surveys align with the research question? Do you have any suggestions for additional or alternative tasks and surveys that might be suitable for this research question?",
 			"needsMinorAdjustments": "Needs Minor Adjustments",
-			"needsMinorAdjustmentsSubtitle": "The proposal is mostly complete but could benefit from small improvements or refinements, such as clarifying the investigation question or addressing minor gaps.",
+			"needsMinorAdjustmentsSubtitle": "The proposal is mostly complete but could benefit from small improvements or refinements, such as clarifying the research question or addressing minor gaps.",
 			"needsSignificantWork": "Needs Significant Work",
 			"needsSignificantWorkSubtitle": "The project is incomplete or has major gaps that need attention. It may require more research, a clearer structure, or additional content before moving forward.",
 			"oneSentence": "This could just be one sentence.",
@@ -1895,20 +2528,27 @@
 	},
 	"scoringSurvey": "Instructions for scoring (for surveys only)",
 	"section": {
-		"addCard": "Add card",
+		"addCard": "Add",
 		"addCardBtn": "[ Click to add a card ]",
+		"addCardMenu": {
+			"ariaLabel": "Add a card or milestone",
+			"milestone": "Milestone",
+			"project": "Card"
+		},
 		"card": "card",
 		"cards": "cards",
 		"cardsCount": "{{count}} card{{count == 1 ? '' : 's'}}",
 		"createCardModal": {
+			"action": "milestone",
 			"alreadyAddedLabel": "{{label}} (already added)",
 			"alreadyAddedTooltip": "This checkpoint is already on the board",
-			"buildFormSubtitle": "Scoped to this template board. Add cards + fields below, then publish. Student clones will inherit whatever you publish.",
+			"allDefaultsAddedNotice": "All default MindHive milestones are already on this board. You're creating a custom milestone.",
+			"buildFormSubtitle": "Scoped to this template board. Adds + fields below, then publish. Student clones will inherit whatever you publish.",
 			"buildFormTitle": "Build the review form: \"{{title}}\"",
 			"cancel": "Cancel",
 			"categories": {
-				"action": "Action card",
-				"proposal": "Proposal card"
+				"action": "Milestone",
+				"proposal": "Card"
 			},
 			"create": "Create",
 			"creating": "Creating...",
@@ -1917,12 +2557,13 @@
 				"cloneFrom": "Copy an existing form",
 				"description": "Description",
 				"fromScratch": "Start from scratch",
-				"label": "Action label",
-				"labelPlaceholder": "Enter an action label",
+				"label": "Milestone label",
+				"labelPlaceholder": "Enter a milestone label",
 				"selectSource": "Form to copy",
 				"selectSourcePlaceholder": "Select a review step"
 			},
 			"customPreview": "Creates a custom review step with its own milestone label.",
+			"defaultFormReadOnly": "This is a MindHive default. To customize the form, add a New milestone and copy this review form as a template.",
 			"editForm": "Edit form",
 			"editFormHint": "Form editing is available elsewhere",
 			"finishBuilding": "Finish",
@@ -1933,15 +2574,18 @@
 				"label": "Form template"
 			},
 			"milestone": {
-				"actionLabel": "Action label",
+				"actionLabel": "Milestone label",
 				"configureFormNext": "The review form is configured in the next step.",
 				"description": "Description"
 			},
-			"newCheckpoint": "+ New Action Card",
-			"noPreview": "No review form is linked to this card type.",
+			"newCheckpoint": "+ New Milestone",
+			"noPreview": "No review form is linked to milestone.",
+			"noStudyQuestionnaire": "Data Collection is linked to the study. It has no review questionnaire.",
+			"openingEditor": "Opening editor…",
 			"previewLabel": "Review form preview",
 			"previewLoading": "Loading preview...",
-			"proposalPreview": "Adds a regular proposal card with content fields for students.",
+			"proposal": "card",
+			"proposalPreview": "Adds a regular card with content fields for students.",
 			"publish": "Publish…",
 			"publishing": "Publishing…",
 			"publishModal": {
@@ -1955,31 +2599,45 @@
 				"siblingWarning": "Heads up — the currently-live version v{{version}} will be auto-archived so only one published version per scope stays active.",
 				"title": "Publish \"{{title}}\" v{{version}}?"
 			},
-			"scratchPreview": "Creates an empty draft review form linked to this step. Once you click Create you'll build the form's cards and fields right here in the modal, then Publish. Student clones inherit whatever you publish.",
+			"scratchPreview": "Creates an empty draft review form linked to this step. Once you click Create you'll build the form in the editor, then publish. Student clones inherit whatever you publish.",
 			"statusDraft": "Draft",
 			"statusPublished": "Published",
 			"steps": {
 				"cardType": "Card type",
 				"checkpoint": "Checkpoint",
 				"milestone": "Milestone",
-				"permissions": "Permissions & form template"
+				"permissions": "Form template"
 			},
 			"templateSourceLabel": "{{title}} (custom)",
-			"title": "Create a new card",
+			"title": "Create a new {{cardCategory}}",
 			"titleLabel": "Card title",
 			"titlePlaceholder": "Enter a card title",
 			"typeLabel": "Card type",
 			"typePlaceholder": "Select a card type",
 			"types": {
-				"actionCollectingData": "Default action: Start Collecting Data",
-				"actionPeerFeedback": "Default action: Submit for Peer Feedback",
-				"actionProjectReport": "Default action: Submit Project Report",
-				"actionSubmit": "Default action: Submit for Proposal Feedback",
+				"actionCollectingData": "Default milestone: Start Collecting Data",
+				"actionPeerFeedback": "Default milestone: Submit for Peer Feedback",
+				"actionProjectReport": "Default milestone: Submit Project Report",
+				"actionSubmit": "Default milestone: Submit for Proposal Feedback",
 				"custom": "Create your own review step",
-				"proposal": "Proposal card"
+				"proposal": "Card"
 			}
 		},
+		"createMilestone": {
+			"addToBoard": "Add to board",
+			"scratchPreview": "Creates an empty review form linked to this step. After you add it to the board you can build the form's questions. The form linked to this milestone is the one reviewers see, and student clones inherit it.",
+			"sidePanelHelper": "Choose a MindHive default checkpoint or create a custom milestone. Nothing is added to the board until you click Add to board.",
+			"sidePanelTitle": "Create a milestone",
+			"title": "New milestone",
+			"typeLabel": "New milestone"
+		},
+		"createProposalCard": {
+			"addToBoard": "Add to board",
+			"title": "New card",
+			"typeLabel": "New card"
+		},
 		"deleteSectionConfirm": "Are you sure you want to delete this proposal section? All cards in this section will be deleted as well. This action cannot be undone.",
+		"editTitle": "Edit section title",
 		"enterNewTitle": "Please enter a title",
 		"newCard": "New card",
 		"newCardPlaceholder": "Enter a new card title",
@@ -1987,27 +2645,52 @@
 		"sectionTitlePlaceholder": "Enter section title"
 	},
 	"selector": {
+		"loadingBlocks": "Loading blocks…",
+		"visuals": {
+			"description": "Want participants to <strong>see their own data</strong> as part of the study? Add a visual that reacts to the devices linked to your study",
+			"empty": "No visuals to show.",
+			"title": "Visuals"
+		},
 		"addBlockAria": "Add block",
+		"lockedAddHint": "This study is locked. Ask your teacher to reopen it to add blocks.",
 		"addFavoriteAria": "Add to favorites",
 		"basicBlocks": {
 			"description": "Want to include custom instructions to your participants or embed a link and/or video in your study's procedure? Select and edit a basic block",
-			"title": "Basic Blocks"
+			"title": "Blocks"
 		},
 		"filter": {
+			"all": "All",
 			"createdByAnyone": "All blocks",
+			"favorite": "Favorite",
 			"myFavorite": "My favorite",
 			"ownedByMe": "Owned by me"
 		},
 		"infoAria": "Block information",
+		"noResults": "No blocks match your search",
 		"previewAria": "Preview block",
 		"removeFavoriteAria": "Remove from favorites",
 		"searchPlaceholder": "Search for blocks",
+		"sectionTabs": "Block types",
 		"studyDesign": {
+			"addToCanvas": "Add to canvas",
 			"betweenSubjects": "Between-subjects design",
 			"conditionProbabilityInfo": "The probability that a participant is in this between-subjects condition (based on a simulated run of the study for 100 times).",
-			"description": "Add block to create a difference to the design in your study",
+			"description": "Split participants into conditions: add a between-subjects design block, then connect each condition to its own path.",
 			"noTasksFound": "No tasks found",
-			"title": "Study design"
+			"openStudyFlowAria": "Go to Study Flow",
+			"pointerHint": "Add it from the Study Flow tab"
+		},
+		"versions": {
+			"deleteAria": "Delete this version",
+			"deleteConfirm": "Delete this unused version of \"{{title}}\"? This cannot be undone.",
+			"deleteFailed": "This version could not be deleted.",
+			"empty": "No versions yet. You get your own version of a block each time you add it to a study.",
+			"hasData": "Not in a study, but holds collected data",
+			"thisStudy": "this study",
+			"toggle": "My versions",
+			"unused": "Unused",
+			"usedIn": "Used in {{studies}}",
+			"versionOf": "Version of {{title}}"
 		},
 		"surveys": {
 			"buildOwn": "Cannot find a tool to measure one of your study constructs? Build your own with the Survey builder and teacher's help",
@@ -2026,6 +2709,15 @@
 			"title": "Templates",
 			"tryThisFlow": "Try this flow"
 		}
+	},
+	"versionChoice": {
+		"addCopy": "Add a copy",
+		"cancel": "Cancel",
+		"explain": "A block can only belong to one study, so this study gets its own copy with the same settings. Later edits in one won't change the other.",
+		"hasData": "\"{{title}}\" already holds data collected in an earlier study.",
+		"onCanvas": "\"{{title}}\" is already in this study.",
+		"title": "Add your version?",
+		"usedIn": "\"{{title}}\" is already used in {{studies}}."
 	},
 	"selectWhichToClone": "Select which {{taskType}} you would like to clone below.",
 	"settingsBlock": {
@@ -2064,10 +2756,11 @@
 		"on": "On",
 		"shareYourStudy": "Share your study",
 		"studyUrl": "Study url",
-		"tip": "A tip - avoid spaces in the url. Use dashes instead, for example."
+		"tip": "Spaces become dashes automatically. Only letters, numbers, dashes and underscores are kept."
 	},
 	"sharing": {
-		"collaboratorsOn": "Collaborators on the {{taskType}}"
+		"collaboratorsOn": "Collaborators on the {{taskType}}",
+		"collaboratorsHint": "Collaborators edit this same {{taskType}} with you, and every change reaches everyone. To give a student something to work on, share a copy instead."
 	},
 	"sharingCard": {
 		"collective": "Collective",
@@ -2121,6 +2814,7 @@
 			"defaultPath": "Default path",
 			"expandAria": "Expand path {{name}}",
 			"legend": "Simulated over 100 participant runs. Paths are sorted by how often they occur.",
+			"previewBlock": "Preview",
 			"probabilityAria": "{{frequency}} percent of simulated runs",
 			"taskCount": "{{count}} tasks"
 		}
@@ -2165,29 +2859,45 @@
 	},
 	"submit": "Submit",
 	"submitStudy": {
-		"appearInFeedbackCenter": "Your study will appear in the Feedback Center.",
-		"completeAllRequired": "Please complete all required cards before submitting your proposal for feedback.",
+		"goToStudyBuilder": "Go to Study builder",
+		"createStudyFirst": "Create your study before submitting it for data collection.",
+		"noStudyYet": "Your project doesn't have a study yet.",
+		"appearInFeedbackCenter": "Your study will appear in the Feedback Center for data collection.",
+		"completeAllRequired": "Please complete all required cards before submitting your study for data collection.",
 		"dataCollection": "Data Collection",
 		"lockedForParticipation": "The study was locked for participation",
-		"readyToSubmit": "The study is ready to be submitted for feedback!",
+		"readyToSubmit": "The study is ready to be submitted for data collection!",
 		"studyUrl": "Study url",
 		"studyWasSubmitted": "The study was submitted",
 		"submitFor": "Submit for {{title}}",
 		"submitForDataCollection": "Submit your study for data collection",
 		"submitForFeedbackIntro": "Once you submit your study for feedback:",
 		"submittedForReview": "The proposal was submitted for review",
-		"unlockedForParticipation": "The study was unlocked for participation"
+		"unlockedForParticipation": "The study was unlocked for participation",
+		"dataCollectionFinished": "Data collection is finished",
+		"finishedLocked": "Participation is closed and the study stays locked. Only a teacher can resume data collection.",
+		"submittedLocked": "The study is locked for everyone who shares it. Only a teacher can reopen it for editing.",
+		"markFinished": "Mark data collection as finished",
+		"moveBackToDesigning": "Move back to designing",
+		"submittedReopenable": "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.",
+		"lockedForEveryoneReopenable": "The study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes.",
+		"lockedForEveryone": "The study is locked for everyone who shares it. Only a teacher can reopen it.",
+		"sharedWith": "Shared study ({{count}} boards) with {{people}}. Submitting submits it for everyone: agree on it together first."
 	},
 	"surveyBuilder": {
 		"addExamplePage": "Show example",
 		"addFirstPage": "Add your first page to start building the survey",
 		"addItem": "Add question",
-		"addItemBtn": "+ item",
-		"addOption": "+ option",
+		"addItemBtn": "Add item",
+		"addOption": "Add option",
 		"addPage": "Add page",
 		"block": "Block",
 		"checkbox": "Multiple choice (select many)",
+		"deleteOption": "Delete option",
 		"deletePage": "Delete page",
+		"deleteQuestion": "Delete question",
+		"moveDown": "Move down",
+		"moveUp": "Move up",
 		"freeinput": "Text input",
 		"header": "Header",
 		"headerPlaceholder": "e.g. Question title shown above the item",
@@ -2220,6 +2930,9 @@
 	},
 	"surveyDescription": "In a survey, participants are asked questions about themselves, about how they behave, or about how they feel.",
 	"tabs": {
+		"contentPlaceholder": "Write what participants should know…",
+		"deleteTab": "Delete tab",
+		"empty": "Add tabs to tell participants more about your study (what, who, why…).",
 		"addTab": "Add Tab",
 		"newTab": "New Tab"
 	},
@@ -2290,6 +3003,7 @@
 		"deactivate": "Deactivate",
 		"description": "Add custom review steps to this class template. Each step creates an action card students use to submit work for feedback.",
 		"hasActionCard": "action card linked",
+		"platformDefault": "MindHive default",
 		"stepDescription": "Description",
 		"stepTitle": "Step title",
 		"title": "Review steps"
@@ -2299,6 +3013,7 @@
 	"tiptap": {
 		"insertImageAria": "Insert image",
 		"insertImagePrompt": "Enter image URL:",
+		"linkPrompt": "Enter link URL:",
 		"mediaCancelEdit": "Cancel",
 		"mediaCanvaExportThumb": "Canva PDF export",
 		"mediaDelete": "Delete",
@@ -2339,7 +3054,33 @@
 		"mediaUploading": "Uploading…",
 		"mediaUploadNew": "Upload new image",
 		"pasteImageNoMediaScope": "Pasting images is not available here. Use the image button and enter an image URL.",
-		"pasteImageUploadFailed": "Could not upload the pasted image. Check your connection and try again."
+		"pasteImageUploadFailed": "Could not upload the pasted image. Check your connection and try again.",
+		"toolbar": {
+			"insertLink": "Insert/edit link",
+			"redo": "Redo",
+			"tableAddColumnAfter": "Add Column After",
+			"tableAddColumnBefore": "Add Column Before",
+			"tableAddRowAfter": "Add Row After",
+			"tableAddRowBefore": "Add Row Before",
+			"tableDeleteColumn": "Delete Column",
+			"tableDeleteRow": "Delete Row",
+			"tableDeleteTable": "Delete Table",
+			"tableInsert": "Insert Table",
+			"tableMergeCells": "Merge Cells",
+			"tableOptions": "Table options",
+			"tableSplitCell": "Split Cell",
+			"tableToggleHeaderCell": "Toggle Header Cell",
+			"tableToggleHeaderColumn": "Toggle Header Column",
+			"tableToggleHeaderRow": "Toggle Header Row",
+			"toggleBlockquote": "Toggle blockquote",
+			"toggleBold": "Toggle bold",
+			"toggleBulletList": "Toggle bullet list",
+			"toggleHeading1": "Toggle heading 1",
+			"toggleItalic": "Toggle italic",
+			"toggleNumberedList": "Toggle numbered list",
+			"toggleUnderline": "Toggle underline",
+			"undo": "Undo"
+		}
 	},
 	"title": "Study Builder",
 	"titleText": "Title",
@@ -2372,22 +3113,21 @@
 		"cannotDeleteWithData": "This version cannot be deleted because {{count}} collected records refer to it.",
 		"confirmChangeCollectionVersion": "Data collection has already started. If you change the data collection version, the records collected from now on are labelled with this version. Continue?",
 		"confirmDelete": "Are you sure you want to delete {{versionName}}?",
-		"confirmLoadUnsaved": "You have unsaved changes on the canvas. They will be replaced by this version. Save the study first if you want to keep them. Load this version anyway?",
+		"confirmLoad": "{{versionName}} will replace the design on the canvas. The current design is only kept if you have saved it as a version. Load this version anyway?",
 		"createdOn": "",
 		"dataCollectionBadge": "Data collection",
 		"dataCollectionVersion": "Data collection version",
 		"delete": "Delete",
 		"description": "Description",
 		"enterVersionName": "Please enter the version name",
-		"headerNote": "Every time you save a changed study design, it is stored here as a version.",
+		"headerNote": "Your changes are saved automatically. Click Save version to store the current design here as a version.",
 		"invalidDiagram": "This version's diagram could not be loaded.",
 		"load": "Load",
-		"loadedNote": "{{versionName}} is on the canvas but not saved yet. Save the study to keep it.",
 		"loading": "Loading versions...",
 		"markAsImportant": "Mark as important",
 		"missingDiagram": "This version has no saved diagram to load.",
 		"name": "Name",
-		"noVersionSaved": "No version has been saved yet. Save the study to store the first version of your design.",
+		"noVersionSaved": "No version has been saved yet. Click Save version to store the first version of your design.",
 		"onlyImportant": "Only important ({{count}})",
 		"removeFromImportant": "Remove from important versions",
 		"rename": "Rename",
@@ -2398,7 +3138,21 @@
 		"useForDataCollection": "Use for data collection"
 	},
 	"videoNotSupported": "Video not supported",
+	"blockPanel": {
+		"deleteFromCanvas": "Delete",
+		"autosave": "Autosave on",
+		"close": "Close",
+		"loading": "Loading…",
+		"saved": "Saved",
+		"saving": "Saving…"
+	},
 	"viewer": {
+		"devices": "Devices",
+		"devicesLinked": "Every device this visual reads from is linked to your study.",
+		"devicesToLink": "This visual reacts to data from these devices. Link them to your study so participants connect them before the study starts.",
+		"deviceLinked": "Linked",
+		"linkAllDevices": "Link all",
+		"linkDevice": "Link to study",
 		"afterParticipation": "What participants see after taking the {{taskType}}",
 		"aggregateVariables": "Aggregate Variables",
 		"aggregateVariablesDesc": "These data are automatically written to a csv file upon completion of the {{taskType}}",
@@ -2408,13 +3162,17 @@
 		"defaultValues": "Default values are shown (can clone {{taskType}} and modify these)",
 		"duration": "Duration",
 		"format": "Format",
+		"keyVariables": "Key Variables",
 		"freeTextInput": "Free text input",
 		"likertScale": "Likert scale",
 		"mobileCompatible": "Mobile compatible",
 		"moreInfo": "more info",
 		"parameters": "Parameters",
 		"preview": "Preview {{taskType}}",
+		"references": "References",
 		"resources": "Resources",
+		"seeAfter": "What participants see after",
+		"seeBefore": "What participants see before",
 		"scoring": "Scoring",
 		"screenshot": "Screenshot",
 		"selectMany": "Select many",
@@ -2422,8 +3180,279 @@
 		"surveyParameters": "Survey parameters",
 		"text": "Text",
 		"tweakableFeatures": "The following features of this {{taskType}} can be tweaked:",
+		"typeBlock": "Block",
+		"typeDesign": "Design",
+		"typeSurvey": "Survey",
+		"typeTask": "Task",
 		"visualAnalogueScale": "Visual analogue scale"
 	},
 	"visualize": "Visualize",
-	"whatWouldYouLikeToDevelop": "What would you like to develop?"
+	"visualsComingSoon": "Visuals are not available yet.",
+	"whatWouldYouLikeToDevelop": "What would you like to develop?",
+	"createFromJsPsych": "Create from a jsPsych experiment",
+	"createFromJsPsychDescription": "Upload a jsPsych experiment as a zip. MindHive provides jsPsych and its plugins.",
+	"jsPsych": {
+		"title": "Experiment title",
+		"description": "Experiment description",
+		"archive": "jsPsych experiment (zip)",
+		"refused": "This archive can't be used yet:",
+		"envelopeTitle": "What MindHive provides: jsPsych {{version}}",
+		"ruleEntry": "Put an index.html at the top of the zip; it is the page the task opens.",
+		"ruleNoBundle": "Don't include jsPsych or its plugins, or load them from a CDN: MindHive adds them. Use the globals, such as initJsPsych and jsPsychHtmlKeyboardResponse.",
+		"ruleParams": "Build and run your timeline inside MindHive.onInit(…) and read settings from MindHive.params. Declare them in an optional mindhive.json: { \"parameters\": [{ \"name\": \"trials\", \"type\": \"number\", \"value\": 20 }] }.",
+		"ruleAggregate": "Return an object from on_finish to save summary results.",
+		"pluginsAvailable": "{{count}} plugins available",
+		"pluginsExcluded": "Not available: plugins that need a camera, microphone or eye tracker"
+	},
+	"jsPsychVersion": {
+		"title": "Experiment version",
+		"current": "This block runs version {{version}}.",
+		"newer": "A newer version ({{version}}) is available.",
+		"locked": "It can't be updated while a study that uses it is collecting data ({{studies}}). Duplicate the study or the block to use the new version.",
+		"notEditor": "Only the block's author or a collaborator can update it.",
+		"update": "Update to the latest version",
+		"changes": "Your parameter values are kept where they still fit. Updating will change:",
+		"noChanges": "Your parameters stay as they are; only the experiment's code changes.",
+		"added": "Added (new default)",
+		"removed": "Removed",
+		"reset": "Reset to the new default",
+		"confirm": "Update",
+		"cancel": "Cancel",
+		"upload": "Upload a new version (zip)",
+		"uploadHint": "Blocks keep the version they run until someone updates them.",
+		"uploadButton": "Upload version"
+	},
+	"dataCollection": {
+		"stage": {
+			"designing": "Designing",
+			"collecting": "Collecting data",
+			"finished": "Data collection finished"
+		},
+		"untitledBoard": "Untitled project",
+		"saveFirst": "Save your study to set its status.",
+		"supervisedBy": "Supervised by {{classes}}",
+		"supervised": "Supervised by a class",
+		"selfManaged": "Self-managed",
+		"supervisedHint": "The data-collection milestone of your project board ({{boards}}) sets this status. Your teacher follows it.",
+		"selfManagedHint": "No class milestone follows this study. The status below is a label for you and your collaborators: no teacher reviews it, and it never locks your study.",
+		"open": "Open",
+		"paused": "Paused",
+		"previously": "Previously: {{label}}",
+		"designingHint": "When your study is ready, submit it for data collection. It is then locked, and only your teacher can reopen it.",
+		"submit": "Submit for data collection",
+		"submittedBy": "Submitted by {{name}} on {{date}}.",
+		"teacherLockedHint": "Changes you make here update the milestone on every linked board.",
+		"finishedHint": "Participation is closed. Only your teacher can resume data collection.",
+		"lockedHint": "This study is locked for everyone who shares it. Only your teacher can reopen it for editing.",
+		"lockedHintReopenable": "This study is locked for everyone who shares it. Your class lets you move it back to Designing if it needs changes: agree on it with your collaborators first.",
+		"moveBackToDesigning": "Move back to designing",
+		"designingHintReopenable": "When your study is ready, submit it for data collection. It is then locked; your class lets you move it back to Designing if it needs changes.",
+		"participationOpen": "Participation open",
+		"participationClosed": "Participation closed",
+		"markFinished": "Mark data collection as finished",
+		"sharedWith": "Shared with {{people}}. Submitting or finishing applies to all of you.",
+		"dialog": {
+			"submitTitle": "Submit “{{title}}” for data collection?",
+			"finishTitle": "Mark data collection of “{{title}}” as finished?",
+			"cancel": "Cancel",
+			"saving": "Saving",
+			"finishConfirm": "Mark as finished",
+			"submitForEveryone": "Submit for everyone",
+			"submit": "Submit",
+			"sharedSubmit": "This study is shared. Submitting it submits it for everyone:",
+			"sharedFinish": "This study is shared. Finishing closes participation for everyone:",
+			"mainBoard": "Main project",
+			"notMainBoard": "Not set as main",
+			"submitLock": "The study will be locked for everyone: no one can edit its flow or participant page. Only a teacher can reopen it.",
+			"submitReversible": "The study will be locked for everyone while it collects data. Your class lets you move it back to Designing later, but data collection starts now: it is still something to discuss with your collaborators first.",
+			"finishLock": "Participation closes and the study stays locked. Only a teacher can resume data collection.",
+			"public": "Your name and the time are recorded and shown to your collaborators and teachers.",
+			"agreeSubmit": "I've checked with my collaborators and we agree it's time to submit.",
+			"agreeFinish": "I've checked with my collaborators and we agree data collection is finished.",
+			"confirmSubmit": "I confirm this study is ready to collect data.",
+			"confirmFinish": "I confirm data collection for this study is finished.",
+			"reopenTitle": "Reopen “{{title}}” for editing?",
+			"reopenConfirm": "Reopen for editing",
+			"sharedReopen": "This study is shared. Reopening it unlocks it for everyone:",
+			"reopenInfo": "Participation closes and the data-collection milestone of every linked board goes back to in progress. Students can edit the study again and submit it later."
+		},
+		"history": {
+			"someone": "Someone",
+			"submitted": "{{name}} submitted the study for data collection",
+			"finished": "{{name}} marked data collection as finished",
+			"reopened": "{{name}} reopened the study for editing",
+			"resumed": "{{name}} resumed data collection",
+			"opened": "{{name}} opened participation",
+			"closed": "{{name}} closed participation",
+			"label": "{{name}} changed the status",
+			"withAgreement": "(confirmed agreement with {{people}})",
+			"see": "See activity ({{count}})",
+			"hide": "Hide activity",
+			"carriedOver": "{{name}} turned on the class milestone: the study's Collecting data label was carried over as submitted",
+			"carriedOverFinished": "{{name}} turned on the class milestone: the study's Finished label was carried over"
+		},
+		"supervisedByClassHint": "Your class follows data collection: submit this study when it is ready. Your teacher follows it.",
+		"stageOpen": "Open",
+		"stageClosed": "Closed",
+		"stageFinishedShort": "Finished",
+		"stageChipHint": "Your class follows this study's data collection. Open Study status to submit it or see its activity.",
+		"teacherLockedHintClass": "The study is locked for its students. Changes you make here are recorded in its activity.",
+		"noLongerSupervised": "No longer supervised",
+		"noLongerSupervisedHint": "Locked from an earlier submission. No class milestone follows this study now. A teacher can reopen it, which makes it self-managed."
+	},
+	"linkedBoardPeople": {
+		"author": "Study author: {{username}}",
+		"noAuthor": "No author",
+		"untitledBoard": "Untitled project",
+		"title": "Also on linked project boards",
+		"note": "They can edit this study through their project board. Add or remove them from the board's own Connect menu."
+	},
+	"shareCopy": {
+		"typeTask": "task",
+		"typeSurvey": "survey",
+		"typeBlock": "block",
+		"open": "Share a copy",
+		"title": "Share a copy of “{{title}}”",
+		"explainer": "Each person gets their own copy of this {{kind}} to edit. Your later changes won't reach them, and theirs won't reach you. They won't see your data or become a collaborator. Edits to the template's code still reach every copy that runs it.",
+		"cancel": "Cancel",
+		"close": "Done",
+		"submit": "Share",
+		"sharing": "Sharing…",
+		"doneClass": "Shared with everyone in {{classTitle}}.",
+		"donePeople_one": "Shared with 1 person.",
+		"donePeople_other": "Shared with {{count}} people.",
+		"doneHint": "They'll find it in Develop under “Shared with me”, where they can add their copy.",
+		"loading": "Loading your classes…",
+		"error": "Something went wrong. Please try again.",
+		"noClasses": "You can share with people in your classes. Join or create a class first.",
+		"classHeading": "Class",
+		"classSharingOff": "Your teacher turned off sharing between students in this class.",
+		"inClass": "In {{classTitle}}",
+		"allSharingOff": "Your teachers turned off sharing between students in your classes.",
+		"withHeading": "Share with",
+		"wholeClass": "The whole class",
+		"wholeClassHint_one": "The 1 student, and students who join later",
+		"wholeClassHint_other": "All {{count}} students, and students who join later",
+		"somePeople": "Selected people",
+		"nobody": "There is nobody else in this class yet.",
+		"search": "Search people",
+		"selectAll": "Select all",
+		"clearAll": "Clear",
+		"selectedCount": "{{count}} selected",
+		"groupStaff": "Teachers & mentors",
+		"groupStudents": "Students",
+		"roleTeacher": "Teacher",
+		"roleMentor": "Mentor",
+		"noMatches": "Nobody matches your search.",
+		"messageLabel": "Message (optional)",
+		"messagePlaceholder": "Add a note about what to do with it",
+		"sentHeading": "Already shared",
+		"sentWholeClass": "Everyone in {{classTitle}}",
+		"sentNamesMore": "{{names}} and {{more}} more",
+		"sentAdded": "{{count}} added a copy",
+		"withdraw": "Withdraw",
+		"withdrawConfirm": "Withdraw this share? People who already added a copy keep it.",
+		"tabHeading": "Give someone their own copy",
+		"tabDescription": "Share a copy with your class, or with people in it. Each person gets an independent copy to edit; nobody can change yours. Use this to hand out work, not the collaborators below.",
+		"searchClasses": "Search classes",
+		"chooseClass": "Choose a class"
+	},
+	"sharedWithMe": {
+		"intro": "Shared by people in your classes. Adding one makes your own copy to edit; the person who shared it can't change it.",
+		"showDeclined": "Show declined ({{count}})",
+		"statusNew": "New",
+		"statusAdded": "Added",
+		"statusDeclined": "Declined",
+		"untitled": "Untitled",
+		"sharedBy": "Shared by {{name}}",
+		"add": "Add my copy",
+		"adding": "Adding…",
+		"decline": "Decline",
+		"addAnyway": "Add my copy anyway",
+		"open": "Open my copy",
+		"emptyTask": "No tasks have been shared with you yet.",
+		"emptySurvey": "No surveys have been shared with you yet.",
+		"emptyBlock": "No blocks have been shared with you yet.",
+		"onlyDeclined": "Nothing new. You declined everything else.",
+		"error": "Something went wrong. Please try again.",
+		"loadError": "What was shared with you could not be loaded.",
+		"dismiss": "Dismiss"
+	},
+	"templateShared": {
+		"title": "Other people's tasks run this template",
+		"tasks_one": "1 task",
+		"tasks_other": "{{count}} tasks",
+		"people_one": "1 other person",
+		"people_other": "{{count}} other people",
+		"message": "{{tasks}} by {{people}} run this template. Changing its code or files here changes their tasks too. If your changes are only for this task, make it its own template first.",
+		"action": "Make a template just for this task",
+		"working": "Copying the template…",
+		"confirm": "Make a new template just for this task? It starts as a copy of the template as last saved, so save any changes first. Everyone else keeps the current template.",
+		"done": "This task now has its own template. Changes you make here only reach this task (and blocks in your studies that use it).",
+		"error": "The template could not be copied. Please try again."
+	},
+	"linkedBoard": {
+		"title": "Project board",
+		"untitledBoard": "Untitled project board",
+		"untitledStudy": "Untitled study",
+		"connect": "Connect",
+		"replace": "Replace",
+		"noBoards": "You are not on any project board yet.",
+		"searchBoards": "Search boards",
+		"chooseBoard": "Choose a project board",
+		"hasStudy": "Has a study: {{study}}",
+		"replaceWarning": "This board already has a study: {{study}}. Connecting replaces it on the board (the study itself is kept).",
+		"switchInfo": "Pick the study this board should hold. The builder reopens on it; the current study is kept.",
+		"noOtherStudies": "You have no other study.",
+		"searchStudies": "Search studies",
+		"chooseStudy": "Choose a study",
+		"onBoard": "On {{board}}",
+		"onOtherBoardWarning": "This study is already on another board ({{board}}). It will be on both.",
+		"unsaved": "Save your changes first: unsaved edits are lost when the builder reopens.",
+		"switchConfirm": "Switch",
+		"unlinkInfo": "Unlink this study from the board? The study and the board are kept; only the link is removed.",
+		"joinsClass": "This study also joins {{class}}, so its teachers can follow it."
+	},
+	"studyBoardLinks": {
+		"title": "Study and project boards",
+		"rowLabel": "Project boards",
+		"manage": "Manage",
+		"onBoards": "On {{count}} board(s)",
+		"alsoOnStudy": "Also on this study ({{count}} boards)",
+		"noOtherBoards": "No other board uses this study.",
+		"projectBoards": "Project boards ({{count}})",
+		"noBoards": "This study is not on any project board.",
+		"studyPeople": "People on this study",
+		"viaBoard": "Via board · {{boards}}",
+		"you": "(you)",
+		"open": "Open ↗",
+		"addPeople": "+ Add people",
+		"addToStudy": "Also add to the study's collaborators:",
+		"markedAsMain": "Marked as main",
+		"connectBoard": "+ Connect a board",
+		"connectAnother": "+ Connect another board",
+		"noLinkableBoards": "There is no other board you can connect.",
+		"studentNotice": "Something look out of place? Reach out to your teacher.",
+		"unlinkTitle": "Unlink “{{study}}” from “{{board}}”?",
+		"thisWill": "This will:",
+		"role": {
+			"owner": "Owner",
+			"creator": "Creator",
+			"collaborator": "Collaborator"
+		},
+		"unlinkConsequence": {
+			"kept": "Remove the study from this board. The study and the board are both kept.",
+			"studyMain": "Clear the board's main study.",
+			"loseAccess": "Remove study edit access for: {{people}} (on this board, not study collaborators).",
+			"mainProject": "This board stays its students' main project, without a study.",
+			"datasets": "{{count}} data journal dataset(s) on this board keep reading this study's data.",
+			"dataCollection": "The study's data-collection stage stays as it is. If this board was its only supervised link, a teacher can reopen it."
+		},
+		"boardPeopleTitle": "Collaborators of “{{title}}”",
+		"studyPeopleTitle": "Collaborators of “{{title}}”",
+		"viaBoardHeader": "Access through a linked project board",
+		"thisBoard": "This board",
+		"peopleButton": "People and links",
+		"openStudentPage": "Click to open student page"
+	}
 }

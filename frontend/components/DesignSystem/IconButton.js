@@ -18,24 +18,46 @@ const BASE_STYLE = {
     "background-color 0.2s, border-color 0.2s, color 0.2s, box-shadow 0.2s, opacity 0.2s",
 };
 
+// The colour families an icon button can be painted in — the same two Button
+// carries, so a label and an icon button in one row stay in step. Only filled
+// and text take a brand colour; the rest are neutral surfaces.
+const TONES = {
+  primary: {
+    fill: "var(--MH-Theme-Primary-Dark, #336F8A)",
+    label: "var(--MH-Theme-Primary-Dark, #336F8A)",
+  },
+  accent: {
+    fill: "var(--MH-Theme-Additional-Accent-Base, #6F26CE)",
+    label: "var(--MH-Theme-Additional-Accent-Base, #6F26CE)",
+  },
+  // Matches Button's `tertiary` tone — the data sources mockups' link/unlink
+  // and catalog actions.
+  tertiary: {
+    fill: "var(--MH-Theme-Tertiary-Base, #55808C)",
+    label: "var(--MH-Theme-Tertiary-Base, #55808C)",
+  },
+};
+
 // --- Filled (Figma Icon Button 1049:4895)
 const FILLED_BASE = {
   ...BASE_STYLE,
-  background: "var(--MH-Theme-Primary-Dark, #336F8A)",
-  color: "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+  background: "var(--MH-Theme-Primary-Dark, #336f8a)",
+  color: "var(--MH-Theme-Neutrals-White, #ffffff)",
 };
+// Matches Button's FILLED_HOVER: a 20% Primary Light state layer over the
+// resting fill, plus Elevation Medium. Was an Accent-yellow colour flip.
 const FILLED_HOVER = {
-  background: "var(--MH-Theme-Accent-Medium, #F9D978)",
-  color: "var(--MH-Theme-Neutrals-Black, #171717)",
-  boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0,0,0,0.1))",
+  background:
+    "linear-gradient(0deg, rgba(222, 248, 251, 0.2), rgba(222, 248, 251, 0.2)), var(--MH-Theme-Primary-Dark, #336f8a)",
+  boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0, 0, 0, 0.1))",
 };
 const FILLED_PRESSED = {
-  background: "var(--MH-Theme-Primary-Medium, #A3D6DB)",
+  background: "var(--MH-Theme-Primary-Medium, #a3d6db)",
   color: "var(--MH-Theme-Neutrals-Black, #171717)",
 };
 const FILLED_DISABLED = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   cursor: "default",
   boxShadow: "none",
 };
@@ -44,67 +66,110 @@ const FILLED_DISABLED = {
 const OUTLINE_BASE = {
   ...BASE_STYLE,
   background: "transparent",
-  color: "var(--MH-Theme-Primary-Base, #69BBC4)",
-  border: "1px solid var(--MH-Theme-Primary-Base, #69BBC4)",
+  color: "var(--MH-Theme-Primary-Base, #69bbc4)",
+  border: "1px solid var(--MH-Theme-Primary-Base, #69bbc4)",
 };
+// Matches Button's OUTLINE_HOVER background. Was opacity: 0.8 — a dip on the
+// whole control rather than a designed hover fill.
 const OUTLINE_HOVER = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  border: "1px solid var(--MH-Theme-Primary-Base, #69BBC4)",
-  opacity: 0.8,
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+  border: "1px solid var(--MH-Theme-Primary-Base, #69bbc4)",
 };
+// Matches Button's OUTLINE_PRESSED — a step deeper than hover.
 const OUTLINE_PRESSED = {
-  background: "var(--MH-Theme-Neutrals-Lighter, #F3F3F3)",
-  border: "1px solid var(--MH-Theme-Primary-Base, #69BBC4)",
-  opacity: 1,
+  background: "var(--MH-Theme-Primary-Light, #def8fb)",
+  border: "1px solid var(--MH-Theme-Primary-Base, #69bbc4)",
 };
 const OUTLINE_DISABLED = {
   background: "transparent",
-  color: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
-  border: "1px solid var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+  color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
   cursor: "default",
-  opacity: 1,
 };
 
 // --- Tonal (Primary Light — Icon Button DS, not Accent)
 const TONAL_BASE = {
   ...BASE_STYLE,
-  background: "var(--MH-Theme-Primary-Light, #DEF8FB)",
-  color: "var(--MH-Theme-Primary-Dark, #336F8A)",
+  background: "var(--MH-Theme-Primary-Light, #def8fb)",
+  color: "var(--MH-Theme-Primary-Dark, #336f8a)",
 };
+// KNOWN ISSUE: this hover repeats the base fill, so a drop shadow is the only
+// feedback — and `elevated={false}` removes that, leaving no hover state at
+// all. Material deepens the fill instead (a state layer of the content colour
+// over the container). Connect's ManageFavorite tries that as a local override
+// — Primary Light → Primary Medium, no shadow. If it holds up, fold it in here
+// as `{ background: "var(--MH-Theme-Primary-Medium, #a3d6db)" }` and drop the
+// override. Contrast checked: #336F8A on #A3D6DB is 3.45:1, over the 3:1 bar
+// for icons. Do not go on to Primary Base #69BBC4 — that falls to 2.47:1.
 const TONAL_HOVER = {
-  background: "var(--MH-Theme-Primary-Light, #DEF8FB)",
-  boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0,0,0,0.1))",
+  background: "var(--MH-Theme-Primary-Light, #def8fb)",
+  boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0, 0, 0, 0.1))",
 };
 const TONAL_PRESSED = {
   background: "#F4F8F7",
   boxShadow: "none",
 };
 const TONAL_DISABLED = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   cursor: "default",
   boxShadow: "none",
 };
 
-// --- Text
-const TEXT_BASE = {
+// --- Subtle (Primary Lighter behind a black glyph — the quiet light chip used
+// for close and dismiss actions, and by the menu bar's own icon buttons)
+const SUBTLE_BASE = {
   ...BASE_STYLE,
-  background: "transparent",
-  color: "var(--MH-Theme-Primary-Dark, #336F8A)",
+  background: "var(--MH-Theme-Primary-Lighter, #f4f8f7)",
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
 };
-const TEXT_HOVER = {
-  background: "var(--MH-Theme-Neutrals-Lighter, #F3F3F3)",
+const SUBTLE_HOVER = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
 };
-const TEXT_PRESSED = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
+const SUBTLE_PRESSED = {
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
 };
-const TEXT_DISABLED = {
-  background: "transparent",
-  color: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+const SUBTLE_DISABLED = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   cursor: "default",
 };
 
-function getVariantStyles(variant) {
+// --- Neutral (Neutrals Lighter behind a black glyph — Figma's default "Icon
+// Button": row actions like star/settings on a card, where subtle's Primary
+// tint would read as branded rather than a plain utility control)
+const NEUTRAL_BASE = {
+  ...BASE_STYLE,
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+};
+const NEUTRAL_HOVER = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+};
+const NEUTRAL_PRESSED = {
+  background: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  color: "var(--MH-Theme-Neutrals-White, #ffffff)",
+};
+const NEUTRAL_DISABLED = {
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+  color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  cursor: "default",
+};
+
+const TEXT_HOVER = {
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+};
+const TEXT_PRESSED = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+};
+const TEXT_DISABLED = {
+  background: "transparent",
+  color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  cursor: "default",
+};
+
+function getVariantStyles(variant, tone) {
+  const palette = TONES[tone] || TONES.primary;
   switch (variant) {
     case "outline":
       return {
@@ -120,9 +185,23 @@ function getVariantStyles(variant) {
         pressed: TONAL_PRESSED,
         disabled: TONAL_DISABLED,
       };
+    case "subtle":
+      return {
+        base: SUBTLE_BASE,
+        hover: SUBTLE_HOVER,
+        pressed: SUBTLE_PRESSED,
+        disabled: SUBTLE_DISABLED,
+      };
+    case "neutral":
+      return {
+        base: NEUTRAL_BASE,
+        hover: NEUTRAL_HOVER,
+        pressed: NEUTRAL_PRESSED,
+        disabled: NEUTRAL_DISABLED,
+      };
     case "text":
       return {
-        base: TEXT_BASE,
+        base: { ...BASE_STYLE, background: "transparent", color: palette.label },
         hover: TEXT_HOVER,
         pressed: TEXT_PRESSED,
         disabled: TEXT_DISABLED,
@@ -130,7 +209,11 @@ function getVariantStyles(variant) {
     case "filled":
     default:
       return {
-        base: FILLED_BASE,
+        base: {
+          ...BASE_STYLE,
+          background: palette.fill,
+          color: "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+        },
         hover: FILLED_HOVER,
         pressed: FILLED_PRESSED,
         disabled: FILLED_DISABLED,
@@ -140,7 +223,7 @@ function getVariantStyles(variant) {
 
 const FOCUS_VISIBLE_STYLE =
   ".DesignSystem-IconButton:focus-visible {" +
-  "outline: 2px solid var(--MH-Theme-Primary-Dark, #336F8A);" +
+  "outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);" +
   "outline-offset: 2px;" +
   "}" +
   ".DesignSystem-IconButton-Icon svg {" +
@@ -166,10 +249,19 @@ const ICON_WRAPPER_STYLE = {
 
 /**
  * Design System Icon Button. Circular 40px control for icon-only actions.
- * Four variants: filled, outline, tonal, text. Matches Figma (node 1049-4895).
+ * Matches Figma (node 1049-4895).
  *
- * @param {"filled"|"outline"|"tonal"|"text"} [variant="filled"] - Visual style.
+ * Variants: filled, outline, tonal, text, subtle, and neutral. Subtle is a
+ * quiet light chip (Primary Lighter behind a black glyph) for close and
+ * dismiss actions; neutral (Neutrals Lighter behind a black glyph) is Figma's
+ * default row-action Icon Button — star, edit, settings on a card.
+ *
+ * @param {"filled"|"outline"|"tonal"|"text"|"subtle"|"neutral"} [variant="filled"] - Visual style.
+ * @param {"primary"|"accent"|"tertiary"} [tone="primary"] - Colour family for the filled
+ *   and text variants; the neutral variants ignore it.
  * @param {React.ReactNode} icon - 24px icon (required).
+ * @param {boolean} [elevated=true] - Hover elevation. Set false to drop the
+ *   hover drop shadow on the filled and tonal variants.
  * @param {boolean} [disabled=false] - Disabled state.
  * @param {"button"|"submit"|"reset"} [type="button"] - Native button type.
  * @param {function} [onClick] - Click handler.
@@ -181,7 +273,9 @@ const ICON_WRAPPER_STYLE = {
  */
 export default function IconButton({
   variant = "filled",
+  tone = "primary",
   icon = null,
+  elevated = true,
   disabled = false,
   type = "button",
   onClick,
@@ -194,7 +288,7 @@ export default function IconButton({
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
-  const styles = getVariantStyles(variant);
+  const styles = getVariantStyles(variant, tone);
   let buttonStyle = { ...styles.base };
 
   if (disabled) {
@@ -205,6 +299,11 @@ export default function IconButton({
     buttonStyle = { ...buttonStyle, ...styles.hover };
   }
 
+  if (!elevated) {
+    buttonStyle = { ...buttonStyle, boxShadow: "none" };
+  }
+
+  // Caller overrides win over both state and elevation.
   buttonStyle = { ...buttonStyle, ...style };
 
   const buttonClassName = className

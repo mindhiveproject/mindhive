@@ -92,7 +92,7 @@
 		"addStartingPoint": "प्रारंभिक बिंदु जोड़ें",
 		"lockedMessage": "यह अध्ययन सबमिट कर दिया गया है और इसे संपादित नहीं किया जा सकता। इसमें बदलाव करने के लिए, कृपया अपने शिक्षक से अध्ययन को सबमिट न करने का अनुरोध करें।",
 		"studyBuilderLocked": "अध्ययन बिल्डर लॉक",
-		"undo": ""
+		"undo": "पूर्ववत"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -130,6 +130,12 @@
 			"needsRevision": "संशोधन की आवश्यकता है",
 			"notStarted": "शुरू नहीं"
 		}
+	},
+	"cardBuilder": {
+		"milestones": "",
+		"milestonesNone": "",
+		"milestonesPlaceholder": "",
+		"milestonesText": ""
 	},
 	"cardNavigation": {
 		"back": "पीछे",
@@ -277,6 +283,7 @@
 				"create": "डेटासेट बनाएं"
 			},
 			"dataSourceLabel": "डेटा स्रोत",
+			"errorUploadingFile": "Error uploading file:",
 			"errorCreatingDataset": "डेटासेट बनाने में त्रुटि:",
 			"errorLoadingStudy": "अध्ययन लोड करने में त्रुटि:",
 			"loadingDataSources": "डेटा स्रोत लोड हो रहे हैं…",
@@ -365,9 +372,13 @@
 				"sharedWithCount": "साझा: {{count}}"
 			},
 			"operations": {
+				"compute": "",
 				"computeNew": "नए चर की गणना करें",
+				"copy": "",
 				"copyExisting": "मौजूदा वेरिएबल की प्रतिलिपि बनाएँ",
+				"recode": "",
 				"recodeVariable": "एक वेरिएबल को रिकोड करें",
+				"reverse": "",
 				"reverseScore": "रिवर्स स्कोर"
 			},
 			"readOnlyToolbarHint": "इस डेटासेट को संपादित करने या कॉपी करने के लिए, इस जर्नल को किसी कार्यक्षेत्र से खोलें।",
@@ -403,6 +414,7 @@
 		},
 		"datasets": {
 			"addDataset": "डेटासेट जोड़ें",
+			"cancel": "",
 			"copyConfirm": {
 				"confirm": "कॉपी सहेजें",
 				"message": "आपके द्वारा किए गए परिवर्तनों के साथ एक नया डेटासेट बनाया जाएगा, जिसका स्वामित्व आपके पास होगा और उसे इस जर्नल से लिंक किया जाएगा। आप यह चुन सकते हैं कि सहयोगी इस सामग्री को संपादित कर सकते हैं या नहीं।"
@@ -443,11 +455,13 @@
 			},
 			"originTooltip": "यह डेटासेट कैसे बनाया गया।",
 			"renameDisabledNotOwner": "इस डेटासेट का नाम केवल इसका निर्माता ही बदल सकता है।",
+			"saveChanges": "",
+			"saving": "",
 			"scopes": {
 				"classNetwork": "क्लास नेटवर्क",
 				"empty": {
 					"classNetwork": "इस परियोजना या अध्ययन के लिए आपके कक्षा नेटवर्क से कोई डेटासेट स्वीकार नहीं किया जाएगा।",
-					"me": "",
+					"me": "अभी आपके लिए कोई डेटासेट उपलब्ध नहीं है।",
 					"myClass": "आपकी कक्षाओं से अभी तक कोई डेटासेट उपलब्ध नहीं है।",
 					"public": "कोई सार्वजनिक डेटासेट नहीं मिला।",
 					"sharedWithMe": "आपके साथ कोई डेटासेट साझा नहीं किया गया है।",
@@ -455,13 +469,13 @@
 				},
 				"intro": {
 					"classNetwork": "इस परियोजना या अध्ययन से संबंधित डेटासेट आपकी कक्षा के नेटवर्क में मौजूद कक्षाओं से लिए गए हैं।",
-					"me": "",
+					"me": "आप सभी डेटासेट देख सकते हैं — चाहे वे अपलोड किए गए हों, आपके साथ साझा किए गए हों, आपकी कक्षा से हों, कक्षा नेटवर्क से हों या सार्वजनिक रूप से उपलब्ध हों।",
 					"myClass": "आपकी कक्षाओं में अध्ययन या परियोजनाओं से जुड़े डेटासेट।",
 					"public": "सार्वजनिक जर्नल टेम्पलेट्स से डेटासेट।",
 					"sharedWithMe": "वे डेटासेट जो अन्य लोगों ने आपके साथ सहयोगी के रूप में साझा किए हैं।",
 					"uploaded": "आपके द्वारा अपलोड किए गए डेटासेट।"
 				},
-				"me": "",
+				"me": "मुझे",
 				"myClass": "मेरी कक्षा",
 				"public": "जनता",
 				"sharedWithMe": "मेरे साथ साझा किया गया",
@@ -819,9 +833,11 @@
 			"addComponent": "अवयव",
 			"addComponentAria": "इस वर्कस्पेस में एक कंपोनेंट जोड़ें",
 			"addJournal": "पत्रिका",
+			"addJournalAria": "",
 			"addJournalScratch": "बिल्कुल शुरुआत से एक डायरी बनाएं",
 			"addJournalTemplate": "जर्नल टेम्पलेट जोड़ें",
 			"addWorkspace": "कार्यक्षेत्र जोड़ें",
+			"addWorkspaceAria": "",
 			"addWorkspaceDropdown": "कार्यस्थान",
 			"addWorkspaceError": "कार्यक्षेत्र जोड़ने में त्रुटि",
 			"addWorkspaceLoading": "जोड़ रहे हैं…",
@@ -1137,6 +1153,10 @@
 			"working": "कार्य प्रगति पर है"
 		}
 	},
+	"dataUpload": {
+		"chooseDataFile": "",
+		"useStudyData": ""
+	},
 	"dataUsage": {
 		"and": "और",
 		"educationLabel": "हाँ, लेकिन केवल शैक्षिक और सामुदायिक कार्यक्रमों के लिए उपयोग करें",
@@ -1183,20 +1203,35 @@
 	"developA": "एक {{विकसित}} विकसित करें",
 	"developHeaderDescription": "यहां अपने अध्ययन, कार्य और सर्वेक्षण बनाएं, संपादित करें और प्रबंधित करें।",
 	"developNew": "नया विकास करें",
+	"developNewMenu": {
+		"block": "",
+		"study": "",
+		"survey": "",
+		"task": "",
+		"visual": ""
+	},
 	"developProjects": {
 		"activeProjects": "सक्रिय परियोजनाएँ",
 		"allProjects": "सभी परियोजनाएँ",
 		"archivedProjects": "संग्रहित परियोजनाएँ",
 		"classFilterPlaceholder": "कक्षाएं चुनें",
+		"empty": "",
 		"filterByClass": "वर्ग के आधार पर फ़िल्टर करें",
 		"filterByStatus": "स्थिति के अनुसार फ़िल्टर करें",
 		"unnamedClass": "कक्षा"
 	},
+	"developSections": "",
 	"developStudies": {
 		"classFilterPlaceholder": "कक्षाएं चुनें",
+		"empty": "",
 		"filterByClass": "वर्ग के आधार पर फ़िल्टर करें",
 		"filterByStatus": "स्थिति के अनुसार फ़िल्टर करें",
 		"unnamedClass": "कक्षा"
+	},
+	"developTasks": {
+		"emptyBlock": "",
+		"emptySurvey": "",
+		"emptyTask": ""
 	},
 	"duplicateEditBlock": "पहले से मौजूद माइंडहाइव ब्लॉक और उसके पैरामीटर्स की प्रतिलिपि बनाएँ और उन्हें संपादित करें।",
 	"duplicateEditSurvey": "पहले से मौजूद माइंडहाइव सर्वेक्षण और उसके मापदंडों की प्रतिलिपि बनाना और उन्हें संपादित करना।",
@@ -1204,10 +1239,10 @@
 	"durationHelp": "किसी व्यक्ति को {{taskType}} पूरा करने में लगभग कितना समय लगेगा?",
 	"engine": {
 		"copy": "कॉपी",
-		"cycleLinkPrevented": "",
-		"cycleLinkPreventedTitle": "",
+		"cycleLinkPrevented": "यह संबंध एक ऐसा चक्र बना देगा जिसका कोई वैध अंत नहीं होगा। कृपया कोई दूसरा मार्ग चुनें ताकि अध्ययन पूरा हो सके।",
+		"cycleLinkPreventedTitle": "गोलाकार प्रवाह की अनुमति नहीं है",
 		"save": "बचाना",
-		"saveFailed": "",
+		"saveFailed": "अध्ययन सहेजा नहीं जा सका: {{message}}। कृपया अपना कनेक्शन जांचें और पुनः प्रयास करें।",
 		"studyLocked": "अध्ययन को बंद कर दिया गया है"
 	},
 	"externalDataWarning": "डेटा MH डेटाबेस में सहेजा नहीं जाएगा",
@@ -1285,9 +1320,48 @@
 		"status": "स्थिति"
 	},
 	"inner": {
+		"addMilestoneToBoard": "",
+		"addMilestoneToBoardAria": "",
+		"addMilestoneToBoardFailed": "",
 		"addSection": "अनुभाग जोड़ें",
+		"addingMilestoneToBoard": "",
+		"associateCardsFailed": "",
+		"associateCardsPlaceholder": "",
+		"associateCardsSaving": "",
+		"associateCardsUnsavedLeave": "",
+		"associateCardsUnsavedSwitch": "",
+		"cancel": "",
+		"close": "",
+		"deleteItems": "",
+		"deleteItemsConfirmBody": "",
+		"deleteItemsConfirmCardsOnlyNote": "",
+		"deleteItemsConfirmMixedBody": "",
+		"deleteItemsConfirmSectionsBody": "",
+		"deleteItemsConfirmTitle": "",
+		"deleteItemsFailed": "",
+		"deleteMilestones": "",
+		"deleteMilestonesBody": "",
+		"deleteMilestonesCustomNote": "",
+		"deleteMilestonesDefaultNote": "",
+		"editAddedMilestone": "",
+		"firstSectionTitle": "",
+		"linkCardsToAddedMilestone": "",
+		"linkMilestoneToCards": "",
+		"milestoneAddedToBoard": "",
+		"milestonesNotOnBoard": "",
 		"newSection": "नया खंड",
-		"sectionTitlePlaceholder": "अनुभाग शीर्षक दर्ज करें"
+		"removeItemsCardsHeading": "",
+		"removeItemsDelete": "",
+		"removeItemsDeleted": "",
+		"removeItemsMilestonesHeading": "",
+		"removeItemsMilestonesInSectionsNote": "",
+		"removeItemsRemovedFromBoard": "",
+		"removeMilestonesFromBoard": "",
+		"removeMilestonesFromBoardBody": "",
+		"save": "",
+		"sectionTitlePlaceholder": "अनुभाग शीर्षक दर्ज करें",
+		"selectItem": "",
+		"selectSection": ""
 	},
 	"interests": "रुचियां",
 	"introductionVideo": "परिचय वीडियो",
@@ -1309,6 +1383,8 @@
 		"comments": "टिप्पणियाँ",
 		"commentsPlaceholder": "अपनी टिप्पणी यहाँ लिखें...",
 		"expandOriginalEntry": "अपनी मूल प्रविष्टि देखने के लिए विस्तार करें",
+		"originalEntry": "आपकी मूल प्रविष्टि",
+		"previousEntries": "आपकी पिछली प्रविष्टियाँ",
 		"forTeacherAndCollaborators": "केवल मेरे शिक्षक और परियोजना सहयोगियों के लिए",
 		"instructions": "निर्देश",
 		"lockedMessage": "कार्ड का संपादन वर्तमान में किया जा रहा है",
@@ -1338,7 +1414,7 @@
 	},
 	"menu": {
 		"addBlock": "एक ब्लॉक जोड़ें",
-		"settings": "",
+		"settings": "समायोजन",
 		"studyFlow": "अध्ययन प्रवाह",
 		"studySettings": "अध्ययन सेटिंग्स"
 	},
@@ -1360,6 +1436,7 @@
 	"myStudies": "मेरी पढ़ाई",
 	"mySurveys": "मेरे सर्वेक्षण",
 	"myTasks": "मेरे कार्य",
+	"myVisuals": "",
 	"navigation": {
 		"back": "पीछे",
 		"cloneSavePrompt": "अध्ययन का नाम बदलें और सेव बटन पर क्लिक करें।",
@@ -1376,31 +1453,35 @@
 	"newProject": {
 		"addCollaborators": "सहयोगियों को जोड़ें",
 		"alreadyAssociatedTitle": "आपके पास पहले से ही इस वर्ग से संबद्ध एक प्रोजेक्ट है",
-		"alreadyAssociatedTitleStudy": "",
+		"alreadyAssociatedTitleStudy": "इस कक्षा से संबंधित एक अध्ययन आपके पास पहले से ही है।",
 		"alreadyAssociatedWarning": "जब तक आपको पता न हो कि आप क्या कर रहे हैं, तब तक आगे न बढ़ें।",
-		"alreadyAssociatedWarningStudy": "",
+		"alreadyAssociatedWarningStudy": "जब तक आपको यह न पता हो कि आप क्या कर रहे हैं, तब तक आगे न बढ़ें।",
 		"backToHome": "← घर वापस",
 		"createProject": "प्रोजेक्ट बनाएं",
-		"createStudy": "",
+		"createStudy": "अध्ययन बनाएं",
 		"giveNameAlert": "अपने प्रोजेक्ट को एक नाम दें",
-		"giveNameAlertStudy": "",
+		"giveNameAlertStudy": "अपने अध्ययन को एक नाम दें",
 		"goBackHome": "घर वापस जाओ",
 		"nameMessage": "अपने प्रोजेक्ट को एक नाम दें: यह अध्ययन का शीर्षक नहीं है, बल्कि वह नाम है जिसे आप अपने कार्यस्थल का नाम देना चाहते हैं।",
-		"nameMessageStudy": "",
+		"nameMessageStudy": "अपने अध्ययन कक्ष को एक नाम दें। आप अपने कार्यस्थल को यही नाम देना चाहते हैं।",
 		"namePlaceholder": "मेरे प्रोजेक्ट का नाम है",
-		"namePlaceholderStudy": "",
+		"namePlaceholderStudy": "मेरे अध्ययन का नाम है",
 		"nameYourProject": "अपने प्रोजेक्ट को नाम दें",
-		"nameYourStudy": "",
+		"nameYourStudy": "अपने अध्ययन का नाम लिखें",
 		"noTemplatesSubtitle": "प्रोजेक्ट शुरू करने के लिए, आपको एक प्रोजेक्ट बोर्ड टेम्पलेट की आवश्यकता होगी। हो सकता है कि आपके शिक्षक के पास इस कक्षा से जुड़ा कोई प्रोजेक्ट बोर्ड टेम्पलेट न हो।",
 		"noTemplatesTitle": "कक्षा में कोई प्रोजेक्ट बोर्ड टेम्पलेट नहीं हैं",
+		"publicTemplateWarningBody": "",
+		"publicTemplateWarningTitle": "",
 		"selectClass": "कक्षा का चयन करें",
-		"selectTemplate": "",
-		"selectTemplateAlert": "",
-		"selectTemplateHelp": "",
-		"templateClassLabel": "",
-		"templateOptionLabel": "",
+		"selectTemplate": "टेम्पलेट चुनें",
+		"selectTemplateAlert": "कृपया प्रस्ताव टेम्पलेट चुनें",
+		"selectTemplateHelp": "अपने शिक्षक द्वारा उपलब्ध कराए गए प्रोजेक्ट बोर्ड टेम्पलेट में से कोई एक चुनें और उसकी प्रतिलिपि बना लें।",
+		"selectTemplateHelpPublic": "",
+		"templateClassLabel": "वर्ग: {{className}}",
+		"templateOptionLabel": "{{templateName}} — {{className}}",
+		"templatePublicLabel": "",
 		"untitledProject": "शीर्षकहीन परियोजना",
-		"untitledStudy": ""
+		"untitledStudy": "शीर्षकहीन अध्ययन"
 	},
 	"notes": {
 		"noNotes": "अभी तक कोई नोट दर्ज नहीं किया गया है। नोट जोड़ने के लिए राइट-क्लिक करें।"
@@ -1492,6 +1573,10 @@
 	},
 	"participate": "हिस्सा लेना",
 	"participateAsGuest": "अतिथि के रूप में भाग लें",
+	"partSettings": {
+		"closeWithoutSaving": "",
+		"saveAndClose": ""
+	},
 	"pleaseLogin": "कृपया पहले लॉग इन करें!",
 	"preview": {
 		"description": "विवरण",
@@ -1523,6 +1608,8 @@
 		"selectExistingStudy": "मौजूदा अध्ययन का चयन करें",
 		"selectStudyFirst": "पहले अध्ययन का चयन करें",
 		"study": "अध्ययन:",
+		"studyNotLinkedToClassBody": "",
+		"studyNotLinkedToClassTitle": "",
 		"typeDeleteAlert": "कृपया अपना प्रोजेक्ट हटाने के लिए DELETE टाइप करें",
 		"typeDeleteToConfirm": "पुष्टि करने के लिए \"DELETE\" टाइप करें"
 	},
@@ -1547,6 +1634,7 @@
 		"delete": "मिटाना",
 		"editingClassProjectTemplateSubtitle": "यह तय करें कि आप इस प्रोजेक्ट बोर्ड से अपने छात्रों की प्रतियों में परिवर्तन कैसे प्रसारित करना चाहते हैं।",
 		"editingClassProjectTemplateTitle": "संपादन कक्षा परियोजना टेम्पलेट",
+		"editTitle": "",
 		"expandCollapseTemplateBanner": "टेम्पलेट अनुभाग को बड़ा या छोटा करें",
 		"makeTemplate": "इस प्रोजेक्ट बोर्ड को एक सार्वजनिक टेम्पलेट बनाएँ",
 		"name": "प्रस्ताव का नाम",
@@ -1643,6 +1731,10 @@
 		"linkToProposal": "प्रस्ताव का लिंक",
 		"selectCard": "कार्ड चुनें"
 	},
+	"proposalTemplates": {
+		"create": "",
+		"myTemplates": ""
+	},
 	"resource": "संसाधन",
 	"resources": "संसाधन",
 	"resourcesCards": {
@@ -1734,7 +1826,16 @@
 	},
 	"reviewProposal": {
 		"feedback": "प्रतिक्रिया",
-		"instruction": "एक बार जब आप अपना प्रस्ताव या अध्ययन प्रस्तुत कर देंगे, तो आपकी समीक्षाएं यहां दिखाई देंगी।"
+		"instruction": "एक बार जब आप अपना प्रस्ताव या अध्ययन प्रस्तुत कर देंगे, तो आपकी समीक्षाएं यहां दिखाई देंगी।",
+		"needChecklist": "",
+		"needProjectBoard": "",
+		"step1": "",
+		"step2": "",
+		"submitProposal": "",
+		"submitProposalConfirm": "",
+		"submitStudyConfirm": "",
+		"submitStudyForFeedback": "",
+		"viewSubmission": ""
 	},
 	"reviewTabs": {
 		"howTab": "कैसे",
@@ -1886,14 +1987,19 @@
 	"section": {
 		"addCard": "कार्ड जोड़ें",
 		"addCardBtn": "[ कार्ड जोड़ने के लिए क्लिक करें ]",
+		"addCardMenu": {
+			"ariaLabel": "",
+			"milestone": "",
+			"project": ""
+		},
 		"card": "कार्ड",
 		"cards": "पत्ते",
 		"cardsCount": "{{count}} कार्ड{{count == 1 ? '' : 's'}}",
 		"createCardModal": {
 			"alreadyAddedLabel": "{{label}} (पहले ही जोड़ा जा चुका है)",
 			"alreadyAddedTooltip": "यह चेकपॉइंट पहले से ही बोर्ड पर अंकित है।",
-			"buildFormSubtitle": "",
-			"buildFormTitle": "",
+			"buildFormSubtitle": "यह टेम्पलेट बोर्ड के लिए ही सीमित है। नीचे कार्ड और फ़ील्ड जोड़ें, फिर प्रकाशित करें। छात्रों द्वारा बनाए गए क्लोन प्रकाशित की गई हर चीज़ को इनहेरिट करेंगे।",
+			"buildFormTitle": "समीक्षा प्रपत्र बनाएँ: \"{{title}}\"",
 			"cancel": "रद्द करना",
 			"categories": {
 				"action": "एक्शन कार्ड",
@@ -1912,10 +2018,11 @@
 				"selectSourcePlaceholder": "समीक्षा चरण का चयन करें"
 			},
 			"customPreview": "यह अपने स्वयं के माइलस्टोन लेबल के साथ एक कस्टम समीक्षा चरण बनाता है।",
+			"defaultFormReadOnly": "",
 			"editForm": "फ़ॉर्म संपादित करें",
 			"editFormHint": "फॉर्म संपादन की सुविधा अन्यत्र उपलब्ध है।",
-			"finishBuilding": "",
-			"finishDraftConfirm": "",
+			"finishBuilding": "खत्म करना",
+			"finishDraftConfirm": "यह समीक्षा प्रपत्र अभी मसौदा है। प्रकाशन से पहले समीक्षा के दौरान छात्र इसे नहीं देख पाएंगे। फिर भी इसे पूरा करें?",
 			"formTemplate": {
 				"blank": "रिक्त फॉर्म",
 				"defaultLabel": "{{label}}",
@@ -1928,25 +2035,27 @@
 			},
 			"newCheckpoint": "+ नया एक्शन कार्ड",
 			"noPreview": "इस कार्ड प्रकार से कोई समीक्षा प्रपत्र संबद्ध नहीं है।",
+			"noStudyQuestionnaire": "",
+			"openingEditor": "",
 			"previewLabel": "समीक्षा प्रपत्र का पूर्वावलोकन",
 			"previewLoading": "पूर्वावलोकन लोड हो रहा है...",
 			"proposalPreview": "छात्रों के लिए सामग्री फ़ील्ड के साथ एक नियमित प्रस्ताव कार्ड जोड़ता है।",
-			"publish": "",
-			"publishing": "",
+			"publish": "प्रकाशित करें…",
+			"publishing": "प्रकाशन…",
 			"publishModal": {
-				"body": "",
-				"cancel": "",
-				"changelogLabel": "",
-				"changelogPlaceholder": "",
-				"confirm": "",
-				"confirmBusy": "",
-				"errorHeading": "",
-				"siblingWarning": "",
-				"title": ""
+				"body": "रेंडरर स्कोप {{scope}} पर इस संस्करण को तुरंत परोसना शुरू कर देगा।",
+				"cancel": "रद्द करना",
+				"changelogLabel": "क्या बदलाव आया? (वैकल्पिक)",
+				"changelogPlaceholder": "उदाहरण के लिए, आईआरबी नंबर फ़ील्ड जोड़ा गया; प्रोजेक्ट स्कोप कार्ड को पुनर्व्यवस्थित किया गया।",
+				"confirm": "प्रकाशन की पुष्टि करें",
+				"confirmBusy": "प्रकाशन…",
+				"errorHeading": "प्रकाशित नहीं हो सका:",
+				"siblingWarning": "ध्यान दें — वर्तमान में लाइव संस्करण v{{version}} स्वतः ही संग्रहीत हो जाएगा, इसलिए प्रति स्कोप केवल एक ही प्रकाशित संस्करण सक्रिय रहेगा।",
+				"title": "प्रकाशित करें \"{{title}}\" v{{version}}?"
 			},
 			"scratchPreview": "इस चरण से जुड़ा एक खाली कार्ड वाला ड्राफ्ट समीक्षा फॉर्म तैयार करता है। समीक्षा में प्रदर्शित होने से पहले फॉर्म को एडमिन में प्रकाशित करें।",
-			"statusDraft": "",
-			"statusPublished": "",
+			"statusDraft": "मसौदा",
+			"statusPublished": "प्रकाशित",
 			"steps": {
 				"cardType": "कार्ड का प्रकार",
 				"checkpoint": "जांच की चौकी",
@@ -1969,6 +2078,7 @@
 			}
 		},
 		"deleteSectionConfirm": "क्या आप वाकई इस प्रस्ताव अनुभाग को हटाना चाहते हैं? इस अनुभाग के सभी कार्ड भी हटा दिए जाएँगे। इस कार्रवाई को पूर्ववत नहीं किया जा सकता।",
+		"editTitle": "",
 		"enterNewTitle": "कृपया शीर्षक दर्ज करें",
 		"newCard": "नया कार्ड",
 		"newCardPlaceholder": "नया कार्ड शीर्षक दर्ज करें",
@@ -1976,8 +2086,8 @@
 		"sectionTitlePlaceholder": "अनुभाग शीर्षक दर्ज करें"
 	},
 	"selector": {
-		"addBlockAria": "",
-		"addFavoriteAria": "",
+		"addBlockAria": "ब्लॉक जोड़ें",
+		"addFavoriteAria": "पसंदीदा में जोड़े",
 		"basicBlocks": {
 			"description": "क्या आप अपने प्रतिभागियों के लिए कस्टम निर्देश शामिल करना चाहते हैं या अपने अध्ययन की प्रक्रिया में लिंक और/या वीडियो एम्बेड करना चाहते हैं? एक बुनियादी ब्लॉक चुनें और संपादित करें",
 			"title": "बुनियादी ब्लॉक"
@@ -1987,9 +2097,9 @@
 			"myFavorite": "मेरे पसंदीदा",
 			"ownedByMe": "मेरे स्वामित्व में"
 		},
-		"infoAria": "",
-		"previewAria": "",
-		"removeFavoriteAria": "",
+		"infoAria": "ब्लॉक जानकारी",
+		"previewAria": "पूर्वावलोकन ब्लॉक",
+		"removeFavoriteAria": "पसंदीदा से हटाएं",
 		"searchPlaceholder": "🔍 खोज",
 		"studyDesign": {
 			"betweenSubjects": "विषयों के बीच डिज़ाइन",
@@ -2000,8 +2110,8 @@
 		},
 		"surveys": {
 			"buildOwn": "क्या आपको अपने अध्ययन के किसी निर्माण को मापने के लिए कोई उपकरण नहीं मिल रहा है? सर्वेक्षण निर्माता और शिक्षक की मदद से अपना खुद का उपकरण बनाएँ:",
-			"buildOwnLine1": "",
-			"buildOwnLine2": "",
+			"buildOwnLine1": "क्या आपको अपने अध्ययन के किसी एक पहलू को मापने के लिए कोई उपकरण नहीं मिल रहा है?",
+			"buildOwnLine2": "सर्वे बिल्डर और शिक्षक की सहायता से अपना खुद का सर्वे बनाएं",
 			"description": "क्या आप स्व-रिपोर्ट के ज़रिए प्रतिभागियों के नज़रिए, अनुभव या राय को मापना चाहते हैं? मान्य सर्वेक्षणों के इस बैंक में से चुनें",
 			"title": "सर्वेक्षण"
 		},
@@ -2011,9 +2121,9 @@
 		},
 		"templates": {
 			"description": "क्या आप बिल्कुल नए सिरे से शुरुआत नहीं करना चाहते? इस बैंक में दिए गए किसी एक टेम्पलेट का इस्तेमाल करके पहले से तैयार अध्ययन डिज़ाइन चुनें और उसे संपादित करें",
-			"openStudyAria": "",
+			"openStudyAria": "खुला अध्ययन",
 			"title": "टेम्पलेट्स",
-			"tryThisFlow": ""
+			"tryThisFlow": "इस प्रक्रिया को आजमाएं"
 		}
 	},
 	"selectWhichToClone": "नीचे वह {{taskType}} चुनें जिसे आप क्लोन करना चाहते हैं।",
@@ -2097,21 +2207,21 @@
 	"studyDescription": "एक अध्ययन एक शोध परियोजना है जिसमें एक शोध प्रश्न होता है। इसमें कई कार्य और/या सर्वेक्षण शामिल हो सकते हैं।",
 	"studyFlow": {
 		"empty": {
-			"description": "",
-			"title": ""
+			"description": "कैनवास पर ब्लॉक जोड़ें और उन्हें आपस में जोड़कर देखें कि प्रतिभागी आपके अध्ययन में कैसे आगे बढ़ते हैं।",
+			"title": "अभी तक कोई अध्ययन प्रवाह नहीं है"
 		},
 		"noTasks": {
-			"description": "",
-			"title": ""
+			"description": "यहां आप कार्यों या सर्वेक्षणों का पूर्वावलोकन करने के लिए उन्हें अपने अध्ययन प्रवाह से जोड़ सकते हैं।",
+			"title": "इस प्रवाह में कोई कार्य नहीं हैं"
 		},
 		"preview": {
-			"branch": "",
-			"collapseAria": "",
-			"defaultPath": "",
-			"expandAria": "",
-			"legend": "",
-			"probabilityAria": "",
-			"taskCount": ""
+			"branch": "शाखा: {{name}}",
+			"collapseAria": "पथ को ढहाएँ {{name}}",
+			"defaultPath": "डिफ़ॉल्ट पथ",
+			"expandAria": "पथ {{name}}का विस्तार करें",
+			"legend": "100 से अधिक प्रतिभागियों के सिमुलेशन किए गए। पथों को उनकी आवृत्ति के अनुसार क्रमबद्ध किया गया है।",
+			"probabilityAria": "सिम्युलेटेड रन का{{frequency}} प्रतिशत",
+			"taskCount": "{{count}} कार्य"
 		}
 	},
 	"studyManager": {
@@ -2154,6 +2264,9 @@
 	},
 	"submit": "जमा करना",
 	"submitStudy": {
+		"goToStudyBuilder": "अध्ययन निर्माता पर जाएँ",
+		"createStudyFirst": "डेटा संग्रह के लिए सबमिट करने से पहले अपना अध्ययन बनाएँ।",
+		"noStudyYet": "आपके प्रोजेक्ट में अभी तक कोई अध्ययन नहीं है।",
 		"appearInFeedbackCenter": "आपका अध्ययन फीडबैक केंद्र में दिखाई देगा।",
 		"completeAllRequired": "कृपया फीडबैक के लिए अपना प्रस्ताव प्रस्तुत करने से पहले सभी आवश्यक कार्ड भरें।",
 		"dataCollection": "डेटा संग्रहण",
@@ -2203,8 +2316,8 @@
 		"type": "प्रकार",
 		"variableName": "वेरिएबल नाम",
 		"variableNamePlaceholder": "जैसे. response_1 (उत्तर संग्रहीत करने के लिए उपयोग किया जाता है)",
-		"variableNameStoredAs": "",
-		"variableNameStoredAsFallback": "",
+		"variableNameStoredAs": "इस रूप में संग्रहीत: {{keys}}",
+		"variableNameStoredAsFallback": "इस प्रकार संग्रहित: यदि खाली छोड़ा जाए तो हेडर से स्वतः उत्पन्न होता है",
 		"vas": "दृश्य स्केल"
 	},
 	"surveyDescription": "सर्वेक्षण में प्रतिभागियों से उनके बारे में, उनके व्यवहार के बारे में, या उनकी भावनाओं के बारे में प्रश्न पूछे जाते हैं।",
@@ -2279,6 +2392,7 @@
 		"deactivate": "निष्क्रिय करें",
 		"description": "इस क्लास टेम्प्लेट में कस्टम समीक्षा चरण जोड़ें। प्रत्येक चरण एक एक्शन कार्ड बनाता है जिसका उपयोग छात्र प्रतिक्रिया के लिए अपना कार्य जमा करने के लिए करते हैं।",
 		"hasActionCard": "एक्शन कार्ड लिंक किया गया",
+		"platformDefault": "",
 		"stepDescription": "विवरण",
 		"stepTitle": "चरण शीर्षक",
 		"title": "समीक्षा चरण"
@@ -2288,6 +2402,7 @@
 	"tiptap": {
 		"insertImageAria": "चित्र डालें",
 		"insertImagePrompt": "छवि का URL दर्ज करें:",
+		"linkPrompt": "",
 		"mediaCancelEdit": "रद्द करना",
 		"mediaCanvaExportThumb": "कैनवा पीडीएफ निर्यात",
 		"mediaDelete": "मिटाना",
@@ -2328,7 +2443,33 @@
 		"mediaUploading": "अपलोड हो रहा है...",
 		"mediaUploadNew": "नई छवि अपलोड करें",
 		"pasteImageNoMediaScope": "यहां इमेज पेस्ट करने का विकल्प उपलब्ध नहीं है। इमेज बटन का उपयोग करें और इमेज का URL दर्ज करें।",
-		"pasteImageUploadFailed": "पेस्ट की गई इमेज अपलोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें और दोबारा प्रयास करें।"
+		"pasteImageUploadFailed": "पेस्ट की गई इमेज अपलोड नहीं हो सकी। कृपया अपना इंटरनेट कनेक्शन जांचें और दोबारा प्रयास करें।",
+		"toolbar": {
+			"insertLink": "",
+			"redo": "",
+			"tableAddColumnAfter": "",
+			"tableAddColumnBefore": "",
+			"tableAddRowAfter": "",
+			"tableAddRowBefore": "",
+			"tableDeleteColumn": "",
+			"tableDeleteRow": "",
+			"tableDeleteTable": "",
+			"tableInsert": "",
+			"tableMergeCells": "",
+			"tableOptions": "",
+			"tableSplitCell": "",
+			"tableToggleHeaderCell": "",
+			"tableToggleHeaderColumn": "",
+			"tableToggleHeaderRow": "",
+			"toggleBlockquote": "",
+			"toggleBold": "",
+			"toggleBulletList": "",
+			"toggleHeading1": "",
+			"toggleItalic": "",
+			"toggleNumberedList": "",
+			"toggleUnderline": "",
+			"undo": ""
+		}
 	},
 	"title": "अध्ययन निर्माता",
 	"titleText": "शीर्षक",
@@ -2353,38 +2494,38 @@
 		"addMore": "अधिक जोड़ें"
 	},
 	"version": {
-		"actionsFor": "",
-		"autoName": "",
-		"cancel": "",
-		"cannotDeleteCollectionVersion": "",
-		"cannotDeleteFavorite": "",
-		"cannotDeleteWithData": "",
-		"confirmChangeCollectionVersion": "",
+		"actionsFor": " {{versionName}}के लिए क्रियाएँ",
+		"autoName": "संस्करण {{number}}",
+		"cancel": "रद्द करना",
+		"cannotDeleteCollectionVersion": "यह संस्करण डेटा संग्रह के लिए उपयोग किया जाता है और इसे हटाया नहीं जा सकता। कृपया डेटा संग्रह के लिए पहले कोई दूसरा संस्करण चुनें।",
+		"cannotDeleteFavorite": "इस संस्करण को महत्वपूर्ण के रूप में चिह्नित किया गया है और इसे हटाया नहीं जा सकता। कृपया पहले तारा चिह्न हटा दें।",
+		"cannotDeleteWithData": "इस संस्करण को हटाया नहीं जा सकता क्योंकि {{count}} एकत्रित रिकॉर्ड इसका संदर्भ देते हैं।",
+		"confirmChangeCollectionVersion": "डेटा संग्रह शुरू हो चुका है। यदि आप डेटा संग्रह संस्करण बदलते हैं, तो अब से एकत्रित किए गए रिकॉर्ड इस संस्करण के साथ लेबल किए जाएंगे। जारी रखें?",
 		"confirmDelete": "क्या आप वाकई {{versionName}} को हटाना चाहते हैं?",
-		"confirmLoadUnsaved": "",
+		"confirmLoadUnsaved": "आपने कैनवास पर कुछ बदलाव किए हैं जिन्हें आपने सहेजा नहीं है। ये बदलाव इस नए संस्करण से बदल दिए जाएंगे। यदि आप इन बदलावों को रखना चाहते हैं, तो पहले अध्ययन को सहेज लें। क्या आप फिर भी इस संस्करण को लोड करना चाहते हैं?",
 		"createdOn": "पर बनाया",
-		"dataCollectionBadge": "",
-		"dataCollectionVersion": "",
+		"dataCollectionBadge": "डेटा संग्रहण",
+		"dataCollectionVersion": "डेटा संग्रह संस्करण",
 		"delete": "मिटाना",
 		"description": "विवरण",
 		"enterVersionName": "कृपया संस्करण का नाम दर्ज करें",
-		"headerNote": "",
-		"invalidDiagram": "",
+		"headerNote": "जब भी आप किसी बदले हुए अध्ययन डिज़ाइन को सहेजते हैं, तो वह यहाँ एक संस्करण के रूप में संग्रहीत हो जाता है।",
+		"invalidDiagram": "इस संस्करण का आरेख लोड नहीं हो सका।",
 		"load": "भार",
-		"loadedNote": "",
-		"loading": "",
-		"markAsImportant": "",
-		"missingDiagram": "",
+		"loadedNote": "{{versionName}} कैनवास पर मौजूद है लेकिन अभी तक सहेजा नहीं गया है। इसे सुरक्षित रखने के लिए अध्ययन को सहेजें।",
+		"loading": "वर्शन लोड हो रहे हैं...",
+		"markAsImportant": "महत्वपूर्ण के रूप में चिह्नित करें",
+		"missingDiagram": "इस संस्करण में लोड करने के लिए कोई सहेजा गया आरेख नहीं है।",
 		"name": "नाम",
-		"noVersionSaved": "",
-		"onlyImportant": "",
-		"removeFromImportant": "",
-		"rename": "",
-		"renameVersion": "",
-		"save": "",
+		"noVersionSaved": "अभी तक कोई संस्करण सहेजा नहीं गया है। अपने डिज़ाइन के पहले संस्करण को सहेजने के लिए अध्ययन को सहेजें।",
+		"onlyImportant": "केवल महत्वपूर्ण ({{count}})",
+		"removeFromImportant": "महत्वपूर्ण संस्करणों से हटाएँ",
+		"rename": "नाम बदलें",
+		"renameVersion": "संस्करण का नाम बदलें",
+		"save": "बचाना",
 		"title": "अध्ययन संस्करण",
-		"unknownVersion": "",
-		"useForDataCollection": ""
+		"unknownVersion": "एक ऐसा संस्करण जो अब उपलब्ध नहीं है",
+		"useForDataCollection": "डेटा संग्रह के लिए उपयोग करें"
 	},
 	"videoNotSupported": "वीडियो समर्थित नहीं है",
 	"viewer": {
@@ -2414,5 +2555,21 @@
 		"visualAnalogueScale": "दृश्य एनालॉग का पैमाना"
 	},
 	"visualize": "कल्पना",
-	"whatWouldYouLikeToDevelop": "आप क्या विकसित करना चाहेंगे?"
+	"visualsComingSoon": "",
+	"whatWouldYouLikeToDevelop": "आप क्या विकसित करना चाहेंगे?",
+	"createFromJsPsych": "Create from a jsPsych experiment",
+	"createFromJsPsychDescription": "Upload a jsPsych experiment as a zip. MindHive provides jsPsych and its plugins.",
+	"jsPsych": {
+		"title": "Experiment title",
+		"description": "Experiment description",
+		"archive": "jsPsych experiment (zip)",
+		"refused": "This archive can't be used yet:",
+		"envelopeTitle": "What MindHive provides: jsPsych {{version}}",
+		"ruleEntry": "Put an index.html at the top of the zip; it is the page the task opens.",
+		"ruleNoBundle": "Don't include jsPsych or its plugins, or load them from a CDN: MindHive adds them. Use the globals, such as initJsPsych and jsPsychHtmlKeyboardResponse.",
+		"ruleParams": "Build and run your timeline inside MindHive.onInit(…) and read settings from MindHive.params. Declare them in an optional mindhive.json: { \"parameters\": [{ \"name\": \"trials\", \"type\": \"number\", \"value\": 20 }] }.",
+		"ruleAggregate": "Return an object from on_finish to save summary results.",
+		"pluginsAvailable": "{{count}} plugins available",
+		"pluginsExcluded": "Not available: plugins that need a camera, microphone or eye tracker"
+	}
 }

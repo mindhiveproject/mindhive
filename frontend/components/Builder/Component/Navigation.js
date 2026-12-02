@@ -1,6 +1,9 @@
 import Link from "next/link";
 import useTranslation from "next-translate/useTranslation";
 import { useRouter } from "next/router";
+import Button from "../../DesignSystem/Button";
+import { ShareIcon } from "../../DesignSystem/Icons";
+import { getLocalizedField } from "../../../lib/i18nContent";
 
 const itemsInternalTask = [
   {
@@ -57,6 +60,7 @@ export default function Navigation({
   isTemplateAuthor,
   close,
   isInStudyBuilder,
+  onShareCopy,
 }) {
   const { t } = useTranslation("builder");
   // decide whether include the template tab based on whether the user is the author or a collaborator on the template
@@ -93,15 +97,29 @@ export default function Navigation({
 
           <div>
             <span className="studyTitle">
-              {task?.i18nContent?.[locale]?.title || task?.title}
+              {getLocalizedField(task, "title", locale)}
             </span>
           </div>
         </div>
         <div className="rightPanel">
+          {onShareCopy && (
+            <Button
+              variant="outline"
+              type="button"
+              onClick={onShareCopy}
+              leadingIcon={<ShareIcon aria-hidden />}
+            >
+              {t("shareCopy.open", {}, { default: "Share a copy" })}
+            </Button>
+          )}
           <div className="submitButton">
-            <button onClick={() => handleSubmit()}>
-              {submitBtnName || t("submit")}
-            </button>
+            {isInStudyBuilder ? (
+              <span className="autosaveStatus">{submitBtnName}</span>
+            ) : (
+              <Button variant="filled" type="button" onClick={() => handleSubmit()}>
+                {submitBtnName || t("submit", {}, { default: "Submit" })}
+              </Button>
+            )}
           </div>
 
           {/* {openFullscreenPreview && (
@@ -119,6 +137,7 @@ export default function Navigation({
         </div>
       </div>
 
+      {items.length > 1 && (
       <div className="secondLine">
         <div className="menu">
           {items.map((item, i) => (
@@ -140,6 +159,7 @@ export default function Navigation({
           ))}
         </div>
       </div>
+      )}
     </div>
   );
 }

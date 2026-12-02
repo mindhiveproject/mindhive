@@ -1,4 +1,5 @@
 import { list } from "@keystone-6/core";
+const { uniqueSlug } = require("../lib/uniqueSlug");
 import {
   text,
   relationship,
@@ -9,15 +10,37 @@ import {
   checkbox,
   json,
 } from "@keystone-6/core/fields";
-import slugify from "slugify";
+
+import {
+  signedInWrites,
+  studyUpdateFilter,
+  authorFilter,
+  isAdmin,
+} from "../access";
+import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
+
+const { isTrustedSession } = require("../lib/studyDataCollection");
+
+const LOCKED_DATA_COLLECTION = ["SUBMITTED", "FINISHED"];
+
+// Signed-in callers other than admins and the setStudyDataCollection mutation
+// (lib/studyDataCollection.js) may not change these values. Internal writes
+// without a session (seeds, scripts) pass.
+function isGuardedCaller(context: any) {
+  const session = context.session;
+  if (!session?.itemId) return false;
+  if (isTrustedSession(session)) return false;
+  return !isAdmin({ session } as any);
+}
 
 export const Study = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
+    // Anyone may read (participants need studies/tasks); changes need a
+    // signed-in owner.
+    operation: signedInWrites,
+    filter: {
+      update: studyUpdateFilter,
+      delete: authorFilter,
     },
   },
   fields: {
@@ -31,23 +54,7 @@ export const Study = list({
           if (operation === "create") {
             const { title } = inputData;
             if (title) {
-              let slug = slugify(title, {
-                remove: /[*+~.()'"!:@]/g, // remove characters that match regex
-                lower: true, // convert to lower case
-                strict: true, // strip special characters except replacement
-              });
-              const items = await context.query.Study.findMany({
-                where: { slug: { startsWith: slug } },
-                query: "id slug",
-              });
-              if (items.length) {
-                const re = new RegExp(`${slug}-*\\d*$`);
-                const slugs = items.filter((item) => item.slug.match(re));
-                if (slugs.length) {
-                  slug = `${slug}-${slugs.length}`;
-                }
-              }
-              return slug;
+              return uniqueSlug(context, "Study", title);
             }
           } else {
             return inputData.slug;
@@ -75,6 +82,24 @@ export const Study = list({
     components: json(),
     flow: json(),
     diagram: text(),
+    /**
+     * The design being edited together in the Study Builder: a base64 Yjs
+     * document managed by the collaboration server (collab-server.js,
+     * document `study:<id>`). The browser saves the design from it to
+     * `diagram` and `flow`, which stay what everything else reads. Not in the
+     * GraphQL API (the study is publicly readable) nor the Admin UI.
+     *
+     * Empty means "no shared document yet": the next person to open the
+     * builder starts one from `diagram`.
+     */
+    yjsState: text({
+      graphql: { omit: true },
+      ui: {
+        createView: { fieldMode: "hidden" },
+        itemView: { fieldMode: "hidden" },
+        listView: { fieldMode: "hidden" },
+      },
+    }),
     author: relationship({
       ref: "Profile.researcherIn",
       hooks: {
@@ -126,6 +151,8 @@ export const Study = list({
     classes: relationship({
       ref: "Class.studies",
       many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
     }),
     // messages: relationship to messages
     reviews: relationship({
@@ -162,6 +189,19 @@ export const Study = list({
       ref: "Datasource.study",
       many: true,
     }),
+    // Real-time data sources from the yq-data package (DataSourceBlock
+    // instances). Distinct from `datasources` above, which is the Data-Tool
+    // tabular list.
+    dataSources: relationship({
+      ref: "StudyDataSource.study",
+      many: true,
+    }),
+    // Per-participant real-time data source aggregates collected while
+    // running this study — see StudyDataSourceRecord.
+    dataSourceRecords: relationship({
+      ref: "StudyDataSourceRecord.study",
+      many: true,
+    }),
     proposalCards: relationship({
       ref: "ProposalCard.studies",
       many: true,
@@ -169,6 +209,16 @@ export const Study = list({
     mediaAssetsUsed: relationship({
       ref: "MediaAsset.usedInStudies",
       many: true,
+    }),
+    // Set from the class side only (Class.hiddenStudies, class staff).
+    hiddenInClasses: relationship({
+      ref: "Class.hiddenStudies",
+      many: true,
+      graphql: { omit: { create: true, update: true } },
+      ui: {
+        createView: { fieldMode: "hidden" },
+        itemView: { fieldMode: "read" },
+      },
     }),
     createdAt: timestamp({
       defaultValue: { kind: "now" },
@@ -197,6 +247,21 @@ export const Study = list({
         },
       ],
       defaultValue: "WORKING",
+      // The self-managed label of a study, and the stamp every dataset
+      // records (real vs test participants). Once a study is submitted, it
+      // follows the milestone: only setStudyDataCollection changes it.
+      hooks: {
+        validateInput({ operation, resolvedData, item, context, addValidationError }) {
+          if (operation !== "update" || resolvedData.status === undefined) return;
+          if (resolvedData.status === item?.status) return;
+          if (!LOCKED_DATA_COLLECTION.includes(item?.dataCollectionStatus as string)) return;
+          if (isGuardedCaller(context)) {
+            addValidationError(
+              "This study has been submitted: its status follows its class milestone."
+            );
+          }
+        },
+      },
     }),
     // id of the StudyVersion used for data collection: it is stamped on every
     // Dataset and keys the participant data-policy consent, so it deliberately
@@ -218,6 +283,21 @@ export const Study = list({
         { label: "Data collection is finished", value: "FINISHED" },
       ],
       defaultValue: "NOT_STARTED",
+      // Locks the study once submitted (frontend/lib/studyLock.js). Written
+      // only by setStudyDataCollection, which also updates every linked
+      // board's milestone.
+      hooks: {
+        validateInput({ operation, resolvedData, item, context, addValidationError }) {
+          if (resolvedData.dataCollectionStatus === undefined) return;
+          if (operation === "update" && resolvedData.dataCollectionStatus === item?.dataCollectionStatus) return;
+          if (operation === "create" && resolvedData.dataCollectionStatus === "NOT_STARTED") return;
+          if (isGuardedCaller(context)) {
+            addValidationError(
+              "A study's data collection is submitted, finished or reopened from its data-collection card or by a teacher."
+            );
+          }
+        },
+      },
     }),
     dataCollectionData: select({
       options: [
@@ -231,6 +311,10 @@ export const Study = list({
     dataCollectionOpenForParticipation: checkbox({ isFilterable: true }),
     logs: relationship({
       ref: "Log.study",
+      many: true,
+    }),
+    tickets: relationship({
+      ref: "Ticket.study",
       many: true,
     }),
   },

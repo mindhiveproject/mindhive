@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "بريد إلكتروني",
 		"forgotPassword": "نسيت كلمة السر؟",
 		"login": "تسجيل الدخول",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "كلمة المرور",
 		"requestReset": "طلب إعادة الضبط",
+		"reset": "",
+		"resetTitle": "",
 		"username": "اسم المستخدم"
 	},
 	"cancel": "يلغي",
@@ -98,13 +102,55 @@
 	},
 	"definitionForm": {
 		"fieldRequired": "",
+		"file": {
+			"current": "",
+			"download": "",
+			"downloadVideo": "",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "تصفح مجموعتنا من الدراسات والمهام والاستطلاعات التي أعدّها طلاب المرحلة الثانوية في برنامج MindHive وعلماء شركائنا. شارك في الدراسات أو استعرض المهام والاستطلاعات.",
@@ -226,6 +272,14 @@
 		"title": "إعدادات اللغة",
 		"updatePreferences": "تحديث التفضيلات"
 	},
+	"loading": "",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "",
+		"uploading": ""
+	},
 	"members": {
 		"typeUsername": "اكتب اسم المستخدم"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "المهام والاستطلاعات",
 		"teachers": "المعلمون"
 	},
+	"opportunities": {
+		"close": "",
+		"columns": {
+			"actions": "",
+			"name": "",
+			"status": "",
+			"visibility": ""
+		},
+		"delete": "",
+		"deleteConfirm": "",
+		"edit": "",
+		"empty": "",
+		"loading": "",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "",
 		"next": "التالي",
 		"of": "من {{pageCount}}",
 		"page": "صفحة",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "انتقل إلى المهمة التالية",
 		"thankYou": "شكرا لك على المشاركة في هذه المهمة!"
 	},
+	"remove": "",
 	"reviewed": {
 		"menuTitle": "تمت المراجعة"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "يحفظ",
 	"searchMembers": {
@@ -386,6 +469,7 @@
 		"level": "مستوى",
 		"myTags": "علاماتي",
 		"noParentTag": "لا يوجد علامة رئيسية",
+		"save": "",
 		"searchPlaceholder": "البحث عن العلامات",
 		"secondLevel": "المستوى الثاني",
 		"selectParentTag": "حدد العلامة الأصلية",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "أنت تشارك كضيف. معرفك العام القابل للقراءة هو {{id}",
 		"startNextTask": "ابدأ المهمة التالية"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

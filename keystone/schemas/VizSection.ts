@@ -12,15 +12,16 @@ import {
   float,
 } from "@keystone-6/core/fields";
 
+import {
+  adminOnlyFieldAccess,
+  journalListAccess,
+  journalParentGuard,
+} from "../access";
+
 export const VizSection = list({
-  access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
-    },
-  },
+  // Signed-in users only: the team of the journal's study or project, plus
+  // admin-marked templates for reading. See lib/journalAccess.js.
+  access: journalListAccess("VizSection"),
   fields: {
     title: text(),
     description: text(),
@@ -35,9 +36,9 @@ export const VizSection = list({
         { label: "code", value: "CODE" },
       ],
     }),
-    isPublic: checkbox({ isFilterable: true }),
-    isTemplate: checkbox({ isFilterable: true }),
-    isFeatured: checkbox({ isFilterable: true }),
+    isPublic: checkbox({ isFilterable: true, access: adminOnlyFieldAccess }),
+    isTemplate: checkbox({ isFilterable: true, access: adminOnlyFieldAccess }),
+    isFeatured: checkbox({ isFilterable: true, access: adminOnlyFieldAccess }),
     settings: json(),
     content: json(),
     vizChapter: relationship({
@@ -54,6 +55,7 @@ export const VizSection = list({
     position: float(),
   },
   hooks: {
+    validateInput: journalParentGuard("VizSection"),
     async resolveInput({ operation, resolvedData, item }) {
       // Automatically set updatedAt on create + update
       if (operation === "create" || operation === "update") {

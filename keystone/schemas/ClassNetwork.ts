@@ -11,6 +11,8 @@ import {
 } from "@keystone-6/core/fields";
 import uniqid from "uniqid";
 import { rules, isSignedIn, canAdminManageNetworks } from "../access";
+import { syncNetworkClassStaffAsRoundReviewers } from "../lib/classStaff";
+import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
 
 export const ClassNetwork = list({
   access: {
@@ -99,7 +101,12 @@ export const ClassNetwork = list({
         },
       },
     }),
-    classes: relationship({ ref: "Class.networks", many: true }),
+    classes: relationship({
+      ref: "Class.networks",
+      many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
+    }),
     memberProfiles: relationship({
       ref: "Profile.memberOfClassNetworks",
       many: true,
@@ -178,6 +185,11 @@ export const ClassNetwork = list({
       if (operation === "create" && !context.session?.itemId) {
         addValidationError("You must be signed in to create a class network.");
       }
+    },
+    async afterOperation({ operation, inputData, item, context }) {
+      if (operation !== "create" && operation !== "update") return;
+      if (!inputData?.classes || !item?.id) return;
+      await syncNetworkClassStaffAsRoundReviewers(context, String(item.id));
     },
   },
 });

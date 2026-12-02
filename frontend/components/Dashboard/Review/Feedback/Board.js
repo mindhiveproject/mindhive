@@ -1,12 +1,12 @@
 import { useQuery, useMutation } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 
-import { EDIT_REVIEW } from "../../../Mutations/Review";
+import { TOGGLE_REVIEW_UPVOTE } from "../../../Mutations/Review";
 import { PROPOSAL_REVIEWS_QUERY } from "../../../Queries/Proposal";
 import { ALL_PUBLIC_TASKS } from "../../../Queries/Task";
 
 import StyledFeedback from "../../../styles/StyledFeedback";
-import ManageFavorite from "../../../User/ManageFavorite";
+import FavoriteTaskChip from "../../../User/FavoriteTaskChip";
 import { useTemplateQuestions } from "../ProjectReview/Review/Template";
 
 function getQuestionTitle(card, status, templates) {
@@ -16,6 +16,73 @@ function getQuestionTitle(card, status, templates) {
 
   const templateItem = templates[status]?.find((item) => item.name === card?.name);
   return templateItem?.question || "";
+}
+
+function getQuestionSubLabels(card, status, templates) {
+  if (card?.subQuestionA || card?.subQuestionB) {
+    return {
+      subA: card.subQuestionA,
+      subB: card.subQuestionB,
+    };
+  }
+
+  const templateItem = templates[status]?.find((item) => item.name === card?.name);
+  return {
+    subA: templateItem?.subQuestionA,
+    subB: templateItem?.subQuestionB,
+  };
+}
+
+function hasReviewAnswer(card) {
+  const { answer } = card || {};
+  if (answer == null || answer === "") return false;
+
+  if (card.responseType === "dualTextarea" && typeof answer === "object") {
+    return Boolean(String(answer.subA || "").trim() || String(answer.subB || "").trim());
+  }
+
+  if (Array.isArray(answer)) {
+    return answer.length > 0;
+  }
+
+  if (typeof answer === "object") {
+    return false;
+  }
+
+  return true;
+}
+
+function ReviewAnswerContent({ card, status, templates }) {
+  const { answer, responseType } = card;
+
+  if (responseType === "dualTextarea" && answer && typeof answer === "object") {
+    const { subA: labelA, subB: labelB } = getQuestionSubLabels(card, status, templates);
+    const valueA = String(answer.subA || "").trim();
+    const valueB = String(answer.subB || "").trim();
+
+    return (
+      <>
+        {valueA ? (
+          <div className="reviewAnswerPart">
+            {labelA ? <div className="questionTitle">{labelA}</div> : null}
+            <div className="questionAnswer">{answer.subA}</div>
+          </div>
+        ) : null}
+        {valueB ? (
+          <div className="reviewAnswerPart">
+            {labelB ? <div className="questionTitle">{labelB}</div> : null}
+            <div className="questionAnswer">{answer.subB}</div>
+          </div>
+        ) : null}
+      </>
+    );
+  }
+
+  if (typeof answer === "object") {
+    return null;
+  }
+
+  return <div className="questionAnswer">{answer}</div>;
 }
 
 export default function Board({
@@ -30,18 +97,11 @@ export default function Board({
   const { data: publicTasksData } = useQuery(ALL_PUBLIC_TASKS);
   const publicTasks = publicTasksData?.tasks || [];
 
-  const [editReview] = useMutation(EDIT_REVIEW, {});
+  const [editReview] = useMutation(TOGGLE_REVIEW_UPVOTE, {});
 
   const voteReview = async ({ id, votedBefore }) => {
     await editReview({
-      variables: {
-        id: id,
-        input: {
-          upvotedBy: votedBefore
-            ? { disconnect: { id: user?.id } }
-            : { connect: { id: user?.id } },
-        },
-      },
+      variables: { id: id, upvote: !votedBefore },
       refetchQueries: [
         { query: PROPOSAL_REVIEWS_QUERY, variables: { id: projectId } },
       ],
@@ -68,7 +128,8 @@ export default function Board({
         return (
           <div key={num} className="section">
             <div className="topLine">
-              {status === "SUBMITTED_AS_PROPOSAL" ? (
+              {String(status || "").toLowerCase() ===
+              "submitted_as_proposal" ? (
                 <div className="reviewer">
                   {review?.author?.image?.image?.publicUrlTransformed ? (
                     <img
@@ -164,15 +225,21 @@ export default function Board({
                         task = tasksWithId[0];
                       }
                       return (
-                        <div key={id} className="task">
-                          <ManageFavorite user={user} id={id} />
-                          <a
-                            href={`/dashboard/discover/tasks?name=${task?.slug}`}
-                            target="_blank"
-                          >
-                            <div className="questionAnswer">{task.title}</div>
-                          </a>
-                        </div>
+                        <FavoriteTaskChip
+                          key={id}
+                          task={{ ...task, id }}
+                          user={user}
+                          onClick={
+                            task?.slug
+                              ? () =>
+                                  window.open(
+                                    `/dashboard/discover/tasks?name=${task.slug}`,
+                                    "_blank",
+                                    "noopener"
+                                  )
+                              : undefined
+                          }
+                        />
                       );
                     })}
                   </div>
@@ -186,13 +253,17 @@ export default function Board({
                     card.responseType !== "selectOne" &&
                     card.responseType !== "taskSelector"
                 )
-                .filter((card) => card.answer)
+                .filter((card) => hasReviewAnswer(card))
                 .map((card, cardNum) => (
                   <div key={cardNum} className="reviewerComment">
                     <div className="questionTitle">
                       {getQuestionTitle(card, status, templates)}
                     </div>
-                    <div className="questionAnswer">{card?.answer}</div>
+                    <ReviewAnswerContent
+                      card={card}
+                      status={status}
+                      templates={templates}
+                    />
                   </div>
                 ))}
             </div>

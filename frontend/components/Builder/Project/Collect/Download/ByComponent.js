@@ -1,10 +1,20 @@
 import { useState } from "react";
-import { Dropdown, Icon } from "semantic-ui-react";
+import { Dropdown } from "semantic-ui-react";
+import Button from "../../../../DesignSystem/Button";
+import { DownloadIcon } from "../../../../DesignSystem/Icons";
 
 import { saveAs } from "file-saver";
-import { jsonToCSV } from "react-papaparse";
+import csvWithPlainNumbers from "../../../../../lib/csvWithPlainNumbers";
+import { flattenRuntimeRow } from "../../../../../lib/runtime/flattenRow";
+
+// Columns this export sets on every row, after the row's own fields.
+const EXPORT_COLUMNS = ["url", "meta", "subtitle", "condition", "dataPolicy"];
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
+
+import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
+import DownloadEmptyNotice from "./EmptyNotice";
+import { runCountsAsData } from "../../../../../lib/runInclusion";
 
 export default function DownloadByComponent({
   studyId,
@@ -13,12 +23,20 @@ export default function DownloadByComponent({
   participantsInStudy,
   datasets,
   filteredDatasetTokens,
+  emptyReason,
 }) {
   const { t } = useTranslation("builder");
   const [selected, setSelected] = useState([]);
 
   const [loadingSummary, setLoadingSummary] = useState(false);
   const [loadingRaw, setLoadingRaw] = useState(false);
+
+  // the physiological aggregates collected while the participant was on each
+  // task, flattened into one column per device channel and statistic
+  const aggregateColumns = buildAggregateColumns({
+    records: study?.dataSourceRecords || [],
+    components,
+  });
 
   const options = components.map((c) => ({
     ...c,
@@ -79,6 +97,10 @@ export default function DownloadByComponent({
           condition: participant?.condition,
           dataPolicy,
           ...result.data,
+          ...aggregateColumns({
+            publicId: personalID,
+            testVersion: result.testVersion,
+          }),
         };
       });
     return dataByTask;
@@ -91,7 +113,11 @@ export default function DownloadByComponent({
       .filter((result) => result?.data)
       .map((result) =>
         result?.data.map((line) => ({
-          ...line,
+          // jsPsych and p5 rows can hold objects; CSV needs flat columns
+          ...flattenRuntimeRow(line, result?.metadata?.runtimeType, [
+            ...Object.keys(result?.metadata || {}),
+            ...EXPORT_COLUMNS,
+          ]),
           url: JSON.stringify(line?.url),
           meta: JSON.stringify(line?.meta),
           ...result?.metadata,
@@ -104,6 +130,12 @@ export default function DownloadByComponent({
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),
+          // constant across every row of the task — the aggregate covers the
+          // whole step, not one trial
+          ...aggregateColumns({
+            publicId: result?.metadata?.publicId,
+            testVersion: result?.metadata?.testVersion,
+          }),
         }))
       )
       .reduce((a, b) => a.concat(b), []);
@@ -120,7 +152,7 @@ export default function DownloadByComponent({
       .map((line) => Object.keys(line))
       .reduce((a, b) => a.concat(b), []);
     const keys = Array.from(new Set(allKeys));
-    const csv = jsonToCSV({ fields: keys, data });
+    const csv = csvWithPlainNumbers({ fields: keys, data });
     const blob = new Blob([csv], {
       type: "text/csv",
     });
@@ -158,7 +190,7 @@ export default function DownloadByComponent({
     // select only files for chosen components
     const fileDirs =
       study?.datasets
-        ?.filter((dataset) => dataset?.isCompleted && dataset?.isIncluded)
+        ?.filter(runCountsAsData)
         .map(
           (dataset) => dataset?.date.replaceAll("-", "/") + "/" + dataset?.token
         ) || [];
@@ -186,45 +218,54 @@ export default function DownloadByComponent({
     setLoadingRaw(false);
   };
 
+  // why the download buttons are not shown, or null when they are
+  const noticeReason = !components?.length
+    ? "noTasks"
+    : emptyReason
+    ? emptyReason
+    : !selected?.length
+    ? "selectTasks"
+    : null;
+
   return (
     <div className="downloadByComponent">
       <h3>{t("byComponent.dataByTask", "Data by task in separate files")}</h3>
-      <Dropdown
-        placeholder={t("byComponent.selectTasks", "Select tasks or surveys")}
-        fluid
-        multiple
-        search
-        selection
-        options={options}
-        onChange={onChange}
-        value={selected}
-      />
-      {selected?.length > 0 && (
-        <>
-          <>
-            {loadingSummary ? (
-              <div>{t("byComponent.wait", "Wait ...")}</div>
-            ) : (
-              <div
-                className="downloadArea"
-                onClick={() => downloadAggregated()}
-              >
-                <Icon color="teal" size="large" name="download" />
-                <a>{t("byComponent.downloadAggregated", "Download aggregated data")}</a>
-              </div>
-            )}
-          </>
-          <>
-            {loadingRaw ? (
-              <div>{t("byComponent.wait", "Wait ...")}</div>
-            ) : (
-              <div className="downloadArea" onClick={() => downloadRaw()}>
-                <Icon color="teal" size="large" name="download" />
-                <a>{t("byComponent.downloadRaw", "Download raw data")}</a>
-              </div>
-            )}
-          </>
-        </>
+      {components?.length > 0 && (
+        <Dropdown
+          placeholder={t("byComponent.selectTasks", "Select tasks or surveys")}
+          fluid
+          multiple
+          search
+          selection
+          options={options}
+          onChange={onChange}
+          value={selected}
+        />
+      )}
+      <DownloadEmptyNotice reason={noticeReason} />
+      {!noticeReason && (
+        <div className="downloadButtons">
+          <Button
+            variant="primary"
+            leadingIcon={<DownloadIcon />}
+            disabled={loadingSummary}
+            onClick={() => downloadAggregated()}
+          >
+            {loadingSummary
+              ? t("byComponent.preparing", "Preparing download…")
+              : t("byComponent.downloadAggregated", "Download aggregated data")}
+          </Button>
+          <Button
+            variant="subtle"
+            leadingIcon={<DownloadIcon />}
+            disabled={loadingRaw}
+            onClick={() => downloadRaw()}
+          >
+            {loadingRaw
+              ? t("byComponent.preparing", "Preparing download…")
+              : t("byComponent.downloadRaw", "Download raw data")}
+          </Button>
+        </div>
       )}
     </div>
   );

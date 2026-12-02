@@ -7,6 +7,7 @@ import { DiagramCanvas } from '../DiagramCanvas';
 import { TaskModel } from '../models/TaskModel';
 import { DesignModel } from '../models/DesignModel';
 import { StyledCreatorWidget } from './my-creator-widget';
+import { removeDanglingLinks } from '../../../../shared/strictDiagramLinks';
 
 export const CreatorWidget = props => {
   // force update canvas
@@ -14,8 +15,10 @@ export const CreatorWidget = props => {
 
   const diagramEngine = props.engine;
   diagramEngine.openComponentModal = props.openComponentModal;
-  diagramEngine.openModal = props.openModal;
+  diagramEngine.openDesignSettings = props.openDesignSettings;
   diagramEngine.openStudyPreview = props.openStudyPreview;
+  diagramEngine.studyId = props.studyId;
+  diagramEngine.duplicateNode = props.onDuplicateNode;
 
   // disable touchpad zooming
   const scrollRef = React.useRef();
@@ -38,7 +41,7 @@ export const CreatorWidget = props => {
   };
 
   const onNodeDrop = event => {
-    const dataString = event.dataTransfer.getData('storm-diagram-node');
+    const dataString = event.dataTransfer.getData('application/x-mindhive-study-block');
     if (!dataString) return;
     let data;
     try {
@@ -66,6 +69,7 @@ export const CreatorWidget = props => {
       diagramEngine.getModel().addNode(node);
       props.onAfterCanvasMutation?.();
       forceUpdate();
+      props.onTaskNodeAdded?.(node);
     }
 
     // using a template
@@ -74,6 +78,7 @@ export const CreatorWidget = props => {
       const { diagram } = data;
       const model = new DiagramModel();
       model.deserializeModel(JSON.parse(diagram), diagramEngine);
+      removeDanglingLinks(model);
       if (props.onModelReplaced) {
         props.onModelReplaced(model);
       } else {
@@ -95,6 +100,7 @@ export const CreatorWidget = props => {
       diagramEngine.getModel().addNode(node);
       props.onAfterCanvasMutation?.();
       forceUpdate();
+      props.onDesignNodeAdded?.(node);
     }
   };
 

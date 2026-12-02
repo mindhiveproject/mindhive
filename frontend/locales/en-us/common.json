@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "Sign up as a sponsor instead",
 			"wrongRole": "Class-network membership is available to teachers, mentors, sponsors, and scientists."
 		},
+		"confirmPassword": "Confirm Password",
 		"email": "Email",
 		"forgotPassword": "Forgot your password?",
 		"login": "Login",
@@ -40,8 +41,12 @@
 			"bannerTitle": "You're invited to join {{networkTitle}}",
 			"invalid": "This network invitation is invalid or is no longer pending."
 		},
+		"next": "Next",
 		"password": "Password",
 		"requestReset": "Request reset",
+		"requestResetConfirmation": "If this email is associated with a user, we have sent a password reset email. For students, the link may go to their teacher(s) with the student CC’d, depending on each class’s password-reset setting. Otherwise the student receives the link directly.",
+		"reset": "Reset",
+		"resetTitle": "Reset password",
 		"username": "Username"
 	},
 	"cancel": "Cancel",
@@ -98,13 +103,57 @@
 	},
 	"definitionForm": {
 		"fieldRequired": "This field is required.",
+		"file": {
+			"current": "Current:",
+			"download": "Download file",
+			"downloadVideo": "Download video",
+			"previewVideo": "Preview video",
+			"readyToUpload": "Ready to upload: {{name}} ({{size}})",
+			"remove": "Remove file",
+			"replaceConfirm": "Replace the current file? The existing upload will be overwritten when you save."
+		},
 		"fixMultipleFields": "Please fix the following fields: {{fields}}",
 		"fixSingleField": "Please fix {{field}} before saving.",
 		"invalidFormat": "Invalid format.",
+		"linkList": {
+			"add": "Add link",
+			"comment": "Comment (optional)",
+			"commentPlaceholder": "Short note for viewers",
+			"empty": "No links yet — add one below.",
+			"emptyReadonly": "No links shared",
+			"remove": "Remove",
+			"title": "Title",
+			"titlePlaceholder": "Resource name",
+			"url": "URL"
+		},
 		"max": "Must be at most {{max}}.",
 		"maxLength": "Must be at most {{max}} characters.",
+		"mediaAssetList": {
+			"add": "Add media",
+			"addFromLibrary": "Choose from media library",
+			"alreadyAdded": "Already added",
+			"changeFromLibrary": "Choose different file",
+			"comment": "Comment (optional)",
+			"commentPlaceholder": "Short note for viewers",
+			"empty": "No media yet — add one below.",
+			"emptyReadonly": "No media shared",
+			"libraryEmpty": "No media yet. Upload an image or document to get started.",
+			"media": "Media",
+			"remove": "Remove",
+			"replaceUpload": "Upload replacement",
+			"title": "Title",
+			"titlePlaceholder": "Resource name",
+			"unsupportedType": "Unsupported file type. Upload an image or a document (PDF, Word, Excel, PowerPoint, ZIP, etc.).",
+			"upload": "Upload image or document"
+		},
 		"min": "Must be at least {{min}}.",
+		"resourcePreview": {
+			"download": "Download",
+			"noDescription": "No description provided.",
+			"openLink": "Open link"
+		},
 		"saveFailed": "Save failed. Please try again.",
+		"selectRequired": "{{field}} must be chosen.",
 		"wordLimit": "Must be at most {{max}} words."
 	},
 	"discoverDescription": "Browse our collection of studies, tasks and surveys created by high school students in the MindHive program and partner scientists. Participate in studies or preview tasks and surveys.",
@@ -116,7 +165,8 @@
 	},
 	"dropdownSelect": {
 		"noMatchingOptions": "No matching options",
-		"searchPlaceholder": "Search options"
+		"searchPlaceholder": "Search options",
+		"useCustomValue": "Use “{{value}}”"
 	},
 	"email": {
 		"currentEmail": "Current Email",
@@ -130,6 +180,16 @@
 		"oops": "Oops!"
 	},
 	"featured": "Featured",
+	"featuredCarousel": {
+		"label": "Featured studies",
+		"next": "Next featured study",
+		"position": "{{current}} of {{total}}",
+		"previous": "Previous featured study"
+	},
+	"favorite": {
+		"add": "Add to favorites",
+		"remove": "Remove from favorites"
+	},
 	"flow": {
 		"header": {
 			"login": "Login",
@@ -226,6 +286,14 @@
 		"title": "Language Settings",
 		"updatePreferences": "Update Preferences"
 	},
+	"loading": "Loading…",
+	"mediaLibrary": {
+		"choose": "Choose from media library",
+		"empty": "No media yet. Upload an image or PDF to get started.",
+		"title": "Media library",
+		"upload": "Upload image",
+		"uploading": "Uploading…"
+	},
 	"members": {
 		"typeUsername": "Type username"
 	},
@@ -239,12 +307,30 @@
 		"tasks": "Tasks & Surveys",
 		"teachers": "Teachers"
 	},
+	"opportunities": {
+		"close": "Close",
+		"columns": {
+			"actions": "Actions",
+			"name": "Name",
+			"status": "Status",
+			"visibility": "Visibility"
+		},
+		"delete": "Delete",
+		"deleteConfirm": "Delete this opportunity? This cannot be undone.",
+		"edit": "Edit",
+		"empty": "You haven't created any opportunities yet. Click New opportunity to publish your first project for students.",
+		"loading": "Loading…",
+		"newButton": "New opportunity",
+		"title": "My opportunities"
+	},
 	"pagination": {
+		"goToPage": "Go to page {{page}}",
+		"navLabel": "Pagination",
 		"next": "Next",
 		"of": "of {{pageCount}}",
 		"page": "Page",
 		"pageOf": "Page {{page}} of {{pageCount}}",
-		"prev": "Prev",
+		"prev": "Previous",
 		"totalParticipants": "{{count}} participants total",
 		"totalUsers": "{{count}} users total"
 	},
@@ -281,6 +367,8 @@
 		"error": "Error",
 		"failedToUpdateProjectStatus": "Failed to update project status. Please try again.",
 		"mainProject": "Main Project",
+		"class": "Class",
+		"mainProjectIn": "★ Main project in {{title}}",
 		"menuTitle": "Created projects",
 		"noProjectsYet": "The student hasn’t created any projects yet.",
 		"openInNewTab": "Open project in new tab",
@@ -296,8 +384,27 @@
 		"proceedNextTask": "Proceed to the next task",
 		"thankYou": "Thank you for participating in this task!"
 	},
+	"remove": "Remove",
 	"reviewed": {
 		"menuTitle": "Reviewed"
+	},
+	"runtime": {
+		"configurationError": "This task cannot start because its runtime is misconfigured.",
+		"jsPsychFrameTitle": "jsPsych runtime shell",
+		"jsPsychShellLoading": "Preparing the jsPsych runtime bridge…",
+		"jsPsychShellReady": "The jsPsych bridge is ready, but experiment execution is not enabled yet.",
+		"loadingLabJs": "Loading experiment…",
+		"loadingLabJsDescription": "The experiment is loading and should start in a few seconds.",
+		"starting": "Starting task…",
+		"taskFailed": "This task stopped because of an error. Your earlier answers in this study are saved.",
+		"continue": "Continue",
+		"savingResults": "Saving your responses…",
+		"p5FrameTitle": "p5 task",
+		"externalTaskIntro": "This step happens on another website. Open it, complete it there, then come back to continue.",
+		"externalTaskOpen": "Open the task",
+		"externalTaskNoLink": "This step's link is missing or invalid.",
+		"externalTaskDone": "I've finished",
+		"visualNeedsDevices": "This visual reacts to data from devices ({{devices}}). Link them to the study so participants connect them before it starts; nothing is connected in preview."
 	},
 	"save": "Save",
 	"searchMembers": {
@@ -355,9 +462,11 @@
 		"authorshipDescription": "Transferring your authorship will permanently delete the connection between your account and the study. This action cannot be undone.",
 		"change": "Change",
 		"delete": "Delete Study",
+		"deleting": "Deleting…",
 		"deleteConfirm": "Are you sure you want to delete this study?",
 		"deleteDescription": "Deleting a study will permanently delete the study and all its data for you and all study collaborators. If you would like to keep your data you can archive the study. Archiving will move the study to an 'Archived' section within your Develop area and keep the study active for all study collaborators. This action cannot be undone.",
 		"selectUser": "Select the user",
+		"saving": "Saving…",
 		"transferAuthorship": "Transfer the authorship",
 		"typeChangeAlert": "Please type CHANGE to change the author of your study",
 		"typeChangeToConfirm": "Type \"CHANGE\" to confirm",
@@ -386,6 +495,7 @@
 		"level": "Level",
 		"myTags": "My tags",
 		"noParentTag": "No parent tag",
+		"save": "Save",
 		"searchPlaceholder": "Search for tags",
 		"secondLevel": "Second-level",
 		"selectParentTag": "Select parent tag",
@@ -429,5 +539,20 @@
 	"userPath": {
 		"guestMessage": "You participate as a guest. Your public readable id is {{id}}",
 		"startNextTask": "Start the next task"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"original": "Original",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js",
+		"sharedBy": "Shared by {{name}}"
+	},
+	"share": {
+		"cardAction": "Share a copy"
+	},
+	"studentPage": {
+		"copyEmail": "Copy email address"
 	}
 }

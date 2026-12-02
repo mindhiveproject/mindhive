@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "Электронная почта",
 		"forgotPassword": "Забыли пароль?",
 		"login": "Авторизоваться",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "Пароль",
 		"requestReset": "Запрос сброса",
+		"reset": "",
+		"resetTitle": "",
 		"username": "Имя пользователя"
 	},
 	"cancel": "Отмена",
@@ -98,13 +102,55 @@
 	},
 	"definitionForm": {
 		"fieldRequired": "",
+		"file": {
+			"current": "",
+			"download": "Скачать файл",
+			"downloadVideo": "",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "Ознакомьтесь с нашей коллекцией исследований, заданий и опросов, созданных старшеклассниками в рамках программы MindHive и учёными-партнёрами. Примите участие в исследованиях или просмотрите задания и опросы.",
@@ -226,6 +272,14 @@
 		"title": "Настройки языка",
 		"updatePreferences": "Обновить настройки"
 	},
+	"loading": "Загрузка...",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "",
+		"uploading": ""
+	},
 	"members": {
 		"typeUsername": "Введите имя пользователя"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "Задачи и опросы",
 		"teachers": "Учителя"
 	},
+	"opportunities": {
+		"close": "Закрыть",
+		"columns": {
+			"actions": "Действия",
+			"name": "Имя",
+			"status": "Статус",
+			"visibility": "Видимость"
+		},
+		"delete": "Удалить",
+		"deleteConfirm": "",
+		"edit": "Редактировать",
+		"empty": "",
+		"loading": "Загрузка...",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "",
 		"next": "Следующий",
 		"of": "из {{pageCount}}",
 		"page": "Страница",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "Перейти к следующему заданию",
 		"thankYou": "Спасибо за участие в этом задании!"
 	},
+	"remove": "Удалить",
 	"reviewed": {
 		"menuTitle": "Обзор"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "Сохранять",
 	"searchMembers": {
@@ -338,7 +421,7 @@
 		"loginHere": "Войти здесь",
 		"participant": "Участник исследования",
 		"scientist": "Ученый",
-		"sponsor": "",
+		"sponsor": "Спонсор",
 		"sponsorNyuCuspRecommendation": "",
 		"student": "Студент",
 		"teacher": "Учитель",
@@ -386,6 +469,7 @@
 		"level": "Уровень",
 		"myTags": "Мои теги",
 		"noParentTag": "Нет родительского тега",
+		"save": "",
 		"searchPlaceholder": "Поиск по тегам",
 		"secondLevel": "Второй уровень",
 		"selectParentTag": "Выберите родительский тег",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "Вы участвуете как гость. Ваш общедоступный идентификатор: {{id}}",
 		"startNextTask": "Начать следующую задачу"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

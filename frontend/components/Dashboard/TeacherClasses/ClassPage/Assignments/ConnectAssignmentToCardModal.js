@@ -8,8 +8,10 @@ import {
   UNLINK_ASSIGNMENT_FROM_TEMPLATE_CARDS,
 } from "../../../../Mutations/Assignment";
 import { GET_CLASS_ASSIGNMENTS } from "../../../../Queries/Assignment";
-import { getPrimaryTemplateBoardId } from "../../../../../lib/classTemplateBoards";
 import TemplateBoardCardPicker from "./TemplateBoardCardPicker";
+import TemplateBoardSelect, {
+  getDefaultTemplateBoardId,
+} from "../TemplateBoardSelect";
 
 function getTemplateCardIds(assignment, templateBoardId) {
   if (!assignment?.proposalCards || !templateBoardId) return [];
@@ -27,8 +29,17 @@ export default function ConnectAssignmentToCardModal({
   onSuccess,
 }) {
   const { t } = useTranslation("classes");
-  const templateBoardId = getPrimaryTemplateBoardId(myclass);
+  // The teacher's board choice; until they pick one, open on the board the
+  // assignment is linked on (or the primary board). Cleared on close.
+  const [pickedBoardId, setPickedBoardId] = useState(null);
+  const templateBoardId =
+    pickedBoardId ||
+    getDefaultTemplateBoardId(myclass, assignment?.proposalCards);
   const [selectedCardIds, setSelectedCardIds] = useState([]);
+
+  useEffect(() => {
+    if (!open) setPickedBoardId(null);
+  }, [open]);
 
   useEffect(() => {
     if (open && assignment && templateBoardId) {
@@ -87,6 +98,7 @@ export default function ConnectAssignmentToCardModal({
         assignmentId: assignment.id,
         templateCardIds: selectedCardIds,
         classId: myclass.id,
+        templateBoardId,
       },
     });
   };
@@ -102,6 +114,7 @@ export default function ConnectAssignmentToCardModal({
       variables: {
         assignmentId: assignment.id,
         classId: myclass.id,
+        templateBoardId,
       },
     });
   };
@@ -155,8 +168,8 @@ export default function ConnectAssignmentToCardModal({
               border: "1px solid #336F8A",
               background: "white",
               color: "#336F8A",
-              fontSize: "16px",
             }}
+            className="MH-Type-Label-Base"
             onClick={handleClose}
             disabled={isBusy}
           >
@@ -182,6 +195,12 @@ export default function ConnectAssignmentToCardModal({
 
       <Modal.Content scrolling>
         <StyledModal>
+          <TemplateBoardSelect
+            myclass={myclass}
+            value={templateBoardId}
+            onChange={setPickedBoardId}
+            disabled={isBusy}
+          />
           <TemplateBoardCardPicker
             templateBoardId={templateBoardId}
             selectedCardIds={selectedCardIds}
@@ -207,12 +226,12 @@ export default function ConnectAssignmentToCardModal({
         }}
       >
         <Button
+          className="MH-Type-Label-Base"
           style={{
             borderRadius: "100px",
             border: "1px solid #336F8A",
             background: "white",
             color: "#336F8A",
-            fontSize: "16px",
           }}
           onClick={handleClose}
           disabled={isBusy}
@@ -222,6 +241,7 @@ export default function ConnectAssignmentToCardModal({
         <div style={{ display: "flex", gap: "12px" }}>
           {hasLinkedCards && (
             <Button
+              className="MH-Type-Label-Base"
               disabled={isBusy}
               onClick={handleDisconnect}
               style={{
@@ -230,7 +250,6 @@ export default function ConnectAssignmentToCardModal({
                 border: "1px solid #336F8A",
                 background: "white",
                 color: "#336F8A",
-                fontSize: "16px",
               }}
             >
               {t(
@@ -240,6 +259,7 @@ export default function ConnectAssignmentToCardModal({
             </Button>
           )}
           <Button
+            className="MH-Type-Label-Base"
             loading={setLoading}
             disabled={isBusy}
             onClick={handleSave}
@@ -248,7 +268,6 @@ export default function ConnectAssignmentToCardModal({
               border: "1px solid #336F8A",
               background: "#336F8A",
               color: "white",
-              fontSize: "16px",
             }}
           >
             {t("assignment.connectModal.save", "Save")}

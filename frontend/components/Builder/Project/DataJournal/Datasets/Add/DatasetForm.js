@@ -4,7 +4,11 @@ import { customAlphabet } from "nanoid";
 import { useMemo, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
-import InfoTooltip from "../../../../../DesignSystem/InfoTooltip";
+import Button from "../../../../../DesignSystem/Button";
+import Checkbox from "../../../../../DesignSystem/Checkbox";
+import Input from "../../../../../DesignSystem/Input";
+import Radio from "../../../../../DesignSystem/Radio";
+import InfoPopover from "../../../../../DesignSystem/InfoPopover";
 import {
   collectSharingProfileIdsFromStudyAndProject,
   getSharingRecipientEntries,
@@ -13,8 +17,95 @@ import {
   columnNamesFromUploadData,
   normalizeRowKeys,
 } from "../../../../../../lib/normalizeVariableName";
+import {
+  DEFAULT_SIMULATED_PARTICIPANTS,
+  MAX_SIMULATED_PARTICIPANTS,
+  collectFlowTaskNodes,
+  createSimulationSeed,
+  defaultSimulationSetting,
+  generateSimulatedDataset,
+  normalizeSimulationSetting,
+  simulationVariableKey,
+  validateSimulationSetting,
+} from "../../../../../../lib/simulateStudyDataset";
+import SimulatedSourceConfig from "./SimulatedSourceConfig";
+import useSimulationSource from "./useSimulationSource";
 
 const nanoid = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 7);
+
+const TEXT_STRONG = "var(--MH-Theme-Neutrals-Black, #171717)";
+const TEXT_MUTED = "var(--MH-Theme-Neutrals-Dark, #6A6A6A)";
+const TEXT_ERROR = "var(--MH-Theme-Error-Dark, #b3261e)";
+
+/**
+ * One data source choice: a bordered row with a radio, a title and a
+ * description, highlighted when selected. Extra content (file picker,
+ * simulation settings) renders inside the row once it is selected.
+ */
+function SourceOption({
+  value,
+  selected,
+  disabled = false,
+  onSelect,
+  title,
+  description,
+  descriptionTone = "muted",
+  badge = null,
+  children = null,
+}) {
+  const titleId = `datasetSource-${value}`;
+  return (
+    <div
+      role="presentation"
+      onClick={() => !disabled && !selected && onSelect(value)}
+      style={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 4,
+        padding: "2px 12px 8px 2px",
+        borderRadius: 8,
+        border: `1px solid ${
+          selected ? "var(--MH-Theme-Primary-Dark, #336F8A)" : "#E6E6E6"
+        }`,
+        background: selected ? "var(--MH-Theme-Primary-Lighter, #F4F8F7)" : "#FFFFFF",
+        cursor: disabled ? "not-allowed" : "pointer",
+        opacity: disabled ? 0.55 : 1,
+        transition: "border-color 0.15s, background 0.15s",
+      }}
+    >
+      <Radio
+        checked={selected}
+        disabled={disabled}
+        onChange={() => onSelect(value)}
+        ariaLabelledBy={titleId}
+      />
+      <div style={{ flex: "1 1 auto", minWidth: 0, paddingTop: 13 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <span id={titleId} className="MH-Type-Label-Large" style={{ color: TEXT_STRONG }}>
+            {title}
+          </span>
+          {badge}
+        </div>
+        {description ? (
+          <div
+            className="MH-Type-Body-Base"
+            style={{
+              color: descriptionTone === "error" ? TEXT_ERROR : TEXT_MUTED,
+              marginTop: 2,
+            }}
+          >
+            {description}
+          </div>
+        ) : null}
+        {children ? (
+          <div style={{ marginTop: 4 }} onClick={(e) => e.stopPropagation()}>
+            {children}
+          </div>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 export default function DatasetForm({
   datasetName,
@@ -30,14 +121,69 @@ export default function DatasetForm({
   studyLoading,
   studyError,
   projectBoardForSharing,
-  selectedVizPartId,
   currentUserId,
+  canSimulate = false,
   loading,
   error,
   onCancel,
+  onCreated,
 }) {
   const { t } = useTranslation("builder");
   const [collaboratorsCanEdit, setCollaboratorsCanEdit] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadError, setUploadError] = useState(null);
+  const [simulationConfig, setSimulationConfig] = useState(() => ({
+    participants: DEFAULT_SIMULATED_PARTICIPANTS,
+    seed: createSimulationSeed(),
+    variables: {},
+  }));
+
+  const isSimulated = canSimulate && dataOrigin === "SIMULATED";
+  const simulationSource = useSimulationSource({
+    studyId,
+    skip: !isSimulated,
+  });
+
+  const participantsCount = Number(simulationConfig.participants);
+  const simulationInvalid =
+    !Number.isInteger(participantsCount) ||
+    participantsCount < 1 ||
+    participantsCount > MAX_SIMULATED_PARTICIPANTS ||
+    Object.values(simulationConfig.variables).some(
+      (setting) => validateSimulationSetting(setting) != null,
+    );
+
+  const buildSimulatedContent = () => {
+    const { flow, variablesByTaskId } = simulationSource;
+    const variables = {};
+    collectFlowTaskNodes(flow).forEach((node) => {
+      (variablesByTaskId[node?.componentID] || []).forEach((variable) => {
+        const key = simulationVariableKey(node.id, variable.varName);
+        const setting =
+          simulationConfig.variables[key] || defaultSimulationSetting();
+        variables[key] = normalizeSimulationSetting(setting);
+      });
+    });
+    const config = {
+      participants: participantsCount,
+      seed: simulationConfig.seed,
+      variables,
+    };
+    const { data, variables: columns, components } = generateSimulatedDataset({
+      flow,
+      variablesByTaskId,
+      config,
+    });
+    return {
+      simulated: {
+        config,
+        generatedAt: new Date().toISOString(),
+        metadata: { variables: columns, settings: {} },
+        components,
+        data,
+      },
+    };
+  };
 
   const sharingIds = useMemo(
     () =>
@@ -109,14 +255,11 @@ export default function DatasetForm({
         connect: sharingIds.map((id) => ({ id })),
       };
     }
-    if (selectedVizPartId) {
-      payload.journal = { connect: [{ id: selectedVizPartId }] };
-    }
     return payload;
   };
 
   const handleCreateDataset = async () => {
-    if (!datasetName || !dataOrigin) return;
+    if (!datasetName || !dataOrigin || submitting || loading) return;
 
     const mutationVariables = {
       data: {
@@ -128,77 +271,101 @@ export default function DatasetForm({
       },
     };
 
-    if (dataOrigin === "STUDY") {
-      if (!studyId || !studyData?.study) {
-        // nothing to connect to – bail out early
-        return;
-      }
-      mutationVariables.data.study = { connect: { id: studyId } };
-      await createDatasource({ variables: mutationVariables });
-    } else if (dataOrigin === "UPLOADED" && file) {
-      let data;
-      if (file.type === "application/json") {
-        const text = await file.text();
-        data = JSON.parse(text);
-      } else {
-        data = await toJson(file);
-      }
+    setSubmitting(true);
+    setUploadError(null);
+    try {
+      let createResult = null;
 
-      const normalizedData = data.map(normalizeRowKeys);
-      const variableNames = columnNamesFromUploadData(normalizedData);
-      const variables = variableNames.map((variable) => ({
-        field: variable,
-        type: "general",
-        editable: true,
-      }));
+      if (dataOrigin === "STUDY") {
+        if (!studyId || !studyData?.study) {
+          // nothing to connect to – bail out early
+          return;
+        }
+        mutationVariables.data.study = { connect: { id: studyId } };
+        createResult = await createDatasource({ variables: mutationVariables });
+      } else if (isSimulated) {
+        if (!studyId || !simulationSource.study || simulationInvalid) return;
+        mutationVariables.data.content = buildSimulatedContent();
+        createResult = await createDatasource({ variables: mutationVariables });
+      } else if (dataOrigin === "UPLOADED" && file) {
+        let data;
+        if (file.type === "application/json") {
+          const text = await file.text();
+          data = JSON.parse(text);
+        } else {
+          data = await toJson(file);
+        }
 
-      const metadata = {
-        id: nanoid(),
-        payload: "upload",
-        timestampUploaded: Date.now(),
-        variables: variables,
-      };
+        const normalizedData = data.map(normalizeRowKeys);
+        const variableNames = columnNamesFromUploadData(normalizedData);
+        const variables = variableNames.map((variable) => ({
+          field: variable,
+          type: "general",
+          editable: true,
+        }));
 
-      const dataFile = {
-        metadata,
-        data: normalizedData,
-      };
+        const metadata = {
+          id: nanoid(),
+          payload: "upload",
+          timestampUploaded: Date.now(),
+          variables: variables,
+        };
 
-      const curDate = new Date();
-      const date = {
-        year: parseInt(curDate.getFullYear()),
-        month: parseInt(curDate.getMonth()) + 1,
-        day: parseInt(curDate.getDate()),
-      };
+        const dataFile = {
+          metadata,
+          data: normalizedData,
+        };
 
-      await fetch(`/api/save?y=${date.year}&m=${date.month}&d=${date.day}`, {
-        method: "POST",
-        body: JSON.stringify(dataFile),
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-        },
-      });
+        const curDate = new Date();
+        const date = {
+          year: parseInt(curDate.getFullYear()),
+          month: parseInt(curDate.getMonth()) + 1,
+          day: parseInt(curDate.getDate()),
+        };
 
-      const fileAddress = {
-        ...date,
-        token: metadata?.id,
-      };
-
-      mutationVariables.data.content = {
-        uploaded: {
-          address: fileAddress,
-          metadata: {
-            id: metadata?.id,
-            payload: metadata?.payload,
-            timestampUploaded: metadata?.timestampUploaded,
+        const saveRes = await fetch(
+          `/api/journal-data?y=${date.year}&m=${date.month}&d=${date.day}`,
+          {
+            method: "POST",
+            body: JSON.stringify(dataFile),
+            headers: {
+              Accept: "application/json",
+              "Content-Type": "application/json",
+            },
           },
-        },
-      };
+        );
+        // Never create a datasource that points at a file that was not stored.
+        if (!saveRes.ok) {
+          const body = await saveRes.json().catch(() => ({}));
+          setUploadError(body?.error || saveRes.statusText);
+          return;
+        }
 
-      await createDatasource({ variables: mutationVariables });
+        const fileAddress = {
+          ...date,
+          token: metadata?.id,
+        };
+
+        mutationVariables.data.content = {
+          uploaded: {
+            address: fileAddress,
+            metadata: {
+              id: metadata?.id,
+              payload: metadata?.payload,
+              timestampUploaded: metadata?.timestampUploaded,
+            },
+          },
+        };
+
+        createResult = await createDatasource({ variables: mutationVariables });
+      }
+
+      if (createResult?.data?.createDatasource && onCreated) {
+        await onCreated(createResult.data.createDatasource, dataOrigin);
+      }
+    } finally {
+      setSubmitting(false);
     }
-    // TEMPLATE: reserved for future extension
   };
 
   const hasStudy = !!studyData?.study;
@@ -210,40 +377,91 @@ export default function DatasetForm({
         { default: "No study linked to this project" }
       );
 
-  const createDisabled =
-    !datasetName ||
-    !dataOrigin ||
-    (dataOrigin === "UPLOADED" && !file) ||
-    (dataOrigin === "STUDY" && !hasStudy);
+  const invalidSimulatedVariables = Object.values(simulationConfig.variables).filter(
+    (setting) => validateSimulationSetting(setting) != null,
+  ).length;
+
+  const getCreateBlocker = () => {
+    if (!datasetName) {
+      return t("dataJournal.datasetForm.blockers.name", {}, {
+        default: "Add a dataset name to continue.",
+      });
+    }
+    if (!dataOrigin) {
+      return t("dataJournal.datasetForm.blockers.source", {}, {
+        default: "Choose a data source to continue.",
+      });
+    }
+    if (dataOrigin === "UPLOADED" && !file) {
+      return t("dataJournal.datasetForm.blockers.file", {}, {
+        default: "Choose a CSV or JSON file to upload.",
+      });
+    }
+    if ((dataOrigin === "STUDY" || dataOrigin === "SIMULATED") && !hasStudy) {
+      return t("dataJournal.datasetForm.blockers.noStudy", {}, {
+        default: "This project has no linked study.",
+      });
+    }
+    if (dataOrigin === "SIMULATED") {
+      if (simulationSource.loading || !simulationSource.study) {
+        return t("dataJournal.datasetForm.blockers.studyLoading", {}, {
+          default: "Loading the study flow…",
+        });
+      }
+      if (
+        !Number.isInteger(participantsCount) ||
+        participantsCount < 1 ||
+        participantsCount > MAX_SIMULATED_PARTICIPANTS
+      ) {
+        return t(
+          "dataJournal.datasetForm.blockers.participants",
+          { max: MAX_SIMULATED_PARTICIPANTS },
+          { default: "The number of participants must be a whole number from 1 to {{max}}." },
+        );
+      }
+      if (invalidSimulatedVariables > 0) {
+        return t(
+          "dataJournal.datasetForm.blockers.variables",
+          { count: invalidSimulatedVariables },
+          { default: "Fix the settings of {{count}} variable(s) marked in red." },
+        );
+      }
+    }
+    return null;
+  };
+
+  const createBlocker = submitting || loading ? null : getCreateBlocker();
+  const createDisabled = submitting || loading || Boolean(createBlocker);
 
   return (
     <div
       style={{
-        maxWidth: "520px",
-        margin: "0 auto",
-        padding: "20px 24px",
+        width: "100%",
+        maxWidth: isSimulated ? "1100px" : "720px",
+        margin: "12px auto 0",
+        padding: "16px 24px",
+        boxSizing: "border-box",
         background: "#ffffff",
         borderRadius: "10px",
         boxShadow:
           "0 10px 15px -3px rgba(0,0,0,0.08), 0 4px 6px -2px rgba(0,0,0,0.05)",
-        fontFamily: "system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
       }}
     >
       <h3
+        className="MH-Type-Title-Large"
         style={{
           margin: 0,
-          fontSize: "1.4rem",
-          color: "#1a202c",
+          color: TEXT_STRONG,
         }}
       >
         {t("dataJournal.datasetForm.title", {}, { default: "New dataset" })}
       </h3>
       <p
+        className="MH-Type-Body-Base"
         style={{
-          marginTop: "6px",
-          marginBottom: "18px",
-          fontSize: "0.95rem",
-          color: "#4a5568",
+          marginTop: "2px",
+          marginBottom: "12px",
+          color: TEXT_MUTED,
         }}
       >
         {t("dataJournal.datasetForm.subtitle", {}, {
@@ -252,53 +470,22 @@ export default function DatasetForm({
       </p>
 
       {/* Dataset name */}
-      <div style={{ marginBottom: "20px" }}>
-        <label
-          style={{
-            display: "block",
-            marginBottom: "6px",
-            fontSize: "0.9rem",
-            fontWeight: 600,
-            color: "#2d3748",
-          }}
-        >
-          {t("dataJournal.datasetForm.nameLabel", {}, { default: "Dataset name" })}
-        </label>
-        <input
-          type="text"
+      <div style={{ marginBottom: "12px" }}>
+        <Input
+          label={t("dataJournal.datasetForm.nameLabel", {}, { default: "Dataset name" })}
           value={datasetName}
-          onChange={(e) => setDatasetName(e.target.value)}
+          onChange={setDatasetName}
           placeholder={t("dataJournal.datasetForm.namePlaceholder", {}, {
             default: "e.g. Pre-test responses, Spring 2026",
           })}
-          style={{
-            width: "100%",
-            padding: "9px 11px",
-            borderRadius: "6px",
-            border: "1px solid #cbd5e0",
-            fontSize: "0.95rem",
-            outline: "none",
-          }}
         />
-        <p
-          style={{
-            marginTop: "6px",
-            marginBottom: 0,
-            fontSize: "0.8rem",
-            color: "#a0aec0",
-          }}
-        >
-          {t("dataJournal.datasetForm.nameHelp", {}, {
-            default: "You can rename this later from the dataset settings.",
-          })}
-        </p>
       </div>
 
       {/* Status / errors */}
       {(loading || studyLoading) && (
         <p
+          className="MH-Type-Body-Base"
           style={{
-            fontSize: "0.85rem",
             color: "#718096",
             marginBottom: "10px",
           }}
@@ -310,8 +497,8 @@ export default function DatasetForm({
       )}
       {error && (
         <p
+          className="MH-Type-Body-Base"
           style={{
-            fontSize: "0.85rem",
             color: "#c53030",
             marginBottom: "10px",
           }}
@@ -322,10 +509,24 @@ export default function DatasetForm({
           {error.message}
         </p>
       )}
+      {uploadError && (
+        <p
+          className="MH-Type-Body-Base"
+          style={{
+            color: "#c53030",
+            marginBottom: "10px",
+          }}
+        >
+          {t("dataJournal.datasetForm.errorUploadingFile", {}, {
+            default: "Error uploading file:",
+          })}{" "}
+          {uploadError}
+        </p>
+      )}
       {studyError && (
         <p
+          className="MH-Type-Body-Base"
           style={{
-            fontSize: "0.85rem",
             color: "#c53030",
             marginBottom: "10px",
           }}
@@ -338,351 +539,216 @@ export default function DatasetForm({
       )}
 
       {/* Data origin */}
-      <fieldset
-        style={{
-          margin: 0,
-          padding: "12px 12px 10px",
-          borderRadius: "8px",
-          border: "1px solid #e2e8f0",
-        }}
-      >
+      <fieldset style={{ margin: 0, padding: 0, border: "none", minWidth: 0 }}>
         <legend
-          style={{
-            padding: "0 6px",
-            fontSize: "0.9rem",
-            fontWeight: 600,
-            color: "#2d3748",
-          }}
+          className="MH-Type-Label-Base"
+          style={{ padding: 0, marginBottom: 8, color: TEXT_STRONG }}
         >
           {t("dataJournal.datasetForm.dataSourceLabel", {}, {
             default: "Data source",
           })}
         </legend>
-
-        {/* Study option */}
-        <label
+        <div
           style={{
-            display: "flex",
-            alignItems: "flex-start",
-            padding: "8px 6px",
-            borderRadius: "6px",
-            cursor: hasStudy ? "pointer" : "not-allowed",
-            opacity: hasStudy ? 1 : 0.6,
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+            gap: 8,
           }}
         >
-          <input
-            type="radio"
-            name="dataOrigin"
+          <SourceOption
             value="STUDY"
-            checked={dataOrigin === "STUDY"}
-            onChange={(e) => hasStudy && setDataOrigin(e.target.value)}
-            style={{ marginRight: "8px", marginTop: "3px" }}
+            selected={dataOrigin === "STUDY"}
             disabled={!hasStudy}
-          />
-          <div>
-            <div
-              style={{ fontWeight: 500, color: "#2d3748", fontSize: "0.95rem" }}
-            >
-              {t("dataJournal.datasetForm.study.optionTitle", {}, {
-                default: "Use data from the current study",
-              })}
-            </div>
-            <div
-              style={{
-                fontSize: "0.8rem",
-                color: hasStudy ? "#4a5568" : "#c53030",
-                marginTop: "2px",
-              }}
-            >
-              {hasStudy
+            onSelect={setDataOrigin}
+            title={t("dataJournal.datasetForm.study.optionTitle", {}, {
+              default: "Use data from the current study",
+            })}
+            description={
+              hasStudy
                 ? t(
                     "dataJournal.datasetForm.study.currentStudy",
                     { title: currentStudyTitle },
-                    { default: "Study: {{title}}" }
+                    { default: "Study: {{title}}" },
                   )
-                : t("dataJournal.datasetForm.study.optionDisabled", {}, {
-                    default:
-                      "No study is linked to this project. Link a study to enable this option.",
-                  })}
-            </div>
-          </div>
-        </label>
-
-        {/* Upload option */}
-        <label
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            padding: "8px 6px",
-            borderRadius: "6px",
-            cursor: "pointer",
-          }}
-        >
-          <input
-            type="radio"
-            name="dataOrigin"
-            value="UPLOADED"
-            checked={dataOrigin === "UPLOADED"}
-            onChange={(e) => setDataOrigin(e.target.value)}
-            style={{ marginRight: "8px", marginTop: "3px" }}
+                : studyLoading
+                  ? t("dataJournal.datasetForm.study.loading", {}, {
+                      default: "Loading the study…",
+                    })
+                  : t("dataJournal.datasetForm.study.optionDisabled", {}, {
+                      default:
+                        "No study is linked to this project. Link a study to enable this option.",
+                    })
+            }
+            descriptionTone={hasStudy || studyLoading ? "muted" : "error"}
           />
-          <div>
-            <div
-              style={{ fontWeight: 500, color: "#2d3748", fontSize: "0.95rem" }}
-            >
-              {t("dataJournal.datasetForm.upload.optionTitle", {}, {
-                default: "Upload a CSV or JSON file",
-              })}
-            </div>
-            <div
-              style={{
-                fontSize: "0.8rem",
-                color: "#4a5568",
-                marginTop: "2px",
-              }}
-            >
-              {t("dataJournal.datasetForm.upload.optionDescription", {}, {
-                default: "Create a dataset from a file on your computer.",
-              })}
-            </div>
 
-            {dataOrigin === "UPLOADED" && (
-              <div style={{ marginTop: "8px" }}>
+          <SourceOption
+            value="UPLOADED"
+            selected={dataOrigin === "UPLOADED"}
+            onSelect={setDataOrigin}
+            title={t("dataJournal.datasetForm.upload.optionTitle", {}, {
+              default: "Upload a CSV or JSON file",
+            })}
+            description={
+              dataOrigin === "UPLOADED"
+                ? null
+                : t("dataJournal.datasetForm.upload.optionDescription", {}, {
+                    default: "Create a dataset from a file on your computer.",
+                  })
+            }
+          >
+            {dataOrigin === "UPLOADED" ? (
+              <>
                 <input
+                  className="MH-Type-Body-Small"
                   type="file"
                   accept=".csv,.json"
                   onChange={handleFileChange}
-                  style={{ fontSize: "0.85rem" }}
+                  style={{ maxWidth: "100%" }}
                 />
                 <div
-                  style={{
-                    marginTop: "4px",
-                    fontSize: "0.75rem",
-                    color: "#a0aec0",
-                  }}
+                  className="MH-Type-Body-Small"
+                  style={{ marginTop: 2, color: TEXT_MUTED }}
                 >
                   {t("dataJournal.datasetForm.upload.fileHelp", {}, {
                     default: "First row should contain column names.",
                   })}
                 </div>
-              </div>
-            )}
-          </div>
-        </label>
+              </>
+            ) : null}
+          </SourceOption>
 
-        {/* Template option (placeholder for later) */}
-        <label
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            padding: "8px 6px",
-            borderRadius: "6px",
-            cursor: "pointer",
-          }}
-        >
-          <input
-            type="radio"
-            name="dataOrigin"
-            value="TEMPLATE"
-            checked={dataOrigin === "TEMPLATE"}
-            onChange={(e) => setDataOrigin(e.target.value)}
-            style={{ marginRight: "8px", marginTop: "3px" }}
-          />
-          <div>
-            <div
-              style={{ fontWeight: 500, color: "#2d3748", fontSize: "0.95rem" }}
-            >
-              {t("dataJournal.datasetForm.template.optionTitle", {}, {
-                default: "Copy from an existing dataset",
+          {canSimulate && (
+            <SourceOption
+              value="SIMULATED"
+              selected={dataOrigin === "SIMULATED"}
+              disabled={!hasStudy}
+              onSelect={setDataOrigin}
+              title={t("dataJournal.datasetForm.simulated.optionTitle", {}, {
+                default: "Simulated",
               })}
-            </div>
-            <div
-              style={{
-                fontSize: "0.8rem",
-                color: "#4a5568",
-                marginTop: "2px",
-              }}
-            >
-              {t("dataJournal.datasetForm.template.optionDescription", {}, {
-                default: "Choose a template dataset (coming soon).",
-              })}
-            </div>
+              description={
+                hasStudy
+                  ? t("dataJournal.datasetForm.simulated.optionDescription", {}, {
+                      default:
+                        "Generate a sham dataset showing what the current study could produce. Only testers can see it.",
+                    })
+                  : studyLoading
+                  ? t("dataJournal.datasetForm.study.loading", {}, {
+                      default: "Loading the study…",
+                    })
+                  : t("dataJournal.datasetForm.study.optionDisabled", {}, {
+                      default:
+                        "No study is linked to this project. Link a study to enable this option.",
+                    })
+              }
+              descriptionTone={hasStudy || studyLoading ? "muted" : "error"}
+            />
+          )}
+
+        </div>
+        {isSimulated ? (
+          <div style={{ marginTop: 12 }}>
+            <SimulatedSourceConfig
+              source={simulationSource}
+              config={simulationConfig}
+              onConfigChange={setSimulationConfig}
+            />
           </div>
-        </label>
+        ) : null}
       </fieldset>
 
-      {(sharingIds.length > 0 || selectedVizPartId) && (
+      {sharingIds.length > 0 && (
         <div
+          className="MH-Type-Body-Base"
           style={{
-            marginTop: 14,
-            padding: "10px 12px",
-            borderRadius: 8,
-            border: "1px solid #e2e8f0",
-            fontSize: "0.85rem",
-            color: "#4a5568",
+            marginTop: 8,
+            marginLeft: -12,
+            display: "flex",
+            alignItems: "center",
+            gap: 2,
+            color: TEXT_STRONG,
           }}
         >
-          <p
-            style={{
-              margin: "0 0 8px",
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-            }}
+          <Checkbox
+            checked={collaboratorsCanEdit}
+            onChange={setCollaboratorsCanEdit}
+            ariaLabelledBy="datasetFormAllowEditing"
+          />
+          <span
+            id="datasetFormAllowEditing"
+            style={{ cursor: "pointer", marginRight: 6 }}
+            onClick={() => setCollaboratorsCanEdit((v) => !v)}
           >
-            <span style={{ flex: "1 1 auto" }}>
-              {sharingIds.length > 0
-                ? t(
-                    "dataJournal.datasets.sharing.summary",
-                    { count: sharingIds.length },
-                    {
-                      default:
-                        "This dataset will be shared with {{count}} people tied to this journal’s study or project.",
-                    },
-                  )
-                : t("dataJournal.datasets.sharing.summaryJournalOnly", {}, {
-                    default:
-                      "This dataset will be linked to your current journal; collaborators may be added automatically.",
-                  })}
-            </span>
-            {sharingIds.length > 0 && sharingRecipientsTooltip ? (
-              <InfoTooltip
-                content={sharingRecipientsTooltip}
-                position="topLeft"
-                portal
-              >
-                <button
-                  type="button"
-                  aria-label={t(
-                    "dataJournal.datasets.sharing.whoTooltipAria",
-                    {},
-                    { default: "Who will receive access" },
-                  )}
-                  style={{
-                    flex: "0 0 auto",
-                    margin: 0,
-                    padding: 2,
-                    border: "none",
-                    background: "transparent",
-                    cursor: "help",
-                    lineHeight: 0,
-                  }}
-                >
-                  <img
-                    src="/assets/icons/info.svg"
-                    alt=""
-                    width={18}
-                    height={18}
-                    style={{ display: "block", opacity: 0.65 }}
-                  />
-                </button>
-              </InfoTooltip>
-            ) : sharingIds.length === 0 && selectedVizPartId ? (
-              <InfoTooltip
-                content={t(
-                  "dataJournal.datasets.sharing.journalOnlyTooltip",
-                  {},
+            {t("dataJournal.datasets.sharing.allowEditingLabel", {}, {
+              default: "Allow journal collaborators to edit this dataset",
+            })}
+          </span>
+          <InfoPopover
+            content={
+              <span style={{ display: "block", maxWidth: 320 }}>
+                {t(
+                  "dataJournal.datasets.sharing.summary",
+                  { count: sharingIds.length },
                   {
                     default:
-                      "Collaborators from this journal’s study or project will be connected when you create the dataset.",
+                      "Everyone working on this study or project can see this dataset. {{count}} of them will be added as collaborators.",
                   },
                 )}
-                position="topLeft"
-                portal
-              >
-                <button
-                  type="button"
-                  aria-label={t(
-                    "dataJournal.datasets.sharing.whoTooltipAria",
-                    {},
-                    { default: "Who will receive access" },
-                  )}
-                  style={{
-                    flex: "0 0 auto",
-                    margin: 0,
-                    padding: 2,
-                    border: "none",
-                    background: "transparent",
-                    cursor: "help",
-                    lineHeight: 0,
-                  }}
-                >
-                  <img
-                    src="/assets/icons/info.svg"
-                    alt=""
-                    width={18}
-                    height={18}
-                    style={{ display: "block", opacity: 0.65 }}
-                  />
-                </button>
-              </InfoTooltip>
-            ) : null}
-          </p>
-          <label
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={collaboratorsCanEdit}
-              onChange={(e) => setCollaboratorsCanEdit(e.target.checked)}
-            />
-            <span>
-              {t("dataJournal.datasets.sharing.allowEditingLabel", {}, {
-                default: "Allow journal collaborators to edit this dataset",
-              })}
-            </span>
-          </label>
+                {sharingRecipientsTooltip ? (
+                  <span style={{ display: "block", marginTop: 6 }}>
+                    {sharingRecipientsTooltip}
+                  </span>
+                ) : null}
+              </span>
+            }
+            ariaLabel={t(
+              "dataJournal.datasets.sharing.whoTooltipAria",
+              {},
+              { default: "Who will receive access" },
+            )}
+            side="top"
+          />
         </div>
       )}
 
       {/* Actions */}
       <div
         style={{
-          marginTop: "18px",
+          marginTop: "12px",
           display: "flex",
           justifyContent: "flex-end",
+          alignItems: "center",
           gap: "8px",
         }}
       >
-        <button
-          onClick={onCancel}
-          type="button"
-          style={{
-            padding: "8px 14px",
-            borderRadius: "6px",
-            border: "1px solid #e2e8f0",
-            background: "#fff",
-            color: "#4a5568",
-            fontSize: "0.9rem",
-            cursor: "pointer",
-          }}
-        >
+        {createBlocker && (
+          <p
+            id="datasetFormCreateBlocker"
+            className="MH-Type-Body-Base"
+            role="status"
+            style={{
+              margin: "0 auto 0 0",
+              color: "var(--MH-Theme-Error-Dark, #b3261e)",
+            }}
+          >
+            {createBlocker}
+          </p>
+        )}
+        <Button variant="outline" onClick={onCancel} type="button">
           {t("dataJournal.datasetForm.actions.cancel", {}, { default: "Cancel" })}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="filled"
           onClick={handleCreateDataset}
           disabled={createDisabled}
+          aria-describedby={createBlocker ? "datasetFormCreateBlocker" : undefined}
           type="button"
-          style={{
-            padding: "8px 16px",
-            borderRadius: "6px",
-            border: "none",
-            background: createDisabled ? "#cbd5e0" : "#3182ce",
-            color: "#fff",
-            fontWeight: 500,
-            fontSize: "0.9rem",
-            cursor: createDisabled ? "not-allowed" : "pointer",
-          }}
         >
           {t("dataJournal.datasetForm.actions.create", {}, {
             default: "Create dataset",
           })}
-        </button>
+        </Button>
       </div>
     </div>
   );

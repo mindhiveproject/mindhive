@@ -239,6 +239,13 @@
 		"summaryChipAria": "",
 		"summaryDescription": "",
 		"summaryTitle": "",
+		"tabs": {
+			"admins": "",
+			"matching": "",
+			"organizations": "",
+			"overview": "",
+			"profiles": ""
+		},
 		"titleLabel": "",
 		"titlePlaceholder": "",
 		"titleRequired": "",
@@ -419,6 +426,40 @@
 	},
 	"introductionVideo": "介绍视频",
 	"locationFilter": "地点",
+	"manageOrganization": {
+		"adminMode": "",
+		"backToList": "",
+		"browseCta": "",
+		"create": {
+			"cancel": "",
+			"createError": "",
+			"creating": "",
+			"helper": "",
+			"notSignedIn": "",
+			"submit": "",
+			"title": ""
+		},
+		"emptyDescription": "",
+		"emptyTitle": "",
+		"list": {
+			"description": "",
+			"emptyFiltered": "",
+			"loading": "",
+			"manageOrganization": "",
+			"pageTitle": "",
+			"searchLabel": "",
+			"searchPlaceholder": ""
+		},
+		"setupCta": "",
+		"tabs": {
+			"people": "",
+			"profile": ""
+		},
+		"tabsHint": "",
+		"unauthorizedDescription": "",
+		"unauthorizedTitle": "",
+		"viewPublic": ""
+	},
 	"matchesRound": {
 		"backLink": ""
 	},
@@ -488,12 +529,48 @@
 	},
 	"myOpportunitiesList": {
 		"capacity": "容量 {{count}}",
+		"columns": {
+			"visibility": ""
+		},
 		"delete": "删除",
 		"deleteConfirm": "错失良机？无法挽回。",
 		"edit": "编辑",
 		"empty": "您尚未创建任何机会。点击“新建机会”发布您的第一个学生项目。",
 		"emptyFiltered": "没有符合当前筛选条件的职位。",
+		"flash": {
+			"dismiss": "",
+			"formSaved": ""
+		},
+		"held": {
+			"continueForm": "",
+			"followUp": "",
+			"formColumns": {
+				"action": "",
+				"form": "",
+				"status": ""
+			},
+			"formComplete": "",
+			"formCompleteSaved": "",
+			"formIncomplete": "",
+			"formIncompleteSaved": "",
+			"noFurtherQuestions": "",
+			"openForm": "",
+			"preSelected": "",
+			"roundFormsTitle": "",
+			"title": "",
+			"unknownNetwork": "",
+			"unknownRound": ""
+		},
 		"loading": "加载中...",
+		"modals": {
+			"chatTitle": "",
+			"chatTitleNamed": "",
+			"close": "",
+			"formTitleNamed": "",
+			"loadError": "",
+			"statusTitle": "",
+			"statusTitleNamed": ""
+		},
 		"networkCount": {
 			"many": "{{count}} 网络",
 			"one": "{{count}} 网络"
@@ -501,6 +578,9 @@
 		"networkFilterLabel": "按网络筛选",
 		"networkFilterPlaceholder": "所有网络",
 		"newButton": "新机遇",
+		"openChat": "",
+		"openChatUnread": "",
+		"openStatus": "",
 		"pageTitle": "我的机会",
 		"rating": {
 			"many": "{{average}} · {{count}} 个评分",
@@ -530,8 +610,49 @@
 		"statusChangeUseEditor": "",
 		"statusFilterLabel": "按状态过滤",
 		"statusFilterPlaceholder": "所有状态",
+		"stepper": {
+			"accepted": "",
+			"ariaLabel": "",
+			"awaitingMatching": "",
+			"draft": "",
+			"formFilled": "",
+			"formsProgress": "",
+			"inRevision": "",
+			"matched": "",
+			"matching": "",
+			"openOpportunity": "",
+			"preSelected": "",
+			"returnedWithComments": "",
+			"submitted": "",
+			"visible": "",
+			"visibleMany": "",
+			"visibleNone": "",
+			"visibleOne": "",
+			"waitingForms": ""
+		},
 		"teamOf": "团队人数： {{size}}",
-		"unknownSponsor": "未知"
+		"unknownSponsor": "未知",
+		"unsubmit": {
+			"button": "",
+			"cancel": "",
+			"error": "",
+			"helper": "",
+			"helperHeld": "",
+			"successDraft": "",
+			"successRevision": "",
+			"title": "",
+			"toDraft": "",
+			"toRevision": "",
+			"working": ""
+		},
+		"visibility": {
+			"emptyHint": "",
+			"many": "",
+			"modalEmpty": "",
+			"modalTitle": "",
+			"none": "",
+			"one": ""
+		}
 	},
 	"myProfile": "",
 	"nav": {
@@ -541,6 +662,7 @@
 		"explorePublicNetwork": "",
 		"mainNavAriaLabel": "连接部分",
 		"manageNetwork": "",
+		"manageOrganization": "",
 		"matches": "火柴",
 		"matchingRounds": "匹配轮",
 		"myMatchedStudents": "我匹配的学生",
@@ -560,6 +682,13 @@
 	"noUnofficialBio": "没有非官方传记",
 	"noVideoPlaceholder": "无视频占位符",
 	"officialBio": "官方简介",
+	"opportunities": {
+		"preview": {
+			"tabs": {
+				"peopleAndOrganization": ""
+			}
+		}
+	},
 	"opportunityEditor": {
 		"additionalNotes": "您还有其他需要强调的信息吗？",
 		"audiencePreferences": "受众偏好",
@@ -580,6 +709,7 @@
 			"urbanInfrastructure": "城市基础设施"
 		},
 		"categorizationOther": "其他类别",
+		"chatSaveFirst": "",
 		"classNetworksEmptyWarning": "",
 		"classNetworksHint": "",
 		"classNetworksNoMembership": "",
@@ -590,6 +720,7 @@
 		"coverImageHint": "您可以上传文件（存储在我们的云端存储桶中），也可以在下方粘贴图片链接。如果两者都设置了，则上传的文件优先。",
 		"coverImageUrlHint": "或者粘贴网址（上传文件大小上限为 {{maxMb}} MB）：",
 		"create": "创造机会",
+		"createdFlash": "",
 		"customQuestions": {
 			"add": "添加问题",
 			"addPrompt": "添加问题",
@@ -629,6 +760,9 @@
 			"scopeDescriptionHint": "请描述您希望毕业设计项目团队重点关注的项目范围。（优秀的毕业设计提案应做到：重要但不紧急；可在学年期限内利用现有资源完成；清晰定义待解决的问题或议题；范围切合实际；并明确毕业设计团队需要交付的具体成果。）字数约500字。",
 			"title": "项目范围"
 		},
+		"flashDismiss": "",
+		"followUpIntro": "",
+		"followUpLastSaved": "",
 		"followUpQuestionnaire": {
 			"banner": "您已被初步选中——请完成以下后续问题。",
 			"potentialActivities": "潜在活动",
@@ -638,14 +772,19 @@
 			"tbd": "后续问题将在此处添加。",
 			"title": "后续问卷"
 		},
+		"followUpSaveMissing": "",
 		"groupFormat": "小组形式",
 		"guidelinesAcknowledgedAt": "已确认 {{date}}",
+		"guidelinesAcknowledgedNoDate": "",
 		"guidelinesAgree": "我同意这种说法。",
+		"guidelinesAppointmentNo": "",
+		"guidelinesAppointmentYes": "",
 		"guidelinesDescription": "我已完整阅读并理解了毕业设计提案指南，包括所有毕业设计赞助商常见问题解答和相互期望协议，并同意遵守这些指南。",
 		"guidelinesDocsAriaLabel": "毕业设计提案指南文件",
 		"guidelinesDocsPlaceholder": "选择指南以打开",
 		"guidelinesFaqsChip": "项目赞助商常见问题解答",
 		"guidelinesMutualExpectationsChip": "相互期望协议",
+		"guidelinesNotAcknowledged": "",
 		"guidelinesRequestAppointment": "我请求预约时间进一步讨论。",
 		"guidelinesTitle": "了解提案指南",
 		"guidelinesWarning": "发布前请勾选指南复选框。",
@@ -663,6 +802,7 @@
 		"loading": "加载中……",
 		"mentorNotes": "导师笔记",
 		"mentorNotesDescription": "请提供日常导师的姓名、职称、联系方式和可联系时间。如果没有导师，请描述目前的情况，CUSP 可以协助您寻找合适的导师。",
+		"notFound": "",
 		"offeredInNetworks": "课堂网络提供",
 		"offeredInNetworksHint": "选择哪些电视台能够看到这个机会。",
 		"overview": {
@@ -811,12 +951,14 @@
 			"preSelect": "预选赞助商",
 			"preSelectConfirm": "预先选择此赞助商？我们将通知他们填写后续问卷。",
 			"preSelectSuccess": "赞助商已预先选定并收到通知。",
+			"proposalHeading": "",
 			"publish": "发布机会",
 			"publishConfirm": "把这个机会公布出来，让学生们都能看到？",
 			"publishSuccess": "机会已发布。",
 			"reviewButton": "审查",
 			"scopeIncomplete": "项目发起人必须先完成项目范围界定，你才能发布。",
 			"sponsorLabel": "赞助",
+			"statusHeading": "",
 			"submittedLabel": "已提交"
 		},
 		"reviewNotes": {
@@ -826,6 +968,7 @@
 			"unknownAuthor": ""
 		},
 		"save": "保存更改",
+		"savedFlash": "",
 		"saveDraft": "",
 		"saving": "保存...",
 		"specialConsiderations": {
@@ -851,6 +994,7 @@
 		"status": "地位",
 		"statusAdmin": "",
 		"statusAdminHint": "",
+		"statusNewHint": "",
 		"statusOptions": {
 			"accepted": "已接受（完整最终范围）",
 			"archived": "已归档",
@@ -863,6 +1007,19 @@
 		},
 		"studentCapacity": "学生容量",
 		"submitForReview": "",
+		"submittedFlash": "",
+		"tabs": {
+			"additionalForms": "",
+			"additionalFormsAria": "",
+			"chat": "",
+			"complete": "",
+			"followUpCompleteAria": "",
+			"followUpFallback": "",
+			"incomplete": "",
+			"originalIntake": "",
+			"proposal": "",
+			"status": ""
+		},
 		"teamPreferences": "允许学生提名他们心仪的队友参与此次机会。",
 		"teamSize": "团队规模",
 		"teamSizeHint": "1 = 单人放置。",
@@ -1024,6 +1181,13 @@
 		"solo": "",
 		"teamOf": "",
 		"unknownMember": "",
+		"verification": {
+			"copyEmail": "",
+			"copyEmailAria": "",
+			"notVerified": "",
+			"notVerifiedTooltip": "",
+			"verified": ""
+		},
 		"website": ""
 	},
 	"organizationsList": {
@@ -1044,6 +1208,7 @@
 			"many": "{{count}} 个机会",
 			"one": "{{count}} 机会"
 		},
+		"organizationButton": "组织",
 		"pageTitle": "组织",
 		"paginationInfo": "",
 		"paginationLabel": "",
@@ -1104,6 +1269,7 @@
 		"defaultCommunity": "MindHive社区",
 		"defaultName": "MindHive 会员",
 		"defaultSummary": "点击查看个人资料",
+		"profileButton": "个人主页",
 		"viewProfile": "查看 {{name}}的个人资料"
 	},
 	"profileType": {
@@ -1143,12 +1309,23 @@
 		"returnToSponsor": ""
 	},
 	"reviewThread": {
+		"appointment": {
+			"markScheduled": "",
+			"request": "",
+			"requestDefaultBody": "",
+			"requestExplanation": "",
+			"scheduledDefaultBody": "",
+			"scheduledExplanation": ""
+		},
 		"cancel": "",
 		"compose": {
 			"post": "",
 			"posting": "",
 			"postReply": "",
+			"returnInvite": "",
+			"sponsorLabel": "",
 			"sponsorPlaceholder": "",
+			"teacherLabel": "",
 			"teacherPlaceholder": ""
 		},
 		"delete": "",
@@ -1157,11 +1334,15 @@
 		"editAria": "",
 		"empty": "",
 		"errors": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"delete": "",
 			"post": "",
 			"save": ""
 		},
 		"kind": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"reviewerComment": "",
 			"sponsorReply": ""
 		},
@@ -1193,6 +1374,7 @@
 			"classNetworkAdmin": "",
 			"mentor": "导师",
 			"scientist": "",
+			"sponsor": "",
 			"student": "学生",
 			"teacher": "教师"
 		},

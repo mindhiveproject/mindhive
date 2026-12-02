@@ -10,155 +10,80 @@ export const StyledTipTap = styled.div`
     margin-top: 10px;
   }
 
-  .floatingToolbar {
-    position: absolute;
-    top: -60px;
-    left: 0;
-    right: 0;
-    max-width: 100%;
-    z-index: 10000;
-    pointer-events: auto;
+  /* Width cap lives here (not on .tiptapEditor) so the toolbar strip and the
+     text box share it. */
+  .tiptapEditorHost {
+    position: relative;
+    max-width: 900px;
+  }
+
+  /* Toolbar strip inside the top of the editor box. Its space is always
+     reserved (padding-top below), so fading it in on focus moves nothing. */
+  &&.hasInlineToolbar .tiptapEditor .ProseMirror {
+    padding-top: calc(var(--tiptap-toolbar-height, 36px) + 12px);
+  }
+
+  /* Sticky so it stays reachable while a long editor is scrolled past (by
+     the page or any scrolling ancestor). The negative bottom margin keeps it
+     out of the flow, so the text still starts in the reserved padding.
+     Set --tiptap-toolbar-sticky-top to clear a fixed header. */
+  .inlineToolbar {
+    position: sticky;
+    top: var(--tiptap-toolbar-sticky-top, 0px);
+    margin: 1px 1px calc(-1px - var(--tiptap-toolbar-height, 36px));
+    z-index: 2;
+    border-bottom: 1px solid transparent;
+    border-radius: 7px 7px 0 0;
+    background: transparent;
     opacity: 0;
-    transform: translateY(-10px);
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.15s ease, visibility 0.15s, background-color 0.15s,
+      border-color 0.15s;
 
     &.visible {
       opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  &[data-toolbar-align="right"] {
-    .floatingToolbar {
-      display: flex;
-      justify-content: flex-end;
-    }
-
-    .toolbar {
-      width: auto;
-      margin-left: auto;
+      visibility: visible;
+      pointer-events: auto;
+      background: var(--MH-Theme-Neutrals-White, #ffffff);
+      border-bottom-color: var(--MH-Theme-Neutrals-Light, #e6e6e6);
     }
   }
 
   .toolbar {
     display: flex;
-    // grid-gap: 4px;
-    padding: 0px 8px 0px 16px;
-    width: fit-content;
-    border-radius: 32px;
-    border: 1px solid #A1A1A1;
-    background: var(--MH-Theme-Neutrals-Light-Green, #F6F9F8);
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 2px 8px;
 
-    /* MH-Theme/Elevation/High */
-    box-shadow: 2px 2px 12px 0 rgba(0, 0, 0, 0.15);
-    
     .toolbarGroup {
-      // border-radius: 8px;
-      // background: #336F8A0a;
-      padding: 4px 4px;
+      padding: 1px 0;
       display: flex;
-      grid-template-rows: repeat(auto-fill, minmax(40px, 1fr)); /* Vertical (column) layout */
-      grid-gap: -1px;
+      align-items: center;
       width: fit-content;
-      
-      .toolbarButton { 
-        height: 32px;
-        background: #00000000;
-        display: grid;
-        justify-content: center;
-        align-content: center;
-
-        &:hover {
-          background: #5D5763;
-          cursor: pointer;
-          color: white; 
-        }
-
-        /* Toolbar SVGs use fixed gray fills; invert on hover to match former Semantic icon color */
-        &:hover .tiptap-toolbar-icon {
-          filter: brightness(0) invert(1);
-        }
-         
-        &.active {
-        background: #D3E0E3;
-          color: #434343; 
-        }
-
-        &.active .tiptap-toolbar-icon {
-          filter: none;
-          opacity: 0.92;
-        }
-
-        &.active:hover .tiptap-toolbar-icon {
-          filter: brightness(0) invert(1);
-          opacity: 1;
-        }
-      }
 
       .tiptap-toolbar-icon {
         display: block;
         flex-shrink: 0;
         object-fit: contain;
       }
-      
-      .table-dropdown {
-        position: relative;
+    }
 
-        > .icon.dropdown {
-        display: none !important;
-        }
-      }
+    .toolbarDivider {
+      width: 1px;
+      height: 18px;
+      margin: 0 6px;
+      background: #d3e0e3;
+    }
 
-      .specialButtonGroup {
-        margin-left: auto;
-        padding-right: 4px;
-      }
+    .specialButtonGroup {
+      margin-left: auto;
 
-      .specialToolbarButton {
-        height: 36px;
-        min-width: 124px;
-        padding: 0 18px;
-        border-radius: 999px !important;
-        border: 1.5px solid var(--special-button-border, #274e5b) !important;
-        background: var(--special-button-background, #ffffff) !important;
-        color: var(--special-button-text, #274e5b) !important;
-        font-weight: 600 !important;
-        letter-spacing: 0.01em;
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease,
-          transform 0.2s ease;
-
-        .icon {
-          margin: 0 !important;
-          font-size: 1em;
-        }
-
-        &:hover:not(.disabled):not(.loading) {
-          background: var(--special-button-hover-background, #274e5b) !important;
-          color: var(--special-button-hover-text, #ffffff) !important;
-          border-color: var(--special-button-hover-border, #274e5b) !important;
-          box-shadow: 0 6px 16px rgba(39, 78, 91, 0.2);
-        }
-
-        &:active:not(.disabled):not(.loading) {
-          transform: translateY(1px);
-          box-shadow: 0 2px 8px rgba(39, 78, 91, 0.2);
-        }
-
-        &.loading {
-          opacity: 0.8;
-        }
-
-        &.disabled,
-        &:disabled {
-          opacity: 0.6 !important;
-          border-color: #d3e0e3 !important;
-          color: #7a7a7a !important;
-          box-shadow: none;
-          cursor: not-allowed;
-        }
+      /* Fit the 40px design-system button into the slim strip */
+      .DesignSystem-Button {
+        height: 28px !important;
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
       }
     }
   }
@@ -166,15 +91,14 @@ export const StyledTipTap = styled.div`
   .tiptapEditor {
     display: flex;
     width: 100%;
-    max-width: 900px;
     border-radius: 16px;
 
     .ProseMirror {
       padding: 24px;
       outline: none;
       border-radius: 8px;
-      border: 1px solid var(--MH-Theme-Neutrals-Medium, #A1A1A1);
-      background: var(--MH-Theme-Neutrals-White, #FFF);
+      border: 1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1);
+      background: var(--MH-Theme-Neutrals-White, #ffffff);
       width: 100%;
       max-height: 600px; 
       overflow-y: auto;
@@ -306,7 +230,8 @@ export const StyledTipTap = styled.div`
         li {
           // margin-bottom: 0.1rem;
           color: #434343;
-          font-size: 1rem;
+          font: var(--MH-Type-Body-Base);
+          letter-spacing: 0;
         }
 
 
@@ -323,8 +248,8 @@ export const StyledTipTap = styled.div`
       
       /* Heading Styles */
       h1 {
-        font-size: 3rem;
-        font-weight: bold;
+        font: var(--MH-Type-Heading-Large);
+        letter-spacing: 0;
         margin: 0 0 0.25rem 0;
         color: #274E5B;
         // border-bottom: 2px solid rgb(255, 255, 255);
@@ -347,11 +272,10 @@ export const StyledTipTap = styled.div`
       .collaboration-cursor__label {
         border-radius: 3px 3px 3px 0;
         color: #fff;
-        font-size: 12px;
+        font: var(--MH-Type-Label-Small);
         font-style: normal;
-        font-weight: 600;
+        letter-spacing: 0;
         left: -1px;
-        line-height: normal;
         padding: 0.1rem 0.3rem;
         position: absolute;
         top: -1.4em;

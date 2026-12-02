@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation } from "@apollo/client";
 import styled from "styled-components";
 import useTranslation from "next-translate/useTranslation";
+import moment from "moment";
 
 import Button from "../../DesignSystem/Button";
 import DropdownSelect from "../../DesignSystem/DropdownSelect";
@@ -15,35 +16,48 @@ import {
   REVIEW_NOTE_KIND,
   filterNotesByRound,
   getCollapsedReviewNotes,
+  getUnreadReviewerCommentNotes,
+  getUnreadSponsorReplyNotes,
   sortReviewNotesAscending,
 } from "../../../lib/reviewThreadRound";
 
 const Shell = styled.section`
-  display: grid;
-  gap: 12px;
+  display: ${(p) => (p.$panel ? "flex" : "grid")};
+  flex-direction: ${(p) => (p.$panel ? "column" : undefined)};
+  gap: ${(p) => (p.$panel ? "0" : "12px")};
   box-sizing: border-box;
-  width: 80%;
-  margin-inline: 10%;
+  width: ${(p) => (p.$panel ? "100%" : "80%")};
+  margin-inline: ${(p) => (p.$panel ? "0" : "10%")};
+  min-height: 0;
+  ${(p) =>
+    p.$panel
+      ? `
+    height: 100%;
+    flex: 1 1 auto;
+    min-height: 0;
+  `
+      : ""}
 `;
 
 const Header = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+  flex-shrink: 0;
 
   h2,
   h3 {
     margin: 0;
-    font-size: 18px;
-    font-weight: 600;
+    font: var(--MH-Type-Title-Large);
+    letter-spacing: 0;
     color: var(--MH-Theme-Neutrals-Black, #171717);
   }
 
   p {
     margin: 0;
-    font-size: 14px;
-    line-height: 1.5;
-    color: var(--MH-Theme-Neutrals-Dark, #5f6871);
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Grey-2, #5f6871);
   }
 `;
 
@@ -51,15 +65,33 @@ const RoundSelectWrap = styled.div`
   display: grid;
   gap: 6px;
   width: 100%;
+  flex-shrink: 0;
 `;
 
 const MessageList = styled.div`
   display: grid;
-  gap: 10px;
-  padding: 12px;
-  border-radius: 12px;
-  background: var(--MH-Theme-Neutrals-Lighter, #f3f3f3);
-  border: 1px solid rgba(211, 218, 224, 0.9);
+  gap: ${(p) => (p.$panel ? "16px" : "10px")};
+  padding: ${(p) => (p.$panel ? "0 0 12px" : "12px")};
+  border-radius: ${(p) => (p.$panel ? "0" : "12px")};
+  background: ${(p) =>
+    p.$panel ? "transparent" : "var(--MH-Theme-Neutrals-White, #ffffff)"};
+  border: ${(p) =>
+    p.$panel ? "none" : "1px solid var(--MH-Theme-Primary-Medium, #a3d6db)"};
+  min-height: 0;
+  ${(p) =>
+    p.$panel
+      ? `
+    flex: 1 1 0;
+    overflow-y: auto;
+    align-self: stretch;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  `
+      : ""}
 `;
 
 const LoadPreviousWrap = styled.div`
@@ -82,22 +114,26 @@ const MessageRow = styled.div`
 
 const Avatar = styled.div`
   flex-shrink: 0;
-  width: 32px;
-  height: 32px;
+  width: ${(p) => (p.$panel ? "28px" : "32px")};
+  height: ${(p) => (p.$panel ? "28px" : "32px")};
   border-radius: 50%;
   overflow: hidden;
   background: ${(p) =>
     p.$kind === REVIEW_NOTE_KIND.SPONSOR_REPLY
       ? "var(--MH-Theme-Primary-Dark, #336f8a)"
-      : "var(--MH-Theme-Secondary-Dark, #6f26ce)"};
+      : p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST
+        ? "var(--MH-Theme-Warning-Base, #b9261a)"
+        : p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED
+          ? "var(--MH-Theme-Primary-Dark, #336f8a)"
+          : "var(--MH-Theme-Secondary-Dark, #6f26ce)"};
   color: #ffffff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font: var(--MH-Type-Label-Small);
+  letter-spacing: 0;
   display: grid;
   place-items: center;
-  border: 1.5px solid #ffffff;
-  box-shadow: 0 1px 3px rgba(23, 23, 23, 0.12);
+  border: ${(p) => (p.$panel ? "none" : "1.5px solid #ffffff")};
+  box-shadow: ${(p) =>
+    p.$panel ? "none" : "0 1px 3px rgba(23, 23, 23, 0.12)"};
 
   img {
     width: 100%;
@@ -121,16 +157,19 @@ const MetaRow = styled.div`
   align-items: baseline;
   gap: 6px;
   flex-wrap: wrap;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--MH-Theme-Neutrals-Dark, #5f6871);
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
+  color: var(--MH-Theme-Neutrals-Grey-2, #5f6871);
   padding: 0 4px;
   justify-content: ${(p) => (p.$alignEnd ? "flex-end" : "flex-start")};
   text-align: ${(p) => (p.$alignEnd ? "right" : "left")};
 
   .author {
-    font-weight: 600;
-    color: var(--MH-Theme-Neutrals-Black, #171717);
+    font-weight: ${(p) => (p.$panel ? 500 : 600)};
+    color: ${(p) =>
+      p.$panel
+        ? "var(--MH-Theme-Neutrals-Grey-2, #5f6871)"
+        : "var(--MH-Theme-Neutrals-Black, #171717)"};
   }
 
   .kind {
@@ -138,7 +177,8 @@ const MetaRow = styled.div`
   }
 
   .time {
-    opacity: 0.9;
+    opacity: ${(p) => (p.$panel ? 1 : 0.9)};
+    font-weight: 400;
   }
 `;
 
@@ -148,43 +188,82 @@ const MessageBubble = styled.div`
   padding: 10px 12px;
   border-radius: ${(p) =>
     p.$alignEnd ? "14px 14px 4px 14px" : "14px 14px 14px 4px"};
-  background: ${(p) =>
-    p.$kind === REVIEW_NOTE_KIND.SPONSOR_REPLY
-      ? "var(--MH-Theme-Primary-Light, #def8fb)"
-      : "#faf8ff"};
+  background: ${(p) => {
+    if (p.$kind === REVIEW_NOTE_KIND.SPONSOR_REPLY) {
+      return "var(--MH-Theme-Primary-Light, #def8fb)";
+    }
+    if (p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST) {
+      return "#fce8e6";
+    }
+    if (p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED) {
+      return "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)";
+    }
+    return p.$panel
+      ? "var(--MH-Theme-Neutrals-White, #ffffff)"
+      : "#faf8ff";
+  }};
   border: 1px solid
-    ${(p) =>
-      p.$kind === REVIEW_NOTE_KIND.SPONSOR_REPLY
-        ? "rgba(51, 111, 138, 0.28)"
-        : "rgba(160, 144, 224, 0.35)"};
-  box-shadow: 0 1px 4px rgba(23, 23, 23, 0.05);
+    ${(p) => {
+      if (p.$kind === REVIEW_NOTE_KIND.SPONSOR_REPLY) {
+        return p.$panel
+          ? "var(--MH-Theme-Primary-Medium, #a3d6db)"
+          : "rgba(51, 111, 138, 0.28)";
+      }
+      if (p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST) {
+        return "rgba(185, 38, 26, 0.28)";
+      }
+      if (p.$kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED) {
+        return "#d3dae0";
+      }
+      return p.$panel
+        ? "#d3dae0"
+        : "rgba(160, 144, 224, 0.35)";
+    }};
+  box-shadow: ${(p) =>
+    p.$panel ? "none" : "0 1px 4px rgba(23, 23, 23, 0.05)"};
 `;
 
 const BodyText = styled.p`
   margin: 0;
   white-space: pre-wrap;
   color: var(--MH-Theme-Neutrals-Black, #171717);
-  font-size: 14px;
-  line-height: 1.45;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
 `;
 
 const Compose = styled.form`
   display: grid;
   gap: 8px;
+  flex-shrink: 0;
+  padding-top: ${(p) => (p.$panel ? "12px" : "0")};
+
+  label {
+    margin: 0;
+    font: var(--MH-Type-Label-Base);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Black, #171717);
+  }
 
   textarea {
     width: 100%;
     box-sizing: border-box;
     resize: vertical;
-    min-height: 72px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    border: 1px solid #d3dae0;
-    font-family: inherit;
-    font-size: 14px;
-    line-height: 1.5;
+    min-height: ${(p) => (p.$panel ? "56px" : "72px")};
+    max-height: 160px;
+    padding: 9px 11px;
+    border-radius: ${(p) => (p.$panel ? "8px" : "10px")};
+    /* 2px border in both states — focus only changes color (no outer ring to clip). */
+    border: 2px solid transparent;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: var(--MH-Theme-Neutrals-Black, #171717);
-    background: #ffffff;
+    background: var(--MH-Theme-Neutrals-Lighter, #f3f3f3);
+  }
+
+  textarea:focus,
+  textarea:focus-visible {
+    outline: none;
+    border-color: var(--MH-Theme-Primary-Dark, #336f8a);
   }
 `;
 
@@ -199,17 +278,63 @@ const EmptyState = styled.p`
   margin: 0;
   padding: 12px 14px;
   border-radius: 10px;
-  background: var(--MH-Theme-Neutrals-Lighter, #f3f3f3);
-  color: var(--MH-Theme-Neutrals-Dark, #5f6871);
-  font-size: 14px;
-  line-height: 1.5;
+  background: ${(p) =>
+    p.$panel
+      ? "var(--MH-Theme-Neutrals-White, #ffffff)"
+      : "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)"};
+  color: var(--MH-Theme-Neutrals-Grey-2, #5f6871);
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
+  ${(p) =>
+    p.$panel
+      ? `
+    flex: 1 1 0;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    border: 1px solid #d3dae0;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
+  `
+      : ""}
 `;
 
 const ErrorText = styled.p`
   margin: 0;
   color: #871b16;
-  font-size: 13px;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
 `;
+
+const InviteText = styled.p`
+  margin: 0;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
+  color: var(--MH-Theme-Neutrals-Grey-2, #5f6871);
+`;
+
+const VisuallyHidden = styled.span`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+`;
+
+const PANEL_ACTION_STYLE = {
+  padding: 0,
+  minWidth: 0,
+  height: "fit-content",
+  font: 'var(--MH-Type-Label-Small)',
+  letterSpacing: 0,
+};
 
 function displayName(profile, fallback) {
   if (!profile) return fallback;
@@ -240,6 +365,15 @@ function formatDateTime(value) {
   }
 }
 
+function formatRelativeTime(value) {
+  if (!value) return "";
+  try {
+    return moment(value).fromNow();
+  } catch {
+    return "";
+  }
+}
+
 function wasEdited(note) {
   if (!note?.createdAt || !note?.updatedAt) return false;
   try {
@@ -261,6 +395,7 @@ function MessageItem({
   onDelete,
   saving,
   deleting,
+  panel = false,
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(note.body || "");
@@ -269,26 +404,49 @@ function MessageItem({
   const canDelete = isOwn || canDeleteAsAdmin;
   const kind = note.kind || REVIEW_NOTE_KIND.REVIEWER_COMMENT;
   // Sponsor replies sit on the right; reviewer comments on the left.
-  const alignEnd = kind === REVIEW_NOTE_KIND.SPONSOR_REPLY;
+  const alignEnd =
+    kind === REVIEW_NOTE_KIND.SPONSOR_REPLY ||
+    note?.payload?.source === "form";
   const kindLabel =
     kind === REVIEW_NOTE_KIND.SPONSOR_REPLY
       ? t("reviewThread.kind.sponsorReply", {}, { default: "Sponsor reply" })
-      : t("reviewThread.kind.reviewerComment", {}, {
-          default: "Reviewer comment",
-        });
+      : kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST
+        ? t("reviewThread.kind.appointmentRequest", {}, {
+            default: "Appointment request",
+          })
+        : kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED
+          ? t("reviewThread.kind.appointmentScheduled", {}, {
+              default: "Appointment scheduled",
+            })
+          : t("reviewThread.kind.reviewerComment", {}, {
+              default: "Reviewer comment",
+            });
   const authorFallback = t("reviewThread.unknownAuthor", {}, {
     default: "Unknown",
   });
   const authorName = displayName(note.author, authorFallback);
   const avatarUrl = getProfileImageUrl(note.author);
-
-  const timeLabel = wasEdited(note)
-    ? t(
-        "reviewThread.updatedAt",
-        { date: formatDateTime(note.updatedAt) },
-        { default: "Updated {{date}}" }
-      )
+  const exactTime = wasEdited(note)
+    ? formatDateTime(note.updatedAt)
     : formatDateTime(note.createdAt);
+  const relativeTime = wasEdited(note)
+    ? formatRelativeTime(note.updatedAt)
+    : formatRelativeTime(note.createdAt);
+  const timeLabel = panel
+    ? wasEdited(note)
+      ? t(
+          "reviewThread.updatedAt",
+          { date: relativeTime },
+          { default: "Updated {{date}}" }
+        )
+      : relativeTime
+    : wasEdited(note)
+      ? t(
+          "reviewThread.updatedAt",
+          { date: exactTime },
+          { default: "Updated {{date}}" }
+        )
+      : exactTime;
 
   const handleStartEdit = () => {
     setDraft(note.body || "");
@@ -330,7 +488,7 @@ function MessageItem({
 
   return (
     <MessageRow $alignEnd={alignEnd}>
-      <Avatar $kind={kind} aria-hidden={!avatarUrl}>
+      <Avatar $kind={kind} $panel={panel} aria-hidden={!avatarUrl}>
         {avatarUrl ? (
           <img src={avatarUrl} alt="" />
         ) : (
@@ -339,13 +497,25 @@ function MessageItem({
       </Avatar>
 
       <BubbleStack $alignEnd={alignEnd}>
-        <MetaRow $alignEnd={alignEnd}>
+        <MetaRow $alignEnd={alignEnd} $panel={panel}>
           <span className="author">{authorName}</span>
-          <span className="kind">· {kindLabel}</span>
-          {timeLabel ? <span className="time">· {timeLabel}</span> : null}
+          {panel ? (
+            <VisuallyHidden>{kindLabel}</VisuallyHidden>
+          ) : (
+            <span className="kind">· {kindLabel}</span>
+          )}
+          {timeLabel ? (
+            <span className="time" title={exactTime || undefined}>
+              · {timeLabel}
+            </span>
+          ) : null}
         </MetaRow>
 
-        <MessageBubble $kind={kind} $alignEnd={alignEnd}>
+        <MessageBubble
+          $kind={kind}
+          $alignEnd={alignEnd}
+          $panel={panel}
+        >
           {editing ? (
             <>
               <textarea
@@ -360,13 +530,12 @@ function MessageItem({
                   width: "100%",
                   boxSizing: "border-box",
                   resize: "vertical",
-                  minHeight: 72,
+                  minHeight: panel ? 56 : 72,
                   padding: "8px 10px",
                   borderRadius: 8,
                   border: "1px solid #d3dae0",
-                  fontFamily: "inherit",
-                  fontSize: 14,
-                  lineHeight: 1.45,
+                  font: 'var(--MH-Type-Body-Base)',
+                  letterSpacing: 0,
                 }}
               />
               <ActionsRow>
@@ -397,13 +566,20 @@ function MessageItem({
                     <Button
                       variant="text"
                       onClick={handleStartEdit}
-                      style={{
-                        padding: 0,
-                        minWidth: 0,
-                        height: "fit-content",
-                        fontSize: 12,
-                        fontWeight: 600,
-                      }}
+                      style={
+                        panel
+                          ? {
+                              ...PANEL_ACTION_STYLE,
+                            color: "var(--MH-Theme-Neutrals-Grey-2, #5f6871)",
+                          }
+                          : {
+                              padding: 0,
+                              minWidth: 0,
+                              height: "fit-content",
+                              font: 'var(--MH-Type-Label-Small)',
+                              letterSpacing: 0,
+                            }
+                      }
                     >
                       {t("reviewThread.edit", {}, { default: "Edit" })}
                     </Button>
@@ -413,14 +589,21 @@ function MessageItem({
                       variant="text"
                       onClick={handleDelete}
                       disabled={deleting}
-                      style={{
-                        padding: 0,
-                        minWidth: 0,
-                        height: "fit-content",
-                        fontSize: 12,
-                        fontWeight: 600,
-                        color: "#c0392b",
-                      }}
+                      style={
+                        panel
+                          ? {
+                              ...PANEL_ACTION_STYLE,
+                              color: "#c0392b",
+                            }
+                          : {
+                              padding: 0,
+                              minWidth: 0,
+                              height: "fit-content",
+                              font: 'var(--MH-Type-Label-Small)',
+                              letterSpacing: 0,
+                              color: "#c0392b",
+                            }
+                      }
                     >
                       {t("reviewThread.delete", {}, { default: "Delete" })}
                     </Button>
@@ -440,8 +623,13 @@ function MessageItem({
  *
  * @param {"teacher"|"sponsor"} mode - Controls compose kind labels/copy.
  * @param {string} messageKind - Keystone kind to post (`reviewer_comment` or `sponsor_reply`).
+ * @param {"default"|"panel"} [layout="default"] - `panel` fills a split-pane column (full width).
+ * @param {boolean} [requestsAppointment] - Live opportunity flag. Either side
+ *   can request a meeting when false, or mark it scheduled when true.
  * @param {(note: object|null, meta: { kind: string, body: string }) => void} [onPosted]
  *   Called after a successful create (compose). Parent owns follow-up UX.
+ * @param {boolean} [autoFocusCompose] - Focus and scroll to the compose field.
+ * @param {boolean} [showReturnInvite] - Show copy inviting the teacher to write a return message.
  */
 export default function OpportunityReviewNotesThread({
   opportunityId,
@@ -459,15 +647,28 @@ export default function OpportunityReviewNotesThread({
   onPosted,
   titleAs = "h2",
   showTitle = true,
+  layout = "default",
   className,
+  autoFocusCompose = false,
+  showReturnInvite = false,
+  requestsAppointment = false,
 }) {
+  const isPanel = layout === "panel";
   const { t } = useTranslation("connect");
+  const composeFieldId = useId();
+  const composeRef = useRef(null);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState(null);
   const [previousExpanded, setPreviousExpanded] = useState(false);
 
   const mutationOptions = {
-    refetchQueries,
+    refetchQueries: [
+      ...refetchQueries,
+      "NETWORK_APPOINTMENT_REQUESTS",
+      "COUNT_NEW_UPDATES",
+      "GET_MY_UPDATES",
+      "MY_OPPORTUNITIES",
+    ],
     awaitRefetchQueries: true,
   };
 
@@ -503,6 +704,40 @@ export default function OpportunityReviewNotesThread({
     return threadNotes;
   }, [notes, roundId, threadNotes]);
 
+  const unreadOtherPartyNotes = useMemo(() => {
+    if (!viewerId || !roundId) return [];
+    if (mode === "sponsor") {
+      return getUnreadReviewerCommentNotes({
+        notes: displayNotes,
+        roundId,
+        viewerId,
+      });
+    }
+    return getUnreadSponsorReplyNotes({
+      notes: displayNotes,
+      roundId,
+      viewerId,
+    });
+  }, [mode, displayNotes, roundId, viewerId]);
+
+  // Expand when unread other-party notes would be hidden behind "Load previous".
+  useEffect(() => {
+    if (previousExpanded) return;
+    const collapsed = getCollapsedReviewNotes(displayNotes, {
+      expanded: false,
+    });
+    if (!collapsed.canLoadPrevious) return;
+    const visibleIds = new Set(
+      collapsed.visibleNotes.map((note) => note?.id).filter(Boolean),
+    );
+    const hasHiddenUnread = unreadOtherPartyNotes.some(
+      (note) => note?.id && !visibleIds.has(note.id),
+    );
+    if (hasHiddenUnread) {
+      setPreviousExpanded(true);
+    }
+  }, [displayNotes, previousExpanded, unreadOtherPartyNotes]);
+
   const { visibleNotes, canLoadPrevious } = useMemo(
     () =>
       getCollapsedReviewNotes(displayNotes, {
@@ -524,20 +759,58 @@ export default function OpportunityReviewNotesThread({
     [rounds, t]
   );
 
-  const TitleTag = titleAs === "h3" ? "h3" : "h2";
   const composeEnabled = canCreate && !!roundId && !needsRoundSelection;
+
+  useEffect(() => {
+    if (!autoFocusCompose || !composeEnabled) return;
+    const el = composeRef.current;
+    if (!el) return;
+    el.focus();
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [autoFocusCompose, composeEnabled]);
+
   const composePlaceholder =
     mode === "sponsor"
       ? t("reviewThread.compose.sponsorPlaceholder", {}, {
           default: "Write a reply for the reviewers…",
         })
       : t("reviewThread.compose.teacherPlaceholder", {}, {
-          default: "Leave a note for the sponsor…",
+          default: "Write a message for the sponsor…",
+        });
+  const composeLabel =
+    mode === "sponsor"
+      ? t("reviewThread.compose.sponsorLabel", {}, {
+          default: "Your reply",
+        })
+      : t("reviewThread.compose.teacherLabel", {}, {
+          default: "Your note",
         });
   const postLabel =
     mode === "sponsor"
       ? t("reviewThread.compose.postReply", {}, { default: "Post reply" })
       : t("reviewThread.compose.post", {}, { default: "Post note" });
+  const markScheduledLabel = t("reviewThread.appointment.markScheduled", {}, {
+    default: "Mark meeting as scheduled",
+  });
+  const markScheduledExplanation = t(
+    "reviewThread.appointment.scheduledExplanation",
+    {},
+    {
+      default:
+        "Mark this meeting as scheduled when you have agreed a time.",
+    }
+  );
+  const requestMeetingLabel = t("reviewThread.appointment.request", {}, {
+    default: "Request a meeting",
+  });
+  const requestMeetingExplanation = t(
+    "reviewThread.appointment.requestExplanation",
+    {},
+    {
+      default:
+        "Ask to meet about this proposal. This is separate from sending a message.",
+    }
+  );
 
   const handlePost = async (event) => {
     event?.preventDefault?.();
@@ -570,6 +843,52 @@ export default function OpportunityReviewNotesThread({
       );
     }
   };
+
+  const postAppointmentNote = async (kind, defaultBody, errorDefault) => {
+    if (!composeEnabled || !opportunityId || !roundId) return;
+    setError(null);
+    try {
+      const result = await createNote({
+        variables: {
+          input: {
+            body: defaultBody,
+            kind,
+            opportunity: { connect: { id: opportunityId } },
+            round: { connect: { id: roundId } },
+          },
+        },
+      });
+      onPosted?.(result?.data?.createOpportunityReviewNote || null, {
+        kind,
+        body: defaultBody,
+      });
+    } catch (e) {
+      setError(e?.message || errorDefault);
+    }
+  };
+
+  const handleMarkScheduled = () =>
+    postAppointmentNote(
+      REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED,
+      t("reviewThread.appointment.scheduledDefaultBody", {}, {
+        default: "This meeting request was marked as scheduled.",
+      }),
+      t("reviewThread.errors.appointmentScheduled", {}, {
+        default:
+          "Could not mark this meeting request as scheduled. Please try again.",
+      })
+    );
+
+  const handleRequestMeeting = () =>
+    postAppointmentNote(
+      REVIEW_NOTE_KIND.APPOINTMENT_REQUEST,
+      t("reviewThread.appointment.requestDefaultBody", {}, {
+        default: "I request a meeting to discuss this proposal further.",
+      }),
+      t("reviewThread.errors.appointmentRequest", {}, {
+        default: "Could not request a meeting. Please try again.",
+      })
+    );
 
   const handleSave = async (noteId, body) => {
     setError(null);
@@ -607,18 +926,18 @@ export default function OpportunityReviewNotesThread({
   };
 
   return (
-    <Shell className={className}>
+    <Shell className={className} $panel={isPanel}>
       {showTitle ? (
         <Header>
-          <TitleTag>
+          {/* <TitleTag>
             {t("reviewThread.title", {}, { default: "Review conversation" })}
-          </TitleTag>
+          </TitleTag> */}
           {mode === "sponsor" ? (
             <p>
-              {t("reviewThread.sponsorHelper", {}, {
+              {/* {t("reviewThread.sponsorHelper", {}, {
                 default:
                   "Messages shared with reviewers for this matching round.",
-              })}
+              })} */}
             </p>
           ) : null}
         </Header>
@@ -629,8 +948,8 @@ export default function OpportunityReviewNotesThread({
           <label
             htmlFor="review-thread-round"
             style={{
-              fontSize: 13,
-              fontWeight: 600,
+              font: 'var(--MH-Type-Label-Base)',
+              letterSpacing: 0,
               color: "var(--MH-Theme-Neutrals-Black, #171717)",
             }}
           >
@@ -664,18 +983,21 @@ export default function OpportunityReviewNotesThread({
       {!needsRoundSelection && roundId ? (
         <>
           {displayNotes.length === 0 ? (
-            <EmptyState>
+            <EmptyState $panel={isPanel}>
               {t("reviewThread.empty", {}, {
                 default: "No messages yet. Start the conversation below.",
               })}
             </EmptyState>
           ) : (
-            <MessageList>
+            <MessageList $panel={isPanel}>
               {canLoadPrevious ? (
                 <LoadPreviousWrap>
                   <Button
                     type="button"
-                    variant="text"
+                    variant={isPanel ? "text" : "outline"}
+                    style={{
+                      color: "var(--MH-Theme-Neutrals-Black, #171717)",
+                      }}
                     onClick={() => setPreviousExpanded(true)}
                   >
                     {t("reviewThread.loadPreviousMessages", {}, {
@@ -695,22 +1017,59 @@ export default function OpportunityReviewNotesThread({
                   onDelete={handleDelete}
                   saving={updating}
                   deleting={deleting}
+                  panel={isPanel}
                 />
               ))}
             </MessageList>
           )}
 
           {composeEnabled ? (
-            <Compose onSubmit={handlePost}>
+            <Compose $panel={isPanel} onSubmit={handlePost}>
+              {/* {isPanel ? (
+                <label htmlFor={composeFieldId}>{composeLabel}</label>
+              ) : null} */}
+              {showReturnInvite ? (
+                <InviteText>
+                  {t("reviewThread.compose.returnInvite", {}, {
+                    default:
+                      "Write a message explaining what the sponsor should change.",
+                  })}
+                </InviteText>
+              ) : null}
               <textarea
+                ref={composeRef}
+                id={composeFieldId}
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={composePlaceholder}
-                rows={4}
+                rows={isPanel ? 3 : 4}
                 disabled={creating}
-                aria-label={composePlaceholder}
+                aria-label={isPanel ? undefined : composePlaceholder}
               />
               <ActionsRow>
+                {requestsAppointment ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleMarkScheduled}
+                    disabled={creating}
+                    title={markScheduledExplanation}
+                    aria-label={`${markScheduledLabel}. ${markScheduledExplanation}`}
+                  >
+                    {markScheduledLabel}
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={handleRequestMeeting}
+                    disabled={creating}
+                    title={requestMeetingExplanation}
+                    aria-label={`${requestMeetingLabel}. ${requestMeetingExplanation}`}
+                  >
+                    {requestMeetingLabel}
+                  </Button>
+                )}
                 <Button
                   type="submit"
                   variant="filled"

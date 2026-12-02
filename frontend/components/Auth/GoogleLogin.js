@@ -2,6 +2,7 @@ import { useApolloClient, useMutation } from "@apollo/client";
 import { GoogleLogin } from "react-google-login";
 import { useRouter } from "next/dist/client/router";
 import useTranslation from "next-translate/useTranslation";
+import Button from "../DesignSystem/Button";
 
 const clientID =
   "1042393944588-od9nbqtdfefltmpq8kjnnhir0lbb14se.apps.googleusercontent.com";
@@ -9,6 +10,8 @@ const clientID =
 import { GOOGLE_LOGIN } from "../Mutations/Auth";
 import { SIGNIN_MUTATION } from "../Mutations/User";
 import { CURRENT_USER_QUERY } from "../Queries/User";
+import { googleAccountEmail } from "../../lib/googleAccountEmail";
+import { safeNextPath } from "../../lib/safeNextPath";
 import {
   acceptNetworkInviteAfterAuth,
   completeClassNetworkInviteAfterAuth,
@@ -19,6 +22,7 @@ export default function LoginWithGoogle({
   networkInvite,
   redirectType,
   redirectTo,
+  next,
   onInviteError,
   disabled = false,
 }) {
@@ -37,8 +41,12 @@ export default function LoginWithGoogle({
     const res = await googleLogin({
       variables: { token: e.tokenId },
     });
-    const email = res?.data?.googleLogin?.email;
+    const email = res?.data?.googleLogin?.email || googleAccountEmail(e);
     const normalizedEmail = email?.toLowerCase().trim();
+    if (!normalizedEmail) {
+      handleFailure();
+      return;
+    }
     const login = await signin({
       variables: {
         email: normalizedEmail,
@@ -114,7 +122,7 @@ export default function LoginWithGoogle({
       return;
     }
 
-    router.push({ pathname: "/dashboard" });
+    router.push(safeNextPath(next) || { pathname: "/dashboard" });
   };
 
   const handleFailure = () => {
@@ -125,17 +133,21 @@ export default function LoginWithGoogle({
     <GoogleLogin
       clientId={clientID}
       render={(renderProps) => (
-        <button
+        <Button
           type="button"
-          className="googleButton"
+          variant="outline"
+          disabled={disabled || loading || renderProps.disabled}
           onClick={renderProps.onClick}
-          disabled={disabled || loading}
+          leadingIcon={
+            <img
+              src="/assets/externalLogos/google.svg.webp"
+              alt=""
+              height="20"
+            />
+          }
         >
-          <div>
-            <img src="/assets/signup/google.png" alt="icon" height="20" />
-          </div>
-          <div>Login with Google</div>
-        </button>
+          {t("auth.loginWithGoogle", {}, { default: "Login with Google" })}
+        </Button>
       )}
       onSuccess={handleSuccess}
       onFailure={handleFailure}

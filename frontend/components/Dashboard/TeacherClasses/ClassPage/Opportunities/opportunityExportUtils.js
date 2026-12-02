@@ -1,6 +1,17 @@
 /** Column groups and CSV helpers for teacher matching-round opportunity export. */
 
 import { getProposalAnswer } from "../../../../../lib/opportunityProposalData";
+import {
+  getOpportunityMentors,
+  getPrimarySponsor,
+} from "../../../../../lib/opportunityPeople";
+import {
+  collectMediaAssetIdsFromOpportunities,
+  collectOpportunityMediaDownloads,
+  getOpportunityMediaCsvFields,
+  mergeOpportunityMedia,
+  slugifyForFilename,
+} from "../../../../../lib/opportunityExportMedia";
 
 export const EXPORT_COLUMN_GROUPS = [
   {
@@ -74,10 +85,93 @@ export const EXPORT_COLUMN_GROUPS = [
     ],
   },
   {
+    id: "media",
+    labelKey: "opportunities.matchingRound.export.groups.media",
+    labelDefault: "Media",
+    columns: [
+      {
+        id: "hasIntroVideo",
+        headerKey: "opportunities.matchingRound.export.columns.hasIntroVideo",
+        headerDefault: "Has intro video",
+      },
+      {
+        id: "introVideoFilename",
+        headerKey:
+          "opportunities.matchingRound.export.columns.introVideoFilename",
+        headerDefault: "Intro video filename",
+      },
+      {
+        id: "introVideoUrl",
+        headerKey: "opportunities.matchingRound.export.columns.introVideoUrl",
+        headerDefault: "Intro video URL",
+      },
+      {
+        id: "introVideoZipPath",
+        headerKey:
+          "opportunities.matchingRound.export.columns.introVideoZipPath",
+        headerDefault: "Intro video zip path",
+      },
+      {
+        id: "hasCoverImage",
+        headerKey: "opportunities.matchingRound.export.columns.hasCoverImage",
+        headerDefault: "Has illustration",
+      },
+      {
+        id: "coverImageFilename",
+        headerKey:
+          "opportunities.matchingRound.export.columns.coverImageFilename",
+        headerDefault: "Illustration filename",
+      },
+      {
+        id: "coverImageZipPath",
+        headerKey:
+          "opportunities.matchingRound.export.columns.coverImageZipPath",
+        headerDefault: "Illustration zip path",
+      },
+      {
+        id: "followUpAssetCount",
+        headerKey:
+          "opportunities.matchingRound.export.columns.followUpAssetCount",
+        headerDefault: "Follow-up asset count",
+      },
+      {
+        id: "followUpAssetZipPaths",
+        headerKey:
+          "opportunities.matchingRound.export.columns.followUpAssetZipPaths",
+        headerDefault: "Follow-up asset zip paths",
+      },
+    ],
+  },
+  {
     id: "people",
     labelKey: "opportunities.matchingRound.export.groups.people",
     labelDefault: "People & org",
     columns: [
+      {
+        id: "sponsorId",
+        headerKey: "opportunities.matchingRound.export.columns.sponsorId",
+        headerDefault: "Sponsor ID",
+      },
+      {
+        id: "sponsorFirstName",
+        headerKey: "opportunities.matchingRound.export.columns.sponsorFirstName",
+        headerDefault: "Sponsor first name",
+      },
+      {
+        id: "sponsorLastName",
+        headerKey: "opportunities.matchingRound.export.columns.sponsorLastName",
+        headerDefault: "Sponsor last name",
+      },
+      {
+        id: "sponsorUsername",
+        headerKey: "opportunities.matchingRound.export.columns.sponsorUsername",
+        headerDefault: "Sponsor username",
+      },
+      {
+        id: "sponsorEmail",
+        headerKey: "opportunities.matchingRound.export.columns.sponsorEmail",
+        headerDefault: "Sponsor email",
+      },
       {
         id: "mentorId",
         headerKey: "opportunities.matchingRound.export.columns.mentorId",
@@ -318,6 +412,36 @@ export const ALL_EXPORT_COLUMN_IDS = EXPORT_COLUMN_GROUPS.flatMap((group) =>
   group.columns.map((column) => column.id),
 );
 
+/** Column IDs that gate which media files are bundled into the export ZIP. */
+export const MEDIA_KIND_COLUMN_IDS = {
+  video: [
+    "hasIntroVideo",
+    "introVideoFilename",
+    "introVideoUrl",
+    "introVideoZipPath",
+  ],
+  illustration: [
+    "hasCoverImage",
+    "coverImageFilename",
+    "coverImageZipPath",
+  ],
+  followUp: ["followUpAssetCount", "followUpAssetZipPaths"],
+};
+
+/**
+ * Derive which media file kinds to include in the ZIP from selected CSV columns.
+ * Selecting any column of a kind includes those files.
+ */
+export function getSelectedMediaKinds(selectedColumnIds) {
+  const selected = new Set(selectedColumnIds || []);
+  const hasAny = (ids) => ids.some((id) => selected.has(id));
+  return {
+    video: hasAny(MEDIA_KIND_COLUMN_IDS.video),
+    illustration: hasAny(MEDIA_KIND_COLUMN_IDS.illustration),
+    followUp: hasAny(MEDIA_KIND_COLUMN_IDS.followUp),
+  };
+}
+
 export function getDefaultSelectedColumnIds() {
   return [...ALL_EXPORT_COLUMN_IDS];
 }
@@ -364,12 +488,17 @@ export function buildOpportunityExportValues({
   detailOpportunity,
   selectedOpportunityIds,
   roundId,
+  assetById,
 }) {
   const list = listOpportunity || {};
   const detail = detailOpportunity || {};
-  const mentor = detail.mentor || list.mentor || {};
+  const merged = { ...list, ...detail };
+  const sponsor = getPrimarySponsor(merged) || {};
+  const mentor = getOpportunityMentors(merged)[0] || {};
   const organization = detail.organization || list.organization || {};
   const selectedSet = new Set(selectedOpportunityIds || []);
+  const media = mergeOpportunityMedia(list, detail);
+  const mediaFields = getOpportunityMediaCsvFields(media, assetById);
 
   return {
     id: list.id || detail.id || "",
@@ -385,11 +514,25 @@ export function buildOpportunityExportValues({
     requestsAppointment: boolCell(
       list.requestsAppointment ?? detail.requestsAppointment,
     ),
+    hasIntroVideo: boolCell(mediaFields.hasIntroVideo),
+    introVideoFilename: mediaFields.introVideoFilename,
+    introVideoUrl: mediaFields.introVideoUrl,
+    introVideoZipPath: mediaFields.introVideoZipPath,
+    hasCoverImage: boolCell(mediaFields.hasCoverImage),
+    coverImageFilename: mediaFields.coverImageFilename,
+    coverImageZipPath: mediaFields.coverImageZipPath,
+    followUpAssetCount: mediaFields.followUpAssetCount ?? 0,
+    followUpAssetZipPaths: mediaFields.followUpAssetZipPaths || "",
+    sponsorId: sponsor.id || "",
+    sponsorFirstName: sponsor.firstName || "",
+    sponsorLastName: sponsor.lastName || "",
+    sponsorUsername: sponsor.username || "",
+    sponsorEmail: sponsor.email || sponsor.publicMail || "",
     mentorId: mentor.id || "",
     mentorFirstName: mentor.firstName || "",
     mentorLastName: mentor.lastName || "",
     mentorUsername: mentor.username || "",
-    mentorEmail: mentor.email || "",
+    mentorEmail: mentor.email || mentor.publicMail || "",
     organizationId: organization.id || "",
     organizationName: organization.name || "",
     description: detail.description || "",
@@ -443,6 +586,7 @@ export function buildExportRows({
   roundId,
   selectedColumnIds,
   t,
+  assetById,
 }) {
   const columnById = new Map(
     EXPORT_COLUMN_GROUPS.flatMap((group) =>
@@ -464,6 +608,7 @@ export function buildExportRows({
       detailOpportunity: detail,
       selectedOpportunityIds,
       roundId,
+      assetById,
     });
     return Object.fromEntries(
       orderedColumns.map((column, index) => [
@@ -476,25 +621,23 @@ export function buildExportRows({
   return rows;
 }
 
-export function slugifyForFilename(text) {
-  const slug = String(text || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 60);
-  return slug || "untitled";
-}
+export {
+  collectMediaAssetIdsFromOpportunities,
+  collectOpportunityMediaDownloads,
+  slugifyForFilename,
+};
 
 export function buildOpportunityExportFilename({
   networkTitle,
   roundTitle,
   date = new Date(),
+  extension = "csv",
 }) {
   const network = slugifyForFilename(networkTitle);
   const round = slugifyForFilename(roundTitle);
   const yyyy = date.getFullYear();
   const mm = String(date.getMonth() + 1).padStart(2, "0");
   const dd = String(date.getDate()).padStart(2, "0");
-  return `opportunities-${network}-${round}-${yyyy}-${mm}-${dd}.csv`;
+  const ext = String(extension || "csv").replace(/^\./, "");
+  return `opportunities-${network}-${round}-${yyyy}-${mm}-${dd}.${ext}`;
 }

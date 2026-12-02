@@ -48,15 +48,16 @@ const InviteBanner = styled.div`
 
   strong {
     display: block;
-    font-size: 15px;
+    font: var(--MH-Type-Title-Base);
+    letter-spacing: 0;
     margin-bottom: 4px;
     color: #1d6b3a;
   }
 
   span {
-    font-size: 13px;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #1d6b3a;
-    line-height: 1.4;
   }
 `;
 
@@ -71,7 +72,7 @@ export default function RoleSignup(query) {
     networkInvite: networkInviteToken,
   } = query;
 
-  const user = useContext(UserContext);
+  const { user } = useContext(UserContext);
   const router = useRouter();
 
   // save and edit the user information
@@ -152,16 +153,15 @@ export default function RoleSignup(query) {
   const [acceptInvite] = useMutation(ACCEPT_ORG_INVITE);
   const [attachToOrg] = useMutation(UPDATE_ORGANIZATION);
 
-  async function handleSubmit({ e, classCode }) {
+  async function handleSubmit({ e, classCode, invitationCode }) {
     e.preventDefault();
     if (isClassNetworkInvalid || isNetworkInviteInvalid) return;
     // Normalize email to lowercase
     const normalizedEmail = inputs.email?.toLowerCase().trim();
-    // Sponsor signup grants the SPONSOR permission. The user later picks
-    // whether they're representing an Organization or signing up as an
-    // Individual on /dashboard/profile/edit?page=type. For Connect role
-    // gating, useConnectRole maps SPONSOR to mentor capabilities so sponsors
-    // can create opportunities, see "My matched students", etc.
+    // Sponsor signup grants the SPONSOR permission. Organization setup happens
+    // later under Connect → Manage organization (inline create). For Connect
+    // role gating, useConnectRole maps SPONSOR to mentor capabilities so
+    // sponsors can create opportunities, see "My matched students", etc.
     setSignupError(null);
     try {
       await signup({
@@ -171,6 +171,7 @@ export default function RoleSignup(query) {
           password: inputs.password,
           role,
           classCode: classCode || null,
+          invitationCode: invitationCode || null,
           info: inputs.info || {},
           turnstileToken,
         },

@@ -8,11 +8,12 @@ study-images
 yq-visuals
 opportunity-covers
 opportunity-videos
+profile-videos
+ticket-screenshots
 keystone.db
 *.log
 .env
 yarn.lock
-package-lock.json
 schema.graphql
 schema.prisma
 .DS_Store

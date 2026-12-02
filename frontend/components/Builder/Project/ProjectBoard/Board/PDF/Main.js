@@ -1,20 +1,28 @@
 import absoluteUrl from "next-absolute-url";
-import { useQuery, useMutation } from "@apollo/client";
-import { PROPOSAL_QUERY } from "../../../../../Queries/Proposal";
-import { UPDATE_PROPOSAL_BOARD } from "../../../../../Mutations/Proposal";
-import { useBoardMilestones } from "../../../../../../lib/useBoardMilestones";
-import { buildSubmitStatuses } from "../../../../../../lib/milestoneStatus";
-import { cardIncludedInReviewStep } from "../../../../../../lib/milestones";
+import { useQuery } from "@apollo/client";
 import {
-  getBoardAssignableToStudents,
-  getBoardStudentsCanAssignToCards,
-  mergeBoardSettings,
-} from "../../../../../../lib/proposalBoardSettings";
+  PROPOSAL_QUERY,
+  PROPOSAL_LIST_VIEW_SYNC_QUERY,
+} from "../../../../../Queries/Proposal";
+import { useBoardMilestones } from "../../../../../../lib/useBoardMilestones";
+import {
+  buildSubmitStatuses,
+  isLockedMilestoneStatus,
+} from "../../../../../../lib/milestoneStatus";
+import {
+  cardIncludedInReviewStep,
+  getMilestoneFromCard,
+  getReviewStepOptions,
+  isActionCard,
+} from "../../../../../../lib/milestones";
+import { getBoardAssignableToStudents } from "../../../../../../lib/proposalBoardSettings";
 import moment from "moment";
 import Head from "next/head";
 import Preview from "./Preview/Main";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import useTranslation from "next-translate/useTranslation";
+
+const LIST_VIEW_SYNC_INTERVAL_MS = 30000;
 
 export default function ProposalPDF({ 
   proposalId, 
@@ -34,65 +42,47 @@ export default function ProposalPDF({
   });
   const { milestones } = useBoardMilestones(proposalId);
 
+  // Cards that aren't connected to the collab server only see others' edits
+  // through this poll; its results land on the same cached cards.
+  const { startPolling, stopPolling, refetch: refetchListViewSync } = useQuery(
+    PROPOSAL_LIST_VIEW_SYNC_QUERY,
+    {
+      variables: { id: proposalId },
+      fetchPolicy: "network-only",
+      skip: !proposalId,
+    }
+  );
+  useEffect(() => {
+    if (!proposalId) return undefined;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        refetchListViewSync().catch(() => {});
+        startPolling(LIST_VIEW_SYNC_INTERVAL_MS);
+      } else {
+        stopPolling();
+      }
+    };
+    if (document.visibilityState === "visible") {
+      startPolling(LIST_VIEW_SYNC_INTERVAL_MS);
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      stopPolling();
+    };
+  }, [proposalId, startPolling, stopPolling, refetchListViewSync]);
+
   const proposal = data?.proposalBoard || {};
   const title = proposal?.title || "";
   const description = proposal?.description || "";
   const sections = proposal?.sections || [];
   const study = proposal?.study || {};
 
-  // Permission checks for Assigned People Filters (teachers/mentors of board's class)
   const usedInClass = proposal?.usedInClass;
-  const isTeacherOrMentorOfClass =
-    usedInClass &&
-    user?.id &&
-    (usedInClass?.creator?.id === user?.id ||
-      usedInClass?.mentors?.some((m) => m?.id === user?.id));
   const assignableToStudents = getBoardAssignableToStudents(
     proposal,
     usedInClass
   );
-  const studentsCanAssignToCards = getBoardStudentsCanAssignToCards(
-    proposal,
-    usedInClass
-  );
-
-  const [updateProposalBoard, { loading: updatingAssignable }] = useMutation(
-    UPDATE_PROPOSAL_BOARD,
-    {
-      refetchQueries: [
-        { query: PROPOSAL_QUERY, variables: { id: proposalId } },
-      ],
-    }
-  );
-
-  const handleToggleAssignable = () => {
-    const newAssignableToStudents = !assignableToStudents;
-    const patch = { assignableToStudents: newAssignableToStudents };
-    if (newAssignableToStudents) {
-      patch.studentsCanAssignToCards = false;
-    }
-    updateProposalBoard({
-      variables: {
-        id: proposalId,
-        settings: mergeBoardSettings(proposal.settings, patch),
-      },
-    }).catch((err) =>
-      alert(err?.message || "Failed to update settings")
-    );
-  };
-
-  const handleToggleStudentsCanAssign = () => {
-    updateProposalBoard({
-      variables: {
-        id: proposalId,
-        settings: mergeBoardSettings(proposal.settings, {
-          studentsCanAssignToCards: !studentsCanAssignToCards,
-        }),
-      },
-    }).catch((err) =>
-      alert(err?.message || "Failed to update settings")
-    );
-  };
 
   // If props are not provided, use local state as fallback (for backwards compatibility)
   const [localSelectedStatuses, setLocalSelectedStatuses] = useState(["Not started", "In progress"]);
@@ -152,35 +142,34 @@ export default function ProposalPDF({
     },
   ];
 
-  // Review steps options for dropdown
-  const reviewStepOptions = [
-    {
-      key: "actionSubmit",
-      text: t("mainCard.reviewOptions.proposal", "Proposal"),
-      value: "ACTION_SUBMIT",
-    },
-    {
-      key: "actionPeerFeedback",
-      text: t("mainCard.reviewOptions.peerFeedback", "Peer Feedback"),
-      value: "ACTION_PEER_FEEDBACK",
-    },
-    {
-      key: "actionCollectingData",
-      text: t("mainCard.reviewOptions.collectingData", "Collecting Data"),
-      value: "ACTION_COLLECTING_DATA",
-    },
-    {
-      key: "actionProjectReport",
-      text: t("mainCard.reviewOptions.projectReport", "Project Report"),
-      value: "ACTION_PROJECT_REPORT",
-    },
-  ];
-
   // Submit statuses from proposal (milestone-aware, dual-keyed for legacy steps)
   const submitStatuses = buildSubmitStatuses(proposal, milestones);
 
   // Order sections by position
   const orderedSections = [...sections].sort((a, b) => a.position - b.position);
+
+  // Milestone filter: the milestones that have a card on this board, in board
+  // order, limited to those cards can be included in (same list as the card
+  // editor's review-step picker, so e.g. data collection is left out).
+  const includableMilestones = getReviewStepOptions(milestones, t);
+  const milestoneOptions = [];
+  orderedSections.forEach((section) => {
+    [...(section?.cards || [])]
+      .sort((a, b) => a.position - b.position)
+      .forEach((card) => {
+        if (!isActionCard(card)) return;
+        const milestone = getMilestoneFromCard(card, milestones);
+        const option = includableMilestones.find((o) =>
+          milestone
+            ? (o.milestoneId && o.milestoneId === milestone.id) ||
+              o.value === milestone.key
+            : o.actionCardType === card.type
+        );
+        if (option && !milestoneOptions.some((o) => o.value === option.value)) {
+          milestoneOptions.push(option);
+        }
+      });
+  });
 
   // Unique assigned users across the whole board (used for filter UI)
   const assignedUserOptions = orderedSections
@@ -228,9 +217,9 @@ export default function ProposalPDF({
       )
       .map((card) => {
         const isLocked =
-          submissionStatus === "SUBMITTED" ||
-          card?.settings?.includeInReviewSteps?.some(
-            (step) => submitStatuses[step] === "SUBMITTED"
+          isLockedMilestoneStatus(submissionStatus) ||
+          card?.settings?.includeInReviewSteps?.some((step) =>
+            isLockedMilestoneStatus(submitStatuses[step])
           );
         const cardContent = isLocked
           ? card?.revisedContent || card?.content
@@ -286,9 +275,9 @@ export default function ProposalPDF({
       .map((card) => ({
         ...card,
         isLocked:
-          submissionStatus === "SUBMITTED" ||
-          card?.settings?.includeInReviewSteps?.some(
-            (step) => submitStatuses[step] === "SUBMITTED"
+          isLockedMilestoneStatus(submissionStatus) ||
+          card?.settings?.includeInReviewSteps?.some((step) =>
+            isLockedMilestoneStatus(submitStatuses[step])
           ),
       }));
     return filteredCards;
@@ -317,19 +306,6 @@ export default function ProposalPDF({
     effectiveSetSelectedAssignedUsers((prev) =>
       prev.includes(userId) ? prev.filter((id) => id !== userId) : [...prev, userId]
     );
-  };
-
-  // Get review step icon
-  const getReviewStepIcon = (step) => {
-    // These icons would need to be created or mapped to existing assets
-    // For now, using a placeholder approach
-    const iconMap = {
-      ACTION_SUBMIT: "/assets/icons/status/publicTemplate.svg",
-      ACTION_PEER_FEEDBACK: "/assets/icons/status/publicTemplate.svg",
-      ACTION_COLLECTING_DATA: "/assets/icons/status/publicTemplate.svg",
-      ACTION_PROJECT_REPORT: "/assets/icons/status/publicTemplate.svg",
-    };
-    return iconMap[step] || "/assets/icons/status/publicTemplate.svg";
   };
 
   return (
@@ -371,7 +347,9 @@ export default function ProposalPDF({
         className="proposalPDF"
         style={{
           backgroundColor: "#f6f9f8",
-          height: "100vh",
+          flex: 1,
+          minHeight: 0,
+          height: "100%",
           overflow: "hidden",
           display: "flex",
           flexDirection: "column",
@@ -394,25 +372,23 @@ export default function ProposalPDF({
           <div
             className="proposal-pdf-filter-sidebar"
             style={{
-              width: "250px",
+              width: "100%",
+              maxWidth: "300px",
+              padding: "16px 0 16px 0",
               flexShrink: 0,
               display: "flex",
               flexDirection: "column",
               gap: "16px",
               overflowY: "auto",
-              overflowX: "hidden",
+              overflowX: "auto",
               position: "relative",
               zIndex: 0,
             }}
           >
             {/* Filter by title */}
             <h2
+              className="MH-Type-Title-Large"
               style={{
-                fontFamily: "Inter, sans-serif",
-                fontWeight: 600,
-                fontSize: "22px",
-                lineHeight: "28px",
-                letterSpacing: "0.15px",
                 color: "#171717",
                 margin: 0,
               }}
@@ -429,12 +405,8 @@ export default function ProposalPDF({
               }}
             >
               <label
+                className="MH-Type-Title-Base"
                 style={{
-                  fontFamily: "Inter, sans-serif",
-                  fontWeight: 600,
-                  fontSize: "16px",
-                  lineHeight: "24px",
-                  letterSpacing: "0.15px",
                   color: "#171717",
                   marginBottom: "4px",
                 }}
@@ -454,6 +426,7 @@ export default function ProposalPDF({
                     <button
                       key={option.key}
                       onClick={() => toggleStatus(option.value)}
+                      className="MH-Type-Label-Base"
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -464,13 +437,8 @@ export default function ProposalPDF({
                         height: "32px",
                         border: "1px solid #a1a1a1",
                         borderRadius: "8px",
-                        backgroundColor: isSelected ? "#FDF2D0" : "#ffffff",
+                        backgroundColor: isSelected ? "#DEF8FB" : "#ffffff",
                         cursor: "pointer",
-                        fontFamily: "Inter, sans-serif",
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "20px",
-                        letterSpacing: "0.15px",
                         color: "#171717",
                         transition: "background-color 0.2s",
                         width: "fit-content",
@@ -522,7 +490,8 @@ export default function ProposalPDF({
               </div>
             </div>
 
-            {/* Review Steps Filters */}
+            {/* Milestone Filters - only the milestones on this board */}
+            {milestoneOptions.length > 0 && (
             <div
               style={{
                 display: "flex",
@@ -531,17 +500,13 @@ export default function ProposalPDF({
               }}
             >
               <label
+                className="MH-Type-Title-Base"
                 style={{
-                  fontFamily: "Inter, sans-serif",
-                  fontWeight: 600,
-                  fontSize: "16px",
-                  lineHeight: "24px",
-                  letterSpacing: "0.15px",
                   color: "#171717",
                   marginBottom: "4px",
                 }}
               >
-                {t("proposalPDF.filters.reviewSteps", "Review Steps")}
+                {t("proposalPDF.filters.milestones", "Filter by milestone")}
               </label>
               <div
                 style={{
@@ -551,7 +516,7 @@ export default function ProposalPDF({
                   gap: "8px",
                 }}
               >
-                {reviewStepOptions.map((option) => {
+                {milestoneOptions.map((option) => {
                   const isSelected = effectiveSelectedReviewSteps.includes(
                     option.value
                   );
@@ -559,6 +524,7 @@ export default function ProposalPDF({
                     <button
                       key={option.key}
                       onClick={() => toggleReviewStep(option.value)}
+                      className="MH-Type-Label-Base"
                       style={{
                         display: "flex",
                         alignItems: "center",
@@ -569,13 +535,8 @@ export default function ProposalPDF({
                         height: "32px",
                         border: "1px solid #a1a1a1",
                         borderRadius: "8px",
-                        backgroundColor: isSelected ? "#FDF2D0" : "#ffffff",
+                        backgroundColor: isSelected ? "#DEF8FB" : "#ffffff",
                         cursor: "pointer",
-                        fontFamily: "Inter, sans-serif",
-                        fontWeight: 600,
-                        fontSize: "14px",
-                        lineHeight: "20px",
-                        letterSpacing: "0.15px",
                         color: "#171717",
                         transition: "background-color 0.2s",
                         width: "fit-content",
@@ -593,7 +554,7 @@ export default function ProposalPDF({
                       }}
                     >
                       <img
-                        src={getReviewStepIcon(option.value)}
+                        src={option.icon}
                         alt=""
                         style={{
                           width: "18px",
@@ -639,9 +600,10 @@ export default function ProposalPDF({
                 })}
               </div>
             </div>
+            )}
 
-            {/* Assigned People Filters - only for students when assignableToStudents is on */}
-            {(assignableToStudents || isTeacherOrMentorOfClass) && (
+            {/* Assigned People Filters - only when assignableToStudents is on */}
+            {assignableToStudents && (
             <div
               style={{
                 display: "flex",
@@ -649,15 +611,9 @@ export default function ProposalPDF({
                 gap: "4px",
               }}
             >
-              {assignableToStudents && (
-              <>
               <label
+                className="MH-Type-Title-Base"
                 style={{
-                  fontFamily: "Inter, sans-serif",
-                  fontWeight: 600,
-                  fontSize: "16px",
-                  lineHeight: "24px",
-                  letterSpacing: "0.15px",
                   color: "#171717",
                   marginBottom: "4px",
                 }}
@@ -674,12 +630,8 @@ export default function ProposalPDF({
               >
                 {assignedUserOptions.length === 0 ? (
                   <div
+                    className="MH-Type-Label-Base"
                     style={{
-                      fontFamily: "Inter, sans-serif",
-                      fontWeight: 600,
-                      fontSize: "14px",
-                      lineHeight: "20px",
-                      letterSpacing: "0.15px",
                       color: "#6a6a6a",
                       padding: "6px 0",
                     }}
@@ -696,6 +648,7 @@ export default function ProposalPDF({
                       <button
                         key={u.id}
                         onClick={() => toggleAssignedUser(u.id)}
+                        className="MH-Type-Label-Base"
                         style={{
                           display: "flex",
                           alignItems: "center",
@@ -704,13 +657,8 @@ export default function ProposalPDF({
                           height: "32px",
                           border: "1px solid #a1a1a1",
                           borderRadius: "8px",
-                          backgroundColor: isSelected ? "#FDF2D0" : "#ffffff",
+                          backgroundColor: isSelected ? "#DEF8FB" : "#ffffff",
                           cursor: "pointer",
-                          fontFamily: "Inter, sans-serif",
-                          fontWeight: 600,
-                          fontSize: "14px",
-                          lineHeight: "20px",
-                          letterSpacing: "0.15px",
                           color: "#171717",
                           transition: "background-color 0.2s",
                           width: "fit-content",
@@ -763,84 +711,7 @@ export default function ProposalPDF({
                   })
                 )}
               </div>
-              </>
-              )}
             </div>
-            )}
-            {isTeacherOrMentorOfClass && (
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "8px",
-                  marginBottom: "4px",
-                }}
-              >
-                <button
-                  onClick={handleToggleAssignable}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                    padding: "4px 8px",
-                    height: "fit-content",
-                    border: "1px solid #0D3944",
-                    borderRadius: "8px",
-                    backgroundColor: "#ffffff",
-                    cursor: "pointer",
-                    fontFamily: "Inter, sans-serif",
-                    fontWeight: 600,
-                    fontSize: "10px",
-                    lineHeight: "20px",
-                    letterSpacing: "0.15px",
-                    color: "#0D3944",
-                    transition: "background-color 0.2s, border-color 0.2s, color 0.2s",
-                    width: "fit-content",
-                    marginBottom: "4px",
-                  }}
-                >
-                  {assignableToStudents
-                    ? t("proposalPDF.filters.assignedTo.disable", "Disable assigning students to cards")
-                    : t("proposalPDF.filters.assignedTo.enable", "Enable assigning students to cards")}
-                </button>
-                {assignableToStudents && (
-                  <button
-                    onClick={handleToggleStudentsCanAssign}
-                    disabled={updatingAssignable}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      height: "fit-content",
-                      gap: "8px",
-                      padding: "4px 8px",
-                      border: "1px solid #0D3944",
-                      borderRadius: "8px",
-                      backgroundColor: "#ffffff",
-                      cursor: "pointer",
-                      fontFamily: "Inter, sans-serif",
-                      fontWeight: 600,
-                      fontSize: "10px",
-                      lineHeight: "20px",
-                      letterSpacing: "0.15px",
-                      color: "#0D3944",
-                      transition: "background-color 0.2s, border-color 0.2s, color 0.2s",
-                      width: "fit-content",
-                    }}
-                  >
-                    {studentsCanAssignToCards
-                      ? t(
-                          "proposalPDF.filters.assignedTo.disableStudentsAssign",
-                          "Only teachers/mentors can assign"
-                        )
-                      : t(
-                          "proposalPDF.filters.assignedTo.enableStudentsAssign",
-                          "Allow students to assign cards"
-                        )}
-                  </button>
-                )}
-              </div>
             )}
           </div>
 
@@ -874,12 +745,8 @@ export default function ProposalPDF({
                 }}
               >
                 <p
+                  className="MH-Type-Title-Base"
                   style={{
-                    fontFamily: "Inter, sans-serif",
-                    fontWeight: 600,
-                    fontSize: "16px",
-                    lineHeight: "24px",
-                    letterSpacing: "0.15px",
                     color: "#6a6a6a",
                     margin: 0,
                   }}
@@ -891,7 +758,7 @@ export default function ProposalPDF({
                 </p>
               </div>
             ) : (
-              <Preview cards={cards.flat()} user={user} submitStatuses={submitStatuses} proposalId={proposalId} onUnsavedChangesChange={onUnsavedChangesChange} />
+              <Preview cards={cards.flat()} user={user} classId={usedInClass?.id} submitStatuses={submitStatuses} proposalId={proposalId} onUnsavedChangesChange={onUnsavedChangesChange} />
             )}
           </div>
         </div>

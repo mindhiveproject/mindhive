@@ -1,77 +1,79 @@
 import { useQuery } from "@apollo/client";
-import { GET_USER_CLASSES } from "../../../../Queries/User";
-
-import { Dropdown } from "semantic-ui-react";
 import useTranslation from "next-translate/useTranslation";
 
-export default function LinkClass({ study, handleChange }) {
-  const { t } = useTranslation();
-  const { data, error, loading } = useQuery(GET_USER_CLASSES);
+import { GET_USER_CLASSES } from "../../../../Queries/User";
+import DropdownSelect from "../../../../DesignSystem/DropdownSelect";
+
+const NOT_CONNECTED = "$$$-class-not-connected-$$$";
+
+export default function LinkClass({ study, handleChange, portal = false }) {
+  const { t } = useTranslation("builder");
+  const { data } = useQuery(GET_USER_CLASSES);
 
   const user = data?.authenticatedItem || {
     studentIn: [],
     teacherIn: [],
+    teachingTeamIn: [],
     mentorIn: [],
   };
-  const myClassObjects =
-    [...user?.studentIn, ...user?.teacherIn, ...user?.mentorIn] || [];
-  const myClasses = myClassObjects.map((cl) => ({
-    key: cl.id,
-    text: cl.title,
-    value: cl.id,
-  }));
-  const myClassesIncludingEmpty = [
-    {
-      key: 0,
-      text: t('builder:linkClass.doNotConnectClass'),
-      value: "$$$-class-not-connected-$$$",
-    },
-    ...myClasses,
+
+  const myClassObjects = [
+    ...(user.studentIn || []),
+    ...(user.teacherIn || []),
+    ...(user.teachingTeamIn || []),
+    ...(user.mentorIn || []),
   ];
 
-  const selectedClass =
-    study?.classes?.length && study?.classes.map((cl) => cl?.id);
-  const selectedClassIncludingEmpty =
-    selectedClass || "$$$-class-not-connected-$$$";
+  const notConnectedLabel = t("linkClass.doNotConnectClass", {}, {
+    default: "Do not connect to class",
+  });
+
+  const options = [
+    {
+      value: NOT_CONNECTED,
+      label: notConnectedLabel,
+    },
+    // A class can appear in several roles (e.g. teacher and student).
+    ...myClassObjects
+      .filter((cl, i, all) => cl?.id && all.findIndex((c) => c?.id === cl.id) === i)
+      .map((cl) => ({
+      value: cl.id,
+      label: cl.title,
+    })),
+  ];
+
+  const selectedIds = (study?.classes || [])
+    .map((cl) => cl?.id)
+    .filter(Boolean);
+  const value = selectedIds.length ? selectedIds : [NOT_CONNECTED];
 
   return (
-    <DropdownExampleMultipleSelection
-      myClasses={myClassesIncludingEmpty}
-      selectedClass={selectedClassIncludingEmpty}
-      handleChange={handleChange}
+    <DropdownSelect
+      multiple
+      portal={portal}
+      value={value}
+      options={options}
+      ariaLabel={t("connectStudyModal.linkedClass", {}, {
+        default: "Linked class",
+      })}
+      onChange={(next) => {
+        const ids = Array.isArray(next) ? next : [];
+        // "Do not connect" and the classes exclude each other. While it is
+        // selected, picking a class arrives with it still in the list: the
+        // option that was just clicked wins.
+        const pickedNotConnected =
+          ids.includes(NOT_CONNECTED) && !value.includes(NOT_CONNECTED);
+        const classIds = ids.filter((id) => id !== NOT_CONNECTED);
+        handleChange({
+          target: {
+            name: "classes",
+            value:
+              pickedNotConnected || !classIds.length
+                ? null
+                : classIds.map((id) => ({ id })),
+          },
+        });
+      }}
     />
   );
 }
-
-const DropdownExampleMultipleSelection = ({
-  myClasses,
-  selectedClass,
-  handleChange,
-}) => {
-  const onChange = (event, data) => {
-    handleChange({
-      target: {
-        name: "classes",
-        value: data.value.includes("$$$-class-not-connected-$$$")
-          ? null
-          : data.value.map((id) => ({
-              id,
-            })),
-      },
-    });
-  };
-
-  return (
-    <Dropdown
-      placeholder=""
-      fluid
-      multiple
-      search
-      selection
-      lazyLoad
-      options={myClasses}
-      onChange={onChange}
-      value={selectedClass}
-    />
-  );
-};

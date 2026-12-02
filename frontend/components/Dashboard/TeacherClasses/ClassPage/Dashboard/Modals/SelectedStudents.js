@@ -1,596 +1,319 @@
 import { useMutation } from "@apollo/client";
-import { Modal, Dropdown, Button } from "semantic-ui-react";
 import { useState } from "react";
 import styled from "styled-components";
 import useTranslation from "next-translate/useTranslation";
-import { GET_STUDENTS_DASHBOARD_DATA } from "../../../../../Queries/Classes";
-import {
-  UPDATE_PROJECT_BOARD,
-  UPDATE_PROPOSAL_CARD,
-} from "../../../../../Mutations/Proposal";
-import { UPDATE_STUDY } from "../../../../../Mutations/Study";
 
-// Component for the selected students modal
+import { UPDATE_PROJECT_BOARD } from "../../../../../Mutations/Proposal";
+import { buildDualWriteUpdate } from "../../../../../../lib/milestoneStatus";
+import { SET_STUDY_DATA_COLLECTION } from "../../../../../Queries/Study";
+import { DATA_COLLECTION_REFETCH } from "../../../../../Builder/shared/studyDataCollection/useStudyDataCollection";
+import Button from "../../../../../DesignSystem/Button";
+import Chip from "../../../../../DesignSystem/Chip";
+import MessageCard from "../../../../../DesignSystem/MessageCard";
+import Modal from "../../../../../DesignSystem/Modal";
+import DashboardAssetIcon from "../DashboardAssetIcon";
+import { classDashboardRefetchQueries } from "../useClassDashboardData";
+import {
+  STATUS_ICON_SRC,
+  canReopenMilestone,
+  milestoneStatusLabel,
+} from "../dashboardUtils";
+
+// Bulk version of MilestoneStatusModal for one milestone: reopens (or, for a
+// study, unlocks) it for every selected student who has submitted it, and lists
+// the rest as unchanged so the teacher sees exactly who is affected.
 export const SelectedStudentsModal = ({
   isOpen,
   onClose,
   selectedStudents,
   classId,
+  milestone,
 }) => {
   const { t } = useTranslation("classes");
-  const [projectStatus, setProjectStatus] = useState("");
-  const [statusType, setStatusType] = useState("");
-  const [commentsAllowed, setCommentsAllowed] = useState(null);
-  const [studyStatus, setStudyStatus] = useState("");
-  const [participationAllowed, setParticipationAllowed] = useState(null);
-  const [confirmModalOpen, setConfirmModalOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
 
-  const [updateProject, { loading: boardLoading, error: boardError }] =
-    useMutation(UPDATE_PROJECT_BOARD, {
-      refetchQueries: [
-        {
-          query: GET_STUDENTS_DASHBOARD_DATA,
-          variables: { classId },
-        },
-      ],
-    });
+  const isStudy = milestone?.statusTarget === "study";
+  const stage = milestone?.title || milestone?.key || "";
+  const statusOf = (student) =>
+    student?.milestones?.[milestone?.key]?.status || "NOT_STARTED";
+  const eligible = selectedStudents.filter(
+    (student) =>
+      student.projectId && canReopenMilestone(statusOf(student), isStudy)
+  );
+  const eligibleKeys = new Set(eligible);
+  const unchanged = selectedStudents.filter(
+    (student) => !eligibleKeys.has(student)
+  );
 
-  const [updateCard, { loading: cardLoading, error: cardError }] = useMutation(
-    UPDATE_PROPOSAL_CARD,
+  const [updateProject, { loading: updatingBoards }] = useMutation(UPDATE_PROJECT_BOARD, {
+    refetchQueries: classDashboardRefetchQueries(classId),
+  });
+
+  const [setDataCollection, { loading: reopeningStudies }] = useMutation(
+    SET_STUDY_DATA_COLLECTION,
     {
       refetchQueries: [
-        {
-          query: GET_STUDENTS_DASHBOARD_DATA,
-          variables: { classId },
-        },
+        ...classDashboardRefetchQueries(classId),
+        ...DATA_COLLECTION_REFETCH,
       ],
     }
   );
+  const loading = updatingBoards || reopeningStudies;
 
-  const [updateStudy, { loading: studyLoading, error: studyError }] =
-    useMutation(UPDATE_STUDY, {
-      refetchQueries: [
-        {
-          query: GET_STUDENTS_DASHBOARD_DATA,
-          variables: { classId },
-        },
-      ],
-    });
-
-  const handleUpdateProjectStatus = () => {
-    // Trigger confirmation modal only for peerFeedbackStatus set to FINISHED
-    if (statusType === "peerFeedbackStatus" && projectStatus === "FINISHED") {
-      setConfirmModalOpen(true);
-    } else {
-      updateProjectStatus(false);
-    }
+  const close = () => {
+    setFailed(false);
+    onClose();
   };
 
-  const updateProjectStatus = async (updateCardsToNeedsRevision = false) => {
+  const reopenAll = async () => {
+    setFailed(false);
     try {
-      // Filter out students without a projectId to avoid invalid mutations
-      const validStudents = selectedStudents.filter(
-        (student) => student.projectId
-      );
-
-      // Map status type to corresponding comment field
-      const commentFieldMap = {
-        submitProposalStatus: "submitProposalOpenForComments",
-        peerFeedbackStatus: "peerFeedbackOpenForComments",
-        projectReportStatus: "projectReportOpenForComments",
-      };
-      const commentField = commentFieldMap[statusType];
-
-      // Update the selected status type and comments for all valid selected students
+      if (isStudy) {
+        // One reopen per study: students sharing a study reopen together,
+        // on every board linked to it.
+        const studyIds = [
+          ...new Set(
+            eligible
+              .map((student) => student.project?.study?.id || student.studyId)
+              .filter(Boolean)
+          ),
+        ];
+        for (const studyId of studyIds) {
+          await setDataCollection({ variables: { studyId, action: "REOPEN" } });
+        }
+        close();
+        return;
+      }
       await Promise.all(
-        validStudents.map((student) =>
+        eligible.map((student) =>
           updateProject({
             variables: {
               id: student.projectId,
-              input: {
-                [statusType]: projectStatus,
-                [commentField]: commentsAllowed,
-              },
+              input: buildDualWriteUpdate(
+                milestone,
+                isStudy
+                  ? { status: "IN_PROGRESS", openForParticipation: false }
+                  : { status: "IN_PROGRESS", openForComments: false },
+                student.project?.milestoneStatus || {}
+              ),
             },
           })
         )
       );
-
-      // If updating cards to "Needs revision" for FINISHED peerFeedbackStatus
-      if (updateCardsToNeedsRevision) {
-        for (const student of validStudents) {
-          const sections = student.project?.sections || [];
-          const cardsToUpdate = sections
-            .flatMap((section) => section.cards || [])
-            .filter((card) => card.settings?.includeInReport);
-
-          // Update each card individually
-          await Promise.all(
-            cardsToUpdate.map((card) =>
-              updateCard({
-                variables: {
-                  where: { id: card.id },
-                  data: {
-                    settings: {
-                      ...card.settings,
-                      status: "Needs revision",
-                    },
-                  },
-                },
-              })
-            )
-          );
-        }
-      }
-
-      setProjectStatus("");
-      setStatusType("");
-      setCommentsAllowed(null);
-      setConfirmModalOpen(false);
-      onClose();
+      close();
     } catch (error) {
-      console.error("Error updating project status:", error);
-      alert(t("dashboard.failedToUpdateProjectStatus"));
+      console.error("Error reopening milestone:", error);
+      setFailed(true);
     }
   };
 
-  const handleUpdateStudyStatus = () => {
-    updateStudyStatus();
-  };
+  const count = eligible.length;
 
-  const updateStudyStatus = async () => {
-    try {
-      // Filter out students without a studyId to avoid invalid mutations
-      const validStudents = selectedStudents.filter(
-        (student) => student.studyId
-      );
-
-      // Update study status for all valid selected students
-      await Promise.all(
-        validStudents.map((student) =>
-          updateStudy({
-            variables: {
-              id: student.studyId,
-              input: {
-                dataCollectionStatus: studyStatus,
-                dataCollectionOpenForParticipation: participationAllowed,
-              },
-            },
-          })
-        )
-      );
-
-      setStudyStatus("");
-      setParticipationAllowed(null);
-      onClose();
-    } catch (error) {
-      console.error("Error updating study status:", error);
-      alert(t("dashboard.failedToUpdateStudyStatus"));
-    }
-  };
-
-  const projectStatusOptions = [
-    { label: t("dashboard.notStarted"), value: "NOT_STARTED" },
-    { label: t("dashboard.inProgress"), value: "IN_PROGRESS" },
-    { label: t("dashboard.submitted"), value: "SUBMITTED" },
-    { label: t("dashboard.reviewFinished"), value: "FINISHED" },
-  ].map((status) => ({
-    key: status.value,
-    text: status.label,
-    value: status.value,
-  }));
-
-  const statusTypeOptions = [
-    { label: t("dashboard.proposalStatus"), value: "submitProposalStatus" },
-    { label: t("dashboard.peerFeedbackStatus"), value: "peerFeedbackStatus" },
-    { label: t("dashboard.projectReportStatus"), value: "projectReportStatus" },
-  ].map((type) => ({
-    key: type.value,
-    text: type.label,
-    value: type.value,
-  }));
-
-  const commentsOptions = [
-    { label: t("dashboard.notAllowed"), value: false },
-    { label: t("dashboard.allowed"), value: true },
-  ].map((status) => ({
-    key: status.value,
-    text: status.label,
-    value: status.value,
-  }));
-
-  const studyStatusOptions = [
-    { label: t("dashboard.notStarted"), value: "NOT_STARTED" },
-    { label: t("dashboard.inProgress"), value: "IN_PROGRESS" },
-    { label: t("dashboard.submitted"), value: "SUBMITTED" },
-    { label: t("dashboard.dataCollectionFinished"), value: "FINISHED" },
-  ].map((status) => ({
-    key: status.value,
-    text: status.label,
-    value: status.value,
-  }));
-
-  const participationOptions = [
-    { label: t("dashboard.notAllowed"), value: false },
-    { label: t("dashboard.allowed"), value: true },
-  ].map((status) => ({
-    key: status.value,
-    text: status.label,
-    value: status.value,
-  }));
+  const renderGroup = (students, heading) =>
+    students.length ? (
+      <section className="studentGroup">
+        <h3>{heading}</h3>
+        <ul className="studentList">
+          {students.map((student) => {
+            const status = statusOf(student);
+            return (
+              <li
+                key={student.id || student.publicId || student.username}
+                className="studentItem"
+              >
+                <span className="studentText">
+                  <strong>{student.username}</strong>
+                  <span>
+                    {student.projectTitle ||
+                      t("dashboard.none", {}, { default: "None" })}
+                  </span>
+                </span>
+                {student.projectId ? (
+                  <Chip
+                    variant="static"
+                    tone="neutral"
+                    label={milestoneStatusLabel(status, t, isStudy)}
+                    leading={
+                      <DashboardAssetIcon
+                        src={
+                          STATUS_ICON_SRC[status] || STATUS_ICON_SRC.NOT_STARTED
+                        }
+                        size={20}
+                      />
+                    }
+                  />
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    ) : null;
+  const reopenLabel = isStudy
+    ? t("dashboard.unlockStudies", { count }, {
+        default: "Unlock {{count}} studies",
+      })
+    : t("dashboard.reopenForCount", { count }, {
+        default: "Reopen for {{count}} students",
+      });
 
   return (
-    <>
-      <Modal open={isOpen} onClose={onClose} size="large" closeIcon>
-        <StyledModal>
-          <Modal.Content>
-            <div className="modalHeader">
-              <h1>{t("dashboard.selectedStudents")}</h1>
-              <p>{t("dashboard.manageSelectedStudentsInfo", { count: selectedStudents.length })}</p>
-            </div>
-            {(boardError || cardError || studyError) && (
-              <div className="error-message">
-                {t("dashboard.failedToUpdateStatus")}
-              </div>
+    <Modal
+      open={isOpen}
+      onClose={loading ? undefined : close}
+      maxWidth={640}
+      title={
+        <StyledTitle>
+          <span className="bulkTitle">{stage}</span>
+          <span className="bulkSubtitle">
+            {t(
+              "dashboard.manageSelectedStudentsInfo",
+              { count: selectedStudents.length },
+              { default: "Manage {{count}} selected student(s)" }
             )}
-            <div className="section">
-              <h2>{t("dashboard.selectedStudents")}</h2>
-              {selectedStudents.length === 0 ? (
-                <p>{t("dashboard.noStudentsSelected")}</p>
-              ) : (
-                <div className="student-list">
-                  {selectedStudents.map((student, index) => (
-                    <div
-                      key={student.id || student.publicId || student.username}
-                      className="student-item"
-                    >
-                      <span>
-                        <strong>
-                          {index + 1}. {student.username}
-                        </strong>
-                      </span>
-                      <span>{t("dashboard.projectLabel", { project: student.projectTitle || t("dashboard.none") })}</span>
-                      <span>{t("dashboard.studyLabel", { study: student.studyTitle || t("dashboard.none") })}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-            <div className="section">
-              <h2>{t("dashboard.bulkUpdateProjectStatus")}</h2>
-              <Dropdown
-                selection
-                options={statusTypeOptions}
-                value={statusType}
-                onChange={(e, { value }) => setStatusType(value)}
-                fluid
-                placeholder={t("dashboard.selectStatusType")}
-                className="status-type-dropdown"
-              />
-              <Dropdown
-                selection
-                options={projectStatusOptions}
-                value={projectStatus}
-                onChange={(e, { value }) => setProjectStatus(value)}
-                fluid
-                placeholder={t("dashboard.selectProjectStatus")}
-                className="status-dropdown"
-                disabled={!statusType}
-              />
-              <Dropdown
-                selection
-                options={commentsOptions}
-                value={commentsAllowed}
-                onChange={(e, { value }) => setCommentsAllowed(value)}
-                fluid
-                placeholder={t("dashboard.selectCommentsSetting")}
-                className="comments-dropdown"
-                disabled={!statusType}
-              />
-              <button
-                className="update-button"
-                onClick={handleUpdateProjectStatus}
-                disabled={
-                  !projectStatus ||
-                  !statusType ||
-                  commentsAllowed === null ||
-                  selectedStudents.length === 0 ||
-                  boardLoading ||
-                  cardLoading
-                }
-              >
-                {boardLoading || cardLoading
-                  ? t("dashboard.updating")
-                  : t("dashboard.updateProjectStatus")}
-              </button>
-            </div>
-            <div className="section">
-              <h2>{t("dashboard.bulkUpdateStudyStatus")}</h2>
-              <Dropdown
-                selection
-                options={studyStatusOptions}
-                value={studyStatus}
-                onChange={(e, { value }) => setStudyStatus(value)}
-                fluid
-                placeholder={t("dashboard.selectStudyStatus")}
-                className="status-dropdown"
-              />
-              <Dropdown
-                selection
-                options={participationOptions}
-                value={participationAllowed}
-                onChange={(e, { value }) => setParticipationAllowed(value)}
-                fluid
-                placeholder={t("dashboard.selectParticipationSetting")}
-                className="participation-dropdown"
-              />
-              <button
-                className="update-button"
-                onClick={handleUpdateStudyStatus}
-                disabled={
-                  !studyStatus ||
-                  participationAllowed === null ||
-                  selectedStudents.length === 0 ||
-                  studyLoading
-                }
-              >
-                {studyLoading ? t("dashboard.updating") : t("dashboard.updateStudyStatus")}
-              </button>
-            </div>
-            <div className="footer">
-              <button className="cancel-button" onClick={onClose}>
-                {t("dashboard.close")}
-              </button>
-            </div>
-          </Modal.Content>
-        </StyledModal>
-      </Modal>
-      <StyledConfirmModal
-        open={confirmModalOpen}
-        onClose={() => setConfirmModalOpen(false)}
-        size="tiny"
-      >
-        <Modal.Header>{t("dashboard.confirmCardStatusUpdate")}</Modal.Header>
-        <Modal.Content>
-          <Modal.Description>
-            {t("dashboard.confirmCardStatusUpdateDesc")}
-          </Modal.Description>
-        </Modal.Content>
-        <Modal.Actions>
-          <Button
-            onClick={() => {
-              updateProjectStatus(false);
-              setConfirmModalOpen(false);
-            }}
-            className="cancel-button"
-          >
-            {t("dashboard.noKeepCardStatuses")}
+          </span>
+        </StyledTitle>
+      }
+      actions={
+        count > 0 ? (
+          <>
+            <Button variant="text" onClick={close} disabled={loading}>
+              {t("dashboard.cancel", {}, { default: "Cancel" })}
+            </Button>
+            <Button variant="filled" onClick={reopenAll} disabled={loading}>
+              {loading
+                ? t("dashboard.reopening", {}, { default: "Reopening…" })
+                : reopenLabel}
+            </Button>
+          </>
+        ) : (
+          <Button variant="filled" onClick={close}>
+            {t("dashboard.close", {}, { default: "Close" })}
           </Button>
-          <Button
-            onClick={() => updateProjectStatus(true)}
-            className="confirm-button"
-            primary
-            disabled={boardLoading || cardLoading}
-          >
-            {t("dashboard.yesUpdateCards")}
-          </Button>
-        </Modal.Actions>
-      </StyledConfirmModal>
-    </>
+        )
+      }
+    >
+      <StyledBulkBody>
+        {count > 0 ? (
+          <MessageCard
+            variant="information"
+            message={
+              isStudy
+                ? t("dashboard.bulkUnlockStudyExplainer", { count }, {
+                    default:
+                      "Unlocking closes participation and lets these {{count}} students edit their study and submit it again.",
+                  })
+                : t("dashboard.bulkReopenExplainer", { stage, count }, {
+                    default:
+                      "Reopening sends {{stage}} back to these {{count}} students as In progress and closes comments, so they can edit their cards and submit again.",
+                  })
+            }
+          />
+        ) : null}
+
+        {failed ? (
+          <MessageCard
+            variant="warning"
+            message={t("dashboard.failedToUpdateStatus", {}, {
+              default: "Error: Failed to update status. Please try again.",
+            })}
+          />
+        ) : null}
+
+        {renderGroup(
+          eligible,
+          isStudy
+            ? t("dashboard.bulkWillUnlock", { count }, {
+                default: "Will be unlocked ({{count}})",
+              })
+            : t("dashboard.bulkWillReopen", { count }, {
+                default: "Will be reopened ({{count}})",
+              })
+        )}
+        {renderGroup(
+          unchanged,
+          t("dashboard.bulkNoChange", { count: unchanged.length }, {
+            default: "No change, not submitted ({{count}})",
+          })
+        )}
+      </StyledBulkBody>
+    </Modal>
   );
 };
 
-const StyledModal = styled.div`
-  font-family: Nunito, sans-serif !important;
-  background: #ffffff;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  padding: 24px;
-  margin: 0 auto;
+const StyledTitle = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 
-  .modalHeader {
-    text-align: center;
-    margin-bottom: 24px;
-
-    h1 {
-      font-size: 24px;
-      font-weight: 700;
-      color: #333333;
-      margin: 0 0 8px;
-    }
-
-    p {
-      font-size: 16px;
-      color: #666666;
-      margin: 0;
-    }
+  .bulkTitle {
+    font: var(--MH-Type-Title-Large);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Black, #171717);
   }
 
-  .error-message {
-    background: #ffe6e6;
-    color: #d32f2f;
-    padding: 12px;
-    border-radius: 6px;
-    margin-bottom: 16px;
-    font-size: 14px;
-    text-align: center;
-  }
-
-  .section {
-    margin-bottom: 24px;
-    padding: 16px;
-    border-radius: 8px;
-    background: #f9f9f9;
-
-    h2 {
-      font-size: 18px;
-      font-weight: 600;
-      color: #333333;
-      margin-bottom: 12px;
-    }
-
-    .student-list {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .student-item {
-      display: flex;
-      gap: 16px;
-      padding: 8px;
-      border: 1px solid #e0e0e0;
-      border-radius: 6px;
-      background: #ffffff;
-      font-size: 14px;
-      color: #666666;
-
-      span {
-        flex: 1;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-
-        strong {
-          color: #3d85b0;
-        }
-      }
-    }
-
-    .status-type-dropdown,
-    .status-dropdown,
-    .comments-dropdown,
-    .participation-dropdown {
-      margin-bottom: 12px;
-
-      &.ui.dropdown {
-        border: 1px solid #d0d0d0;
-        border-radius: 6px;
-        background: #ffffff;
-        font-size: 16px;
-        color: #333333;
-        padding: 10px;
-
-        .dropdown.icon {
-          color: #666666;
-          top: 50%;
-          transform: translateY(-50%);
-          right: 10px;
-        }
-
-        .menu {
-          .item {
-            font-size: 16px;
-          }
-        }
-
-        &:hover {
-          border-color: #3d85b0;
-
-          .dropdown.icon {
-            color: #3d85b0;
-          }
-        }
-
-        &.disabled {
-          background: #f0f0f0;
-          cursor: not-allowed;
-        }
-      }
-    }
-
-    .update-button {
-      background: #3d85b0;
-      border: none;
-      border-radius: 6px;
-      padding: 10px 20px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #ffffff;
-      cursor: pointer;
-      transition: all 0.2s ease;
-
-      &:hover {
-        background: #326d94;
-      }
-
-      &:disabled {
-        background: #b0b0b0;
-        cursor: not-allowed;
-      }
-    }
-  }
-
-  .footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 12px;
-    padding-top: 16px;
-    border-top: 1px solid #e0e0e0;
-
-    .cancel-button {
-      background: #ffffff;
-      border: 1px solid #d0d0d0;
-      border-radius: 6px;
-      padding: 10px 20px;
-      font-size: 14px;
-      font-weight: 600;
-      color: #666666;
-      cursor: pointer;
-      transition: all 0.2s ease;
-
-      &:hover {
-        background: #f5f5f5;
-        color: #333333;
-      }
-    }
+  .bulkSubtitle {
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
   }
 `;
 
-const StyledConfirmModal = styled(Modal)`
-  font-family: Nunito, sans-serif !important;
+const StyledBulkBody = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 
-  .header {
-    font-size: 18px !important;
-    font-weight: 600 !important;
-    color: #333333 !important;
-    border-bottom: 1px solid #e0e0e0 !important;
-    padding-bottom: 12px !important;
+  p {
+    margin: 0;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
   }
 
-  .content {
-    padding: 20px !important;
-    color: #666666 !important;
-    font-size: 14px !important;
-    line-height: 1.5 !important;
+  .studentGroup h3 {
+    margin: 4px 0 8px;
+    font: var(--MH-Type-Title-Small);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Black, #171717);
   }
 
-  .actions {
+  .studentList {
     display: flex;
-    justify-content: flex-end;
+    flex-direction: column;
     gap: 8px;
-    padding: 12px !important;
-    border-top: 1px solid #e0e0e0 !important;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 
-    .cancel-button {
-      background: #ffffff !important;
-      color: #666666 !important;
-      border: 1px solid #e0e0e0 !important;
-      font-family: Nunito, sans-serif !important;
+  .studentItem {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    border-radius: 8px;
+    background: var(--MH-Theme-Neutrals-White, #ffffff);
+  }
 
-      &:hover {
-        background: #f5f5f5 !important;
-        color: #333333 !important;
-      }
+  .studentText {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+
+    strong {
+      color: var(--MH-Theme-Neutrals-Black, #171717);
     }
 
-    .confirm-button {
-      font-family: Nunito, sans-serif !important;
-      background: #3d85b0 !important;
-
-      &:hover {
-        background: #326d94 !important;
-      }
+    span {
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
     }
   }
 `;

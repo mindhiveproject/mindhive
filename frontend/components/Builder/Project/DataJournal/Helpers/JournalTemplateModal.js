@@ -2,15 +2,26 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { useMutation, useQuery } from "@apollo/client";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import styled from "styled-components";
 
 import { CREATE_VIZJOURNAL } from "../../../../Mutations/VizJournal";
 import { ADD_VIZPART } from "../../../../Mutations/VizPart";
-import { CREATE_DATASOURCE } from "../../../../Mutations/Datasource";
+import {
+  CREATE_DATASOURCE,
+  DELETE_DATASOURCE,
+  UPDATE_DATASOURCE,
+} from "../../../../Mutations/Datasource";
+import { GET_DATASOURCE_COLLABORATOR_CANDIDATES } from "../../../../Queries/Datasource";
 import { GET_DATA_JOURNALS } from "../../../../Queries/DataArea";
 import { VIZPART_TEMPLATES } from "../../../../Queries/VizPart";
+import { isLiveDatasource } from "../../../../../lib/dataJournalDatasources";
+import {
+  componentDatasourceId,
+  isDataComponentType,
+  legacyDatasourceId,
+} from "../../../../../lib/componentDatasource";
 
 import {
   StyledModalOverlay,
@@ -23,18 +34,21 @@ import {
   StyledDataSourceList,
 } from "../styles/StyledDataSourceModal";
 
-function getDataJournalsWhere(projectId, studyId) {
-  if (projectId && studyId) {
-    return {
-      OR: [
-        { project: { id: { equals: projectId } } },
-        { study: { id: { equals: studyId } } },
-      ],
-    };
-  }
-  if (projectId) return { project: { id: { equals: projectId } } };
-  if (studyId) return { study: { id: { equals: studyId } } };
-  return null;
+// Whether a component of the template names a dataset the user cannot read
+// (a simulated dataset for a non-tester, or one since deleted). The query only
+// returns readable datasets, so such a component would otherwise be copied
+// pointing at a dataset nobody gave them, or be moved onto another one.
+function usesUnreachableDataset(template) {
+  const readable = new Set(
+    (template?.datasources || []).map((ds) => ds?.id).filter(Boolean),
+  );
+  return (template?.vizChapters || []).some((chapter) =>
+    (chapter?.vizSections || []).some((section) => {
+      if (!isDataComponentType(section?.type)) return false;
+      const named = componentDatasourceId(section?.content);
+      return !!named && !readable.has(named);
+    }),
+  );
 }
 
 const TemplateRow = styled.div`
@@ -53,23 +67,21 @@ const TemplateBody = styled.div`
   min-width: 0;
   h3 {
     margin: 0 0 6px;
-    font-family: Nunito, sans-serif;
-    font-weight: 600;
-    font-size: 16px;
+    font: var(--MH-Type-Title-Base);
+    letter-spacing: 0;
     color: #333;
   }
   p {
     margin: 0;
-    font-family: Inter, sans-serif;
-    font-size: 14px;
-    line-height: 1.4;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #555;
   }
   .meta {
     margin-top: 8px;
-    font-size: 12px;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #666;
-    font-family: Inter, sans-serif;
   }
 `;
 
@@ -78,42 +90,40 @@ export default function JournalTemplateModal({
   onOpenChange,
   projectId,
   studyId,
-  journalCollections,
+  journalCollection,
   createNewJournalCollection,
 }) {
   const { t } = useTranslation("builder");
   const [copyingId, setCopyingId] = useState(null);
-
-  const where = getDataJournalsWhere(projectId, studyId);
-  const refetchQueries = [
-    {
-      query: GET_DATA_JOURNALS,
-      variables: { where },
-    },
-  ];
+  // Same choice as the dataset copy prompt: copies are private unless the
+  // user adds the study and board team as collaborators.
+  const [shareWithTeam, setShareWithTeam] = useState(false);
+  const client = useApolloClient();
 
   const { data, loading, error } = useQuery(VIZPART_TEMPLATES, {
     skip: !open,
   });
 
-  const [createJournal] = useMutation(CREATE_VIZJOURNAL, {
-    refetchQueries,
-  });
-
-  const [createPart] = useMutation(ADD_VIZPART, {
-    refetchQueries,
-  });
-  const [createDatasource] = useMutation(CREATE_DATASOURCE, {
-    refetchQueries,
-  });
+  // No refetch per step: the journal list is refetched once, when the copy
+  // is done (an earlier refetch still in flight would hand back the list
+  // without the new journal).
+  const [createJournal] = useMutation(CREATE_VIZJOURNAL);
+  const [createPart] = useMutation(ADD_VIZPART);
+  const [createDatasource] = useMutation(CREATE_DATASOURCE);
+  const [updateDatasource] = useMutation(UPDATE_DATASOURCE);
+  const [deleteDatasource] = useMutation(DELETE_DATASOURCE);
 
   const templates = data?.vizParts || [];
-  const journalCollection = journalCollections?.[0];
 
   const close = () => onOpenChange(false);
 
   const selectTemplate = async (template) => {
+    if ((template?.datasources || []).some(isLiveDatasource)) return;
+    if (usesUnreachableDataset(template)) return;
     setCopyingId(template.id);
+    // Datasets copied so far, deleted again if the journal is never made.
+    const createdIds = [];
+    let partCreated = false;
     try {
       let currentJournal = journalCollection;
 
@@ -152,27 +162,30 @@ export default function JournalTemplateModal({
         return;
       }
 
-      const vizChapters = (template.vizChapters || []).map((chapter) => ({
-        title: chapter?.title,
-        description: chapter?.description,
-        vizSections: {
-          create: (chapter?.vizSections || []).map((section) => ({
-            type: section?.type,
-            title: section?.title,
-            description: section?.description,
-            content: section?.content,
-          })),
-        },
-      }));
-
-      const clonedDatasourceIds = await Promise.all(
+      const copyPrefix = t(
+        "dataJournal.sideNav.templateModal.copyTitlePrefix",
+        {},
+        { default: "Copy of " },
+      );
+      const settled = await Promise.allSettled(
         (template.datasources || []).map(async (ds) => {
           const datasourceInput = {
-            title: ds?.title,
+            // named like the copy prompt's copies, so a template used twice
+            // does not leave datasets with identical names
+            title: copyPrefix + (ds?.title || ""),
             description: ds?.description,
             dataOrigin: ds?.dataOrigin,
+            // a copy of the template's dataset: listed under "Me"
+            isCopy: true,
+            // Private to its maker: the team rule is off and no collaborators
+            // are added (keystone Datasource); the team is added below if asked.
+            sharedWithTeam: false,
             settings: ds?.settings,
-            content: ds?.content,
+            // Same files as the template until the first save, which then
+            // writes a file of the copy's own (UpdateDatasource.js).
+            content: ds?.content
+              ? { ...ds.content, filesFromSource: true }
+              : ds?.content,
             ...(projectId && { project: { connect: { id: projectId } } }),
             ...(studyId && { study: { connect: { id: studyId } } }),
           };
@@ -183,21 +196,52 @@ export default function JournalTemplateModal({
             },
           });
 
-          return result?.data?.createDatasource?.id;
+          const id = result?.data?.createDatasource?.id;
+          if (id) createdIds.push(id);
+          return id;
         }),
       );
+      const failedCopy = settled.find((r) => r.status === "rejected");
+      if (failedCopy) throw failedCopy.reason;
+      const clonedDatasourceIds = settled.map((r) => r.value);
 
       const datasourceConnect = clonedDatasourceIds
         .filter(Boolean)
         .map((id) => ({ id }));
 
+      // Copied components read the copied datasets: each one keeps the dataset
+      // it showed in the template, now under the copy's id.
+      const copiedIdByTemplateId = new Map(
+        (template.datasources || []).map((ds, i) => [
+          ds?.id,
+          clonedDatasourceIds[i] || null,
+        ]),
+      );
+      const copyContent = (type, content) => {
+        if (!isDataComponentType(type) || !content || typeof content !== "object")
+          return content;
+        const templateId = legacyDatasourceId(content, template.datasources);
+        const copiedId = templateId ? copiedIdByTemplateId.get(templateId) : null;
+        if (!copiedId) return content;
+        return { ...content, datasourceId: copiedId };
+      };
+
+      const vizChapters = (template.vizChapters || []).map((chapter) => ({
+        title: chapter?.title,
+        description: chapter?.description,
+        vizSections: {
+          create: (chapter?.vizSections || []).map((section) => ({
+            type: section?.type,
+            title: section?.title,
+            description: section?.description,
+            content: copyContent(section?.type, section?.content),
+          })),
+        },
+      }));
+
+
       const input = {
-        title:
-          t(
-            "dataJournal.sideNav.templateModal.copyTitlePrefix",
-            {},
-            { default: "Copy of " },
-          ) + (template?.title || ""),
+        title: copyPrefix + (template?.title || ""),
         description: template?.description,
         dataOrigin:
           template?.dataOrigin === "UPLOADED" ? "UPLOADED" : "TEMPLATE",
@@ -212,8 +256,60 @@ export default function JournalTemplateModal({
       }
 
       await createPart({ variables: { input } });
+      partCreated = true;
+
+      // Sharing with the team, if asked, puts the study's and board's people
+      // on each copy's collaborator list, as the dataset copy prompt does.
+      if (shareWithTeam) {
+        const failed = [];
+        for (const id of clonedDatasourceIds.filter(Boolean)) {
+          try {
+            const { data: candidatesData } = await client.query({
+              query: GET_DATASOURCE_COLLABORATOR_CANDIDATES,
+              variables: { id },
+              fetchPolicy: "network-only",
+            });
+            const people =
+              candidatesData?.datasourceCollaboratorCandidates || [];
+            if (people.length) {
+              await updateDatasource({
+                variables: {
+                  id,
+                  data: {
+                    collaborators: {
+                      connect: people.map((p) => ({ id: p.id })),
+                    },
+                  },
+                },
+              });
+            }
+          } catch (err) {
+            failed.push(err?.message || String(err));
+          }
+        }
+        if (failed.length) {
+          // the journal and copies exist and stay private; say so
+          window.alert(
+            t(
+              "dataJournal.sideNav.templateModal.shareError",
+              { message: failed[0] },
+              {
+                default:
+                  "Your journal was made, but your team could not be added to its datasets: {{message}}",
+              },
+            ),
+          );
+        }
+      }
       close();
     } catch (err) {
+      // No journal was made: take back the datasets copied for it, so they do
+      // not linger under "Me" with nothing using them.
+      if (!partCreated) {
+        await Promise.allSettled(
+          createdIds.map((id) => deleteDatasource({ variables: { id } })),
+        );
+      }
       window.alert(
         t(
           "dataJournal.sideNav.templateModal.copyError",
@@ -222,6 +318,10 @@ export default function JournalTemplateModal({
         ),
       );
     } finally {
+      // the sidebar's journal list, whatever the outcome
+      await client
+        .refetchQueries({ include: [GET_DATA_JOURNALS] })
+        .catch(() => {});
       setCopyingId(null);
     }
   };
@@ -294,9 +394,42 @@ export default function JournalTemplateModal({
             </p>
           )}
           {!loading && !error && templates.length > 0 && (
+            <label
+              className="MH-Type-Label-Base"
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                cursor: "pointer",
+                marginBottom: 12,
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={shareWithTeam}
+                disabled={!!copyingId}
+                onChange={(e) => setShareWithTeam(e.target.checked)}
+              />
+              <span>
+                {t(
+                  "dataJournal.sideNav.templateModal.shareWithTeamLabel",
+                  {},
+                  {
+                    default:
+                      "Add the people working on this study and board as collaborators on the copied datasets",
+                  },
+                )}
+              </span>
+            </label>
+          )}
+          {!loading && !error && templates.length > 0 && (
             <StyledDataSourceList>
               {templates.map((template) => {
                 const n = template?.datasources?.length ?? 0;
+                const hasLiveData = (template?.datasources || []).some(
+                  isLiveDatasource,
+                );
+                const hasUnreachableData = usesUnreachableDataset(template);
                 const datasetsLabel =
                   n === 0
                     ? t(
@@ -324,11 +457,35 @@ export default function JournalTemplateModal({
                         <p>{template.description}</p>
                       ) : null}
                       <div className="meta">{datasetsLabel}</div>
+                      {hasLiveData ? (
+                        <div className="meta">
+                          {t(
+                            "dataJournal.sideNav.templateModal.liveDataBlocked",
+                            {},
+                            {
+                              default:
+                                "Uses live study data, so it can't be copied yet. Only templates with static datasets can be used.",
+                            },
+                          )}
+                        </div>
+                      ) : null}
+                      {!hasLiveData && hasUnreachableData ? (
+                        <div className="meta">
+                          {t(
+                            "dataJournal.sideNav.templateModal.unreachableDataBlocked",
+                            {},
+                            {
+                              default:
+                                "Uses a dataset you don't have access to, so it can't be copied.",
+                            },
+                          )}
+                        </div>
+                      ) : null}
                     </TemplateBody>
                     <StyledModalButton
                       type="button"
                       className="save"
-                      disabled={!!copyingId}
+                      disabled={!!copyingId || hasLiveData || hasUnreachableData}
                       onClick={() => selectTemplate(template)}
                     >
                       {copyingId === template.id

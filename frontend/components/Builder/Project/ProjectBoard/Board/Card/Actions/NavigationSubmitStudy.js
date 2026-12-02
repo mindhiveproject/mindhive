@@ -4,6 +4,7 @@ import Link from "next/link";
 import useTranslation from "next-translate/useTranslation";
 
 import { PROPOSAL_QUERY } from "../../../../../../Queries/Proposal";
+import Button from "../../../../../../DesignSystem/Button";
 
 export default function Navigation({
   query,
@@ -15,8 +16,11 @@ export default function Navigation({
   saveBtnFunction,
   allCardsCompleted,
   isStudySubmitted,
+  canSubmit = true,
   switchFeedbackLock,
   isParticipationLocked,
+  // Participation can be toggled while the study collects data.
+  showParticipationToggle = isStudySubmitted,
 }) {
   const { t } = useTranslation("builder");
   const { data, error, loading } = useQuery(PROPOSAL_QUERY, {
@@ -49,25 +53,20 @@ export default function Navigation({
       </div>
       <div className="right">
         {cardId && !isStudySubmitted && (
-          <button
+          <Button
+            variant="filled"
+            disabled={!canSubmit}
             onClick={async () => {
-              if (
-                confirm(
-                  t(
-                    "navigation.submitConfirm",
-                    "Are you sure you want to submit? You will not be able to undo it later."
-                  )
-                )
-              ) {
-                await saveBtnFunction();
-              }
+              if (!canSubmit) return;
+              // saveBtnFunction opens the shared submit dialog
+              // (Builder/shared/studyDataCollection/SubmitStudyDialog).
+              await saveBtnFunction();
             }}
-            className={"saveButton"}
           >
             {saveBtnName}
-          </button>
+          </Button>
         )}
-        {cardId && isStudySubmitted && (
+        {cardId && showParticipationToggle && (
           <div className="iconBtn">
             {!isParticipationLocked && (
               <div className="lockText">{t("navigation.enoughParticipants", "Enough participants?")}</div>

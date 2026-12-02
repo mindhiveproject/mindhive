@@ -1,12 +1,14 @@
 // components/DataJournal/SideNav/Journal.js
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useMutation } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import { useRouter } from "next/router";
 
 import Chip from "../../../../DesignSystem/Chip";
 import DropdownMenu from "../../../../DesignSystem/DropdownMenu";
-import InfoTooltip from "../../../../DesignSystem/InfoTooltip";
+import IconButton from "../../../../DesignSystem/IconButton";
+import Tooltip from "../../../../DesignSystem/Tooltip";
 
 import { useDataJournal } from "../Context/DataJournalContext";
 import { getLastUpdatedDate } from "../../../../../lib/dataJournalTimestamps";
@@ -17,6 +19,8 @@ import AddWorkspace from "./AddWorkspace";
 import AddComponentButton from "./AddComponentButton";
 import EditJournal from "../Helpers/EditJournal";
 import { useDeleteJournal } from "../Helpers/DeleteJournal";
+import JournalCollaboratorsModal from "../Helpers/JournalCollaboratorsModal";
+import { UPDATE_VIZPART } from "../../../../Mutations/VizPart";
 import {
   StyledModalBody,
   StyledModalButton,
@@ -38,19 +42,12 @@ export default function JournalNavigation({
   const { t } = useTranslation("builder");
   const { t: tCommon } = useTranslation("common");
   const router = useRouter();
-  const {
-    user,
-    projectId,
-    studyId,
-    setActiveComponent,
-    setIsAddComponentPanelOpen,
-    setLeftPanelMode,
-    setSidebarVisible,
-  } = useDataJournal();
+  const { user, projectId, studyId } = useDataJournal();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [collaboratorsOpen, setCollaboratorsOpen] = useState(false);
 
   const { runDeleteJournal, deleting } = useDeleteJournal({
     projectId,
@@ -58,6 +55,142 @@ export default function JournalNavigation({
     part: journal,
     t,
   });
+
+  // Private journals: only the author and the class's teaching team see them.
+  // The author or that staff switch it here (canChangePrivacy, from the
+  // server); journals with no recorded author can't be made private.
+  const isPrivate = !!journal?.isPrivate;
+  // Staff (and anyone else allowed in) see whose private journal it is.
+  const authorName = journal?.author?.username || "";
+  const canTogglePrivacy =
+    !!journal?.canChangePrivacy && (isPrivate || !!journal?.author?.id);
+  // Students may share a private journal with their team only once their
+  // teacher turns it on (class setting); until then the option stays visible
+  // but disabled. Staff can always share (canShare, from the server).
+  const shareBlocked = isPrivate && journal?.canShare === false;
+  // The teaching team adds people from the study/board teams as collaborators;
+  // they see and edit the journal even while it is private.
+  const canManageCollaborators = !!journal?.canManageCollaborators;
+  const collaborators = (journal?.collaborators || []).filter((p) => p?.id);
+  const collaboratorNames = collaborators
+    .map((p) => p?.username)
+    .filter(Boolean);
+
+  // The private chip says who else is in, from where the viewer stands:
+  //   teaching team:  Private · author · collaborators
+  //   author:         Private · Shared by teacher with collaborators
+  //   collaborator:   Private · author · Also shared with the others
+  // The chip names two people at most (+N); the tooltip names everyone.
+  const isAuthor = !!user?.id && journal?.author?.id === user.id;
+  const isCollaborator =
+    !!user?.id && collaborators.some((p) => p.id === user.id);
+  const otherCollaboratorNames = collaborators
+    .filter((p) => p.id !== user?.id)
+    .map((p) => p?.username)
+    .filter(Boolean);
+  const shortNames = (names) =>
+    names.length > 2
+      ? t(
+          "dataJournal.sideNav.privateChipNamesMore",
+          { names: names.slice(0, 2).join(", "), count: names.length - 2 },
+          { default: "{{names}} +{{count}}" },
+        )
+      : names.join(", ");
+  const privateLabel = t("dataJournal.sideNav.privateChip", {}, {
+    default: "Private",
+  });
+  const privateChipParts = [privateLabel];
+  const privateTooltipParts = [];
+  if (isAuthor) {
+    if (collaboratorNames.length) {
+      privateChipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipSharedByTeacher",
+          { names: shortNames(collaboratorNames) },
+          { default: "Shared by teacher with {{names}}" },
+        ),
+      );
+      privateTooltipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipTooltipSharedByTeacher",
+          { names: collaboratorNames.join(", ") },
+          {
+            default:
+              "Only you and the teaching team can see this journal. Your teacher also shared it with {{names}}.",
+          },
+        ),
+      );
+    } else {
+      privateTooltipParts.push(
+        t("dataJournal.sideNav.privateChipTooltip", {}, {
+          default: "Only its author and the teaching team can see this journal.",
+        }),
+      );
+    }
+  } else if (authorName) {
+    privateChipParts.push(authorName);
+    privateTooltipParts.push(
+      t(
+        "dataJournal.sideNav.privateChipTooltipAuthor",
+        { name: authorName },
+        {
+          default:
+            "{{name}} made this journal private. Only they and the teaching team can see it.",
+        },
+      ),
+    );
+    if (isCollaborator) {
+      if (otherCollaboratorNames.length) {
+        privateChipParts.push(
+          t(
+            "dataJournal.sideNav.privateChipAlsoShared",
+            { names: shortNames(otherCollaboratorNames) },
+            { default: "Also shared with {{names}}" },
+          ),
+        );
+        privateTooltipParts.push(
+          t(
+            "dataJournal.sideNav.privateChipTooltipYouAndOthers",
+            { names: otherCollaboratorNames.join(", ") },
+            {
+              default:
+                "The teaching team shared it with you and {{names}}.",
+            },
+          ),
+        );
+      } else {
+        privateTooltipParts.push(
+          t("dataJournal.sideNav.privateChipTooltipYou", {}, {
+            default: "The teaching team shared it with you.",
+          }),
+        );
+      }
+    } else if (collaboratorNames.length) {
+      privateChipParts.push(shortNames(collaboratorNames));
+      privateTooltipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipCollaborators",
+          { names: collaboratorNames.join(", ") },
+          { default: "Collaborators: {{names}}." },
+        ),
+      );
+    }
+  } else {
+    privateTooltipParts.push(
+      t("dataJournal.sideNav.privateChipTooltip", {}, {
+        default: "Only its author and the teaching team can see this journal.",
+      }),
+    );
+  }
+  const privateChipLabel = privateChipParts.join(" · ");
+  const privateTooltip = privateTooltipParts.join(" ");
+  const [updatePart, { loading: privacySaving }] = useMutation(UPDATE_VIZPART);
+  const togglePrivacy = () => {
+    if (!journal?.id || privacySaving || shareBlocked) return;
+    updatePart({
+      variables: { id: journal.id, input: { isPrivate: !isPrivate } },
+    }).catch(() => {});
+  };
 
   const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
@@ -78,9 +211,6 @@ export default function JournalNavigation({
     typeof journal?.description === "string" ? journal.description.trim() : "";
 
   const descriptionBlockStyle = {
-    fontFamily: "Inter, sans-serif",
-    fontSize: "12px",
-    lineHeight: "16px",
     color: "#333",
     marginBottom: formattedDate ? 8 : 0,
     maxHeight: 96,
@@ -90,9 +220,6 @@ export default function JournalNavigation({
   };
 
   const lastUpdatedBlockStyle = {
-    fontFamily: "Inter, sans-serif",
-    fontSize: "12px",
-    lineHeight: "16px",
     color: "#6a6a6a",
   };
 
@@ -100,21 +227,22 @@ export default function JournalNavigation({
     descriptionText || formattedDate ? (
       <>
         {descriptionText ? (
-          <div style={
-            {fontFamily: "Inter, sans-serif",
-            fontSize: "14px",
-            lineHeight: "16px",
-            color: "#6A6A6A",
-            marginBottom: formattedDate ? 8 : 0,
-            maxHeight: 96,
-            overflow: "auto",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word"}}>
+          <div
+            className="MH-Type-Body-Base"
+            style={{
+              color: "#6A6A6A",
+              marginBottom: formattedDate ? 8 : 0,
+              maxHeight: 96,
+              overflow: "auto",
+              whiteSpace: "pre-wrap",
+              wordBreak: "break-word",
+            }}
+          >
               {descriptionText}
           </div>
         ) : null}
         {formattedDate ? (
-          <div style={lastUpdatedBlockStyle}>
+          <div className="MH-Type-Body-Base" style={lastUpdatedBlockStyle}>
             {t(
               "dataJournal.sideNav.lastUpdatedAt",
               { date: formattedDate },
@@ -131,7 +259,7 @@ export default function JournalNavigation({
       label: (
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <img src="/assets/icons/visualize/edit.svg" alt="" width={18} height={18} />
-          {t("dataJournal.sideNav.editJournal", "Edit")}
+          {t("dataJournal.sideNav.editJournal", {}, { default: "Edit" })}
         </span>
       ),
       onClick: () => setEditOpen(true),
@@ -141,14 +269,65 @@ export default function JournalNavigation({
       label: (
         <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <img src="/assets/icons/visualize/database.svg" alt="" width={18} height={18} />
-          {t("dataJournal.sideNav.manageDatasets", "Manage datasets")}
+          {t("dataJournal.sideNav.manageDatasets", {}, { default: "Manage datasets" })}
         </span>
       ),
       onClick: () => handleOpenModal(),
     },
+    ...(canTogglePrivacy
+      ? [
+          {
+            key: "privacy",
+            label: (
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <img
+                  src={
+                    isPrivate
+                      ? "/assets/icons/share.svg"
+                      : "/assets/icons/eye_close.svg"
+                  }
+                  alt=""
+                  width={18}
+                  height={18}
+                />
+                {isPrivate
+                  ? t("dataJournal.sideNav.shareWithTeam", {}, {
+                      default: "Share with my team",
+                    })
+                  : t("dataJournal.sideNav.makePrivate", {}, {
+                      default: "Make private",
+                    })}
+              </span>
+            ),
+            onClick: togglePrivacy,
+            disabled: shareBlocked,
+            hint: shareBlocked
+              ? t("dataJournal.sideNav.shareDisabledHint", {}, {
+                  default: "Your teacher hasn't turned on sharing journals.",
+                })
+              : undefined,
+          },
+        ]
+      : []),
+    ...(canManageCollaborators
+      ? [
+          {
+            key: "collaborators",
+            label: (
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <img src="/assets/icons/share.svg" alt="" width={18} height={18} />
+                {t("dataJournal.sideNav.manageCollaborators", {}, {
+                  default: "Collaborators",
+                })}
+              </span>
+            ),
+            onClick: () => setCollaboratorsOpen(true),
+          },
+        ]
+      : []),
     {
       key: "delete",
-      label: t("dataJournal.sideNav.deleteJournal", "Delete"),
+      label: t("dataJournal.sideNav.deleteJournal", {}, { default: "Delete" }),
       danger: true,
       onClick: () => {
         setDeleteError(null);
@@ -196,15 +375,14 @@ export default function JournalNavigation({
   };
 
   const titleWithTooltip = (
-    <InfoTooltip
+    <Tooltip
       content={titleText}
-      position="right"
-      portal
-      wrapperStyle={{ minWidth: 0, maxWidth: "100%", display: "block" }}
-      delay={900}
+      side="right"
+      delayMs={900}
+      className="DesignSystem-Tooltip-trigger--fill"
     >
       {titleButton}
-    </InfoTooltip>
+    </Tooltip>
   );
 
   return (
@@ -217,20 +395,25 @@ export default function JournalNavigation({
           {titleWithTooltip}
           <div onClick={(e) => e.stopPropagation()}>
             <DropdownMenu
-              ariaLabel={t("dataJournal.sideNav.journalMore", "Journal options")}
-              trigger={
-                <img
-                  src="/assets/dataviz/three-dots.svg"
-                  alt=""
-                  width={18}
-                  height={18}
+              portal
+              ariaLabel={t(
+                "dataJournal.sideNav.journalMore",
+                {},
+                { default: "Journal options" },
+              )}
+              renderTrigger={({ onClick, open, ariaLabel }) => (
+                <IconButton
+                  variant="subtle"
+                  icon={<img src="/assets/dataviz/three-dots.svg" alt="" />}
+                  ariaLabel={ariaLabel}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  onClick={onClick}
                   style={{
                     opacity: isJournalSelected ? 1 : 0.3,
-                    transition: "opacity 0.2s"
                   }}
                 />
-              }
-
+              )}
               panelHeader={panelHeader}
               items={menuItems}
             />
@@ -239,9 +422,20 @@ export default function JournalNavigation({
 
         <div className="dataSourceRow">
           <div className="dataSourceChips">
+            {isPrivate ? (
+              <Tooltip
+                content={privateTooltip}
+                side="right"
+              >
+                <Chip
+                  variant="static"
+                  label={privateChipLabel}
+                  style={datasetsChipStyle}
+                />
+              </Tooltip>
+            ) : null}
             <Chip
               label={datasetsChipLabel}
-              shape="square"
               selected={isJournalSelected}
               onClick={(e) => {
                 e.stopPropagation();
@@ -262,12 +456,8 @@ export default function JournalNavigation({
               <AddWorkspace journalId={journal?.id} />
               <AddComponentButton
                 disabled={!selectedWorkspace?.id}
-                onClick={() => {
-                  setActiveComponent(null);
-                  setLeftPanelMode("addComponent");
-                  setIsAddComponentPanelOpen(true);
-                  setSidebarVisible(true);
-                }}
+                side="right"
+                align="start"
               />
             </div>
 
@@ -296,6 +486,14 @@ export default function JournalNavigation({
         onOpenChange={setEditOpen}
       />
 
+      {canManageCollaborators ? (
+        <JournalCollaboratorsModal
+          journal={journal}
+          open={collaboratorsOpen}
+          onOpenChange={setCollaboratorsOpen}
+        />
+      ) : null}
+
       <DataSourceModal isOpen={isModalOpen} onClose={handleCloseModal} journal={journal} />
 
       {deleteConfirmOpen && typeof document !== "undefined"
@@ -320,11 +518,9 @@ export default function JournalNavigation({
                 </StyledModalHeader>
                 <StyledModalBody>
                   <p
+                    className="MH-Type-Body-Base"
                     style={{
                       margin: 0,
-                      fontFamily: "Inter, sans-serif",
-                      fontSize: 14,
-                      lineHeight: 1.5,
                       color: "#333",
                     }}
                   >
@@ -336,11 +532,10 @@ export default function JournalNavigation({
                   {deleteError ? (
                     <p
                       role="alert"
+                      className="MH-Type-Body-Base"
                       style={{
                         marginTop: 12,
                         marginBottom: 0,
-                        fontFamily: "Inter, sans-serif",
-                        fontSize: 13,
                         color: "#c62828",
                       }}
                     >
@@ -361,6 +556,7 @@ export default function JournalNavigation({
                   </StyledModalButton>
                   <StyledModalButton
                     type="button"
+                    className="MH-Type-Label-Base"
                     disabled={deleting}
                     style={{
                       marginLeft: 8,
@@ -368,8 +564,6 @@ export default function JournalNavigation({
                       border: "none",
                       borderRadius: 6,
                       cursor: deleting ? "not-allowed" : "pointer",
-                      fontFamily: "Inter, sans-serif",
-                      fontSize: 14,
                       background: "#c62828",
                       color: "#fff",
                     }}

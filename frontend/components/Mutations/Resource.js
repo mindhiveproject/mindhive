@@ -61,7 +61,15 @@ export const UPDATE_RESOURCE = gql`
         classes: $classes
       }
     ) {
+      # Return the edited fields so Apollo's cached Resource (read cache-first
+      # by GET_RESOURCE) doesn't keep pre-save content.
       id
+      title
+      description
+      content
+      settings
+      isPublic
+      updatedAt
     }
   }
 `;
@@ -81,11 +89,13 @@ export const SET_RESOURCE_TEMPLATE_CARDS = gql`
     $resourceId: ID!
     $templateCardIds: [ID!]!
     $classId: ID!
+    $templateBoardId: ID
   ) {
     setResourceTemplateCards(
       resourceId: $resourceId
       templateCardIds: $templateCardIds
       classId: $classId
+      templateBoardId: $templateBoardId
     ) {
       id
     }

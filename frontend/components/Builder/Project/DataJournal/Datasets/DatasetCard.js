@@ -4,13 +4,16 @@ import useTranslation from "next-translate/useTranslation";
 
 import Chip from "../../../../DesignSystem/Chip";
 import CompactActionButton from "../../../../DesignSystem/CompactActionButton";
-import InfoTooltip from "../../../../DesignSystem/InfoTooltip";
+import Tooltip from "../../../../DesignSystem/Tooltip";
 import DeleteConfirmModal from "../Helpers/DeleteConfirmModal";
+import ShareWithClassModal from "./ShareWithClassModal";
+import { useUserDatasetClassContext } from "../Hooks/useUserDatasetClassContext";
 import { DELETE_DATASOURCE } from "../../../../Mutations/Datasource";
 import {
   canRenameDatasource,
   getDatasourceDeleteDisabledReason,
   getDatasourceListInclusionKind,
+  getDatasourceTeamAudience,
 } from "../../../../../lib/dataJournalDatasources";
 import { getLastUpdatedDate } from "../../../../../lib/dataJournalTimestamps";
 import { StyledDatasetCard } from "../styles/StyledDataJournal";
@@ -18,6 +21,7 @@ import { StyledDatasetCard } from "../styles/StyledDataJournal";
 const INCLUSION_ICON_SRC = {
   workspace: "/assets/icons/project.svg",
   viaPart: "/assets/icons/link.svg",
+  classShared: "/assets/icons/education.svg",
   yourLibrary: "/assets/icons/user.svg",
   other: "/assets/icons/info.svg",
 };
@@ -33,6 +37,16 @@ function inclusionLabelAndTooltip(t, kind) {
           default: "This dataset is linked to a Data Journal you own.",
         }),
         iconSrc: INCLUSION_ICON_SRC.workspace,
+      };
+    case "classShared":
+      return {
+        label: t("dataJournal.datasets.inclusion.classSharedLabel", {}, {
+          default: "Shared with your class",
+        }),
+        tooltip: t("dataJournal.datasets.inclusion.classSharedTooltip", {}, {
+          default: "A teacher shared this dataset with a class you belong to.",
+        }),
+        iconSrc: INCLUSION_ICON_SRC.classShared,
       };
     case "viaPart":
       return {
@@ -81,6 +95,13 @@ export default function DatasetCard({
   const { t } = useTranslation("builder");
   const [deleteDatasource, { loading }] = useMutation(DELETE_DATASOURCE);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const { staffClasses } = useUserDatasetClassContext();
+  const canShare = staffClasses.length > 0;
+  const staffClassIds = new Set(staffClasses.map((cl) => cl.id));
+  const sharedWithMyClassesCount = (datasource?.sharedWithClasses || []).filter(
+    (cl) => staffClassIds.has(cl?.id),
+  ).length;
 
   const handleEdit = () => {
     if (onEdit) onEdit(datasource);
@@ -124,7 +145,13 @@ export default function DatasetCard({
     if (deleteDisabled) return;
     await deleteDatasource({
       variables: { id: datasource.id },
-      refetchQueries: ["GET_DATASOURCES"],
+      // The datasource may be connected to journals, so refresh the journal
+      // queries (grid data + side-nav counts) as well.
+      refetchQueries: [
+        "GET_DATASOURCES",
+        "GET_DATA_JOURNAL",
+        "GET_DATA_JOURNALS",
+      ],
     });
     setDeleteConfirmOpen(false);
   };
@@ -172,11 +199,61 @@ export default function DatasetCard({
         { default: "by {{author}}" },
       );
 
+  // Who besides classes/public can see it. A private dataset only shows its
+  // chip to its author: anyone else sees it through a class or public chip.
+  const teamAudience = getDatasourceTeamAudience(datasource);
+  const collaboratorCount = (datasource?.collaborators || []).length;
+  const audienceChip =
+    teamAudience === "team"
+      ? {
+          label: t("dataJournal.datasets.audience.teamLabel", {}, {
+            default: "Study & board team",
+          }),
+          tooltip: t("dataJournal.datasets.audience.teamTooltip", {}, {
+            default:
+              "Everyone working on this dataset's study and project board can see it.",
+          }),
+          iconSrc: "/assets/icons/group.svg",
+        }
+      : teamAudience === "collaborators"
+        ? {
+            label: t(
+              "dataJournal.datasets.audience.collaboratorsLabel",
+              { count: collaboratorCount },
+              {
+                default:
+                  collaboratorCount === 1
+                    ? "1 collaborator"
+                    : "{{count}} collaborators",
+              },
+            ),
+            tooltip: t("dataJournal.datasets.audience.collaboratorsTooltip", {}, {
+              default:
+                "Its author and the collaborators they picked can see and edit this dataset.",
+            }),
+            iconSrc: "/assets/icons/share.svg",
+          }
+        : authorIsUser
+          ? {
+              label: t("dataJournal.datasets.audience.privateLabel", {}, {
+                default: "Only you",
+              }),
+              tooltip: t("dataJournal.datasets.audience.privateTooltip", {}, {
+                default:
+                  "Only you can see this dataset. Edit it to add collaborators from your study and board team.",
+              }),
+              iconSrc: "/assets/icons/user.svg",
+            }
+          : null;
+
   const editLabel = t("dataJournal.datasets.editLabel", {}, {
     default: "Edit dataset",
   });
   const deleteLabel = t("dataJournal.datasets.deleteLabel", {}, {
     default: "Delete",
+  });
+  const shareLabel = t("dataJournal.datasets.share.button", {}, {
+    default: "Share with class",
   });
 
   const deleteButton = (
@@ -209,8 +286,27 @@ export default function DatasetCard({
               })}
           </h4>
           <div className="dataset-actions" onClick={(e) => e.stopPropagation()}>
+            {canShare ? (
+              <CompactActionButton
+                icon={
+                  <img
+                    src="/assets/icons/share.svg"
+                    alt=""
+                    aria-hidden
+                    width={20}
+                    height={20}
+                  />
+                }
+                ariaLabel={shareLabel}
+                title={shareLabel}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShareOpen(true);
+                }}
+              />
+            ) : null}
             {renameDisabled ? (
-              <InfoTooltip content={renameTooltip} position="topLeft" portal>
+              <Tooltip content={renameTooltip} side="top">
                 <span
                   style={{ display: "inline-flex", cursor: "not-allowed" }}
                   onClick={(e) => e.stopPropagation()}
@@ -231,7 +327,7 @@ export default function DatasetCard({
                     style={{ pointerEvents: "none" }}
                   />
                 </span>
-              </InfoTooltip>
+              </Tooltip>
             ) : (
               <CompactActionButton
                 icon={
@@ -252,7 +348,7 @@ export default function DatasetCard({
               />
             )}
             {deleteDisabled ? (
-              <InfoTooltip content={deleteTooltip} position="topLeft" portal>
+              <Tooltip content={deleteTooltip} side="top">
                 <span
                   style={{ display: "inline-flex", cursor: "not-allowed" }}
                   onClick={(e) => e.stopPropagation()}
@@ -265,7 +361,7 @@ export default function DatasetCard({
                     style={{ pointerEvents: "none" }}
                   />
                 </span>
-              </InfoTooltip>
+              </Tooltip>
             ) : (
               deleteButton
             )}
@@ -274,12 +370,11 @@ export default function DatasetCard({
 
         <div className="dataset-meta">
           <div className="dataset-badges">
-            <InfoTooltip
+            <Tooltip
               content={t("dataJournal.datasets.originTooltip", {}, {
                 default: "How this dataset was created.",
               })}
-              position="topLeft"
-              portal
+              side="top"
             >
               <span style={{ display: "inline-flex" }}>
                 <Chip
@@ -294,12 +389,11 @@ export default function DatasetCard({
                       style={{ opacity: 0.8 }}
                     />
                   }
-                  shape="square"
                   style={{ color: "#5D5763" }}
                 />
               </span>
-            </InfoTooltip>
-            <InfoTooltip content={inclusionTooltip} position="topLeft" portal>
+            </Tooltip>
+            <Tooltip content={inclusionTooltip} side="top">
               <span style={{ display: "inline-flex" }}>
                 <Chip
                   label={inclusionLabel}
@@ -312,11 +406,53 @@ export default function DatasetCard({
                       height={20}
                     />
                   }
-                  shape="square"
                   style={{ opacity: 0.8 }}
                 />
               </span>
-            </InfoTooltip>
+            </Tooltip>
+            {audienceChip ? (
+              <Tooltip content={audienceChip.tooltip} side="top">
+                <span style={{ display: "inline-flex" }}>
+                  <Chip
+                    label={audienceChip.label}
+                    leading={
+                      <img
+                        src={audienceChip.iconSrc}
+                        alt=""
+                        aria-hidden
+                        width={20}
+                        height={20}
+                      />
+                    }
+                    style={{ opacity: 0.8 }}
+                  />
+                </span>
+              </Tooltip>
+            ) : null}
+            {canShare && sharedWithMyClassesCount > 0 ? (
+              <Chip
+                label={t(
+                  "dataJournal.datasets.share.sharedCount",
+                  { count: sharedWithMyClassesCount },
+                  {
+                    default:
+                      sharedWithMyClassesCount === 1
+                        ? "Shared with 1 class"
+                        : "Shared with {{count}} classes",
+                  },
+                )}
+                leading={
+                  <img
+                    src="/assets/icons/education.svg"
+                    alt=""
+                    aria-hidden
+                    width={20}
+                    height={20}
+                  />
+                }
+                style={{ opacity: 0.8 }}
+              />
+            ) : null}
           </div>
           <div className="dataset-info">
             <span className="author">{authorLine}</span>
@@ -334,6 +470,16 @@ export default function DatasetCard({
           </div>
         </div>
       </div>
+      {canShare ? (
+        <div onClick={(e) => e.stopPropagation()}>
+          <ShareWithClassModal
+            open={shareOpen}
+            onClose={() => setShareOpen(false)}
+            datasource={datasource}
+            staffClasses={staffClasses}
+          />
+        </div>
+      ) : null}
       <DeleteConfirmModal
         open={deleteConfirmOpen}
         title={t("dataJournal.datasets.deleteLabel", {}, { default: "Delete" })}

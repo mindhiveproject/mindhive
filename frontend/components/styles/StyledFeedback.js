@@ -2,25 +2,20 @@ import styled from "styled-components";
 
 const StyledFeedback = styled.div`
   display: grid;
-  margin: 40px 0px;
-  grid-gap: 30px;
-  font-family: Lato;
-  font-size: 14px;
+  margin: 0;
+  grid-gap: 16px;
   font-style: normal;
-  font-weight: 400;
-  line-height: 21px;
-  letter-spacing: 0em;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
 
   .section {
     display: grid;
     grid-gap: 1rem;
     min-width: 300px;
-    padding: 16px 23px;
+    padding: 0 0 8px;
 
     align-content: baseline;
-    background: #ffffff;
-    border: 1px solid #deddd9;
-    border-radius: 8px;
+    background: transparent;
 
     .topLine {
       display: grid;
@@ -64,40 +59,38 @@ const StyledFeedback = styled.div`
     }
 
     .tasksArea {
-      display: grid;
-      justify-content: end;
-      justify-items: end;
-      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-      .task {
-        display: grid;
-        grid-gap: 10px;
-        grid-template-columns: auto 1fr;
-        padding: 10px 20px;
-        background: #fdf2d0;
-        border-radius: 20px;
-      }
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      max-width: 100%;
     }
   }
 
   .cards {
     display: grid;
-    padding: 8px;
-    grid-gap: 1rem;
+    padding: 0;
+    grid-gap: 1.25rem;
 
     .reviewerComment {
-      font-family: "Nunito";
-      font-size: 16px;
-      line-height: 137%;
-      color: #3b3b3b;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+
+      .reviewAnswerPart + .reviewAnswerPart {
+        margin-top: 12px;
+      }
     }
     .questionTitle {
-      font-size: 18px;
-      font-weight: bold;
-      margin-bottom: 5px;
+      font: var(--MH-Type-Label-Large);
+      letter-spacing: 0;
+      margin-bottom: 4px;
+      color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
     }
     .questionAnswer {
-      font-weight: 700;
+      font: var(--MH-Type-Body-Base);
       font-style: normal;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
     }
   }
 
@@ -122,11 +115,9 @@ const StyledFeedback = styled.div`
     padding: 8px;
     border-radius: 4px;
     .title {
-      font-family: "Nunito";
       font-style: normal;
-      font-weight: 600;
-      font-size: 14px;
-      line-height: 24px;
+      font: var(--MH-Type-Title-Small);
+      letter-spacing: 0;
     }
   }
   .readyMoveForward {

@@ -2,6 +2,9 @@ import { useQuery } from "@apollo/client";
 import IdentIcon from "../../Account/IdentIcon";
 import useTranslation from "next-translate/useTranslation";
 
+import Chip from "../../DesignSystem/Chip";
+import CopyButton from "../../DesignSystem/CopyButton";
+import Tooltip from "../../DesignSystem/Tooltip";
 import { GET_PROFILE } from "../../Queries/User";
 import { getProfileImageUrl } from "../../../lib/profileStudyImageUrls";
 
@@ -29,6 +32,9 @@ export default function Profile() {
     mentorPreferGroup,
     mentorPreferClass,
     interests,
+    publicId,
+    publicReadableId,
+    permissions,
   } = user;
 
   const isProfileComplete =
@@ -49,17 +55,21 @@ export default function Profile() {
     mentorPreferClass &&
     interests;
 
+  const permissionNames =
+    permissions?.map((permission) => permission?.name).filter(Boolean) || [];
+
   return (
     <>
       <div className="titleIcon">
         <div>
           <div className="h36">
-            {t("welcome")}{isProfileComplete && ` back`}
+            {t("welcome")}
+            {isProfileComplete && ` back`}
             {user.username ? `, ${user.username}` : `, MindHive User`}
           </div>
         </div>
 
-        <div>
+        <div className="profileMetaStack">
           {profileImageUrl ? (
             <div
               style={{
@@ -90,6 +100,73 @@ export default function Profile() {
           ) : (
             <div>
               <IdentIcon size="120" value={user?.username} />
+            </div>
+          )}
+
+          {permissionNames.length > 0 && (
+            <div className="profileMetaChips">
+              {permissionNames.map((name) => (
+                <Chip key={name} label={name} />
+              ))}
+            </div>
+          )}
+
+          {(publicId || publicReadableId) && (
+            <div className="profileMetaIds">
+              {publicId && (
+                <div className="profileMetaId">
+                  <span className="profileMetaIdLabel">
+                    {t("participantID", {}, { default: "Participant ID" })}
+                  </span>
+                  <Tooltip
+                    content={t("copyParticipantIdAria", {}, {
+                      default: "Copy participant ID to clipboard",
+                    })}
+                    side="left"
+                  >
+                    <CopyButton
+                      value={publicId}
+                      ariaLabel={t("copyParticipantIdAria", {}, {
+                        default: "Copy participant ID to clipboard",
+                      })}
+                      style={{
+                        border: "none",
+                        background: "#E6E6E6",
+                        backgroundColor: "#E6E6E6",
+                      }}
+                    >
+                      {publicId}
+                    </CopyButton>
+                  </Tooltip>
+                </div>
+              )}
+              {publicReadableId && (
+                <div className="profileMetaId">
+                  <span className="profileMetaIdLabel">
+                    {t("publicReadableID", {}, { default: "Public readable ID" })}
+                  </span>
+                  <Tooltip
+                    content={t("copyPublicIdAria", {}, {
+                      default: "Copy public readable ID to clipboard",
+                    })}
+                    side="left"
+                  >
+                    <CopyButton
+                      value={publicReadableId}
+                      ariaLabel={t("copyPublicIdAria", {}, {
+                        default: "Copy public readable ID to clipboard",
+                      })}
+                      style={{
+                        border: "none",
+                        background: "#E6E6E6",
+                        backgroundColor: "#E6E6E6",
+                      }}
+                    >
+                      {publicReadableId}
+                    </CopyButton>
+                  </Tooltip>
+                </div>
+              )}
             </div>
           )}
         </div>

@@ -1,138 +1,422 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMutation } from "@apollo/client";
+import { useRouter } from "next/router";
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
-import styled from "styled-components";
 
 import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import { AgGridReact } from "ag-grid-react";
 
+import Button from "../../../DesignSystem/Button";
+import Input from "../../../DesignSystem/Input";
+import Chip from "../../../DesignSystem/Chip";
+import DropdownSelect from "../../../DesignSystem/DropdownSelect";
+import { AddIcon } from "../../../DesignSystem/Icons";
+import { getClassTemplateBoards } from "../../../../lib/classTemplateBoards";
 import OwnedItemsShowcase from "./utils/OwnedItemsShowcase";
 import { filterOwnedClassItems } from "./utils/ownedClassItems";
+import { useClassTablePrefs } from "./useClassTablePrefs";
+import {
+  readClassTableOption,
+  writeClassTableOption,
+} from "./classPagePrefs";
+import StudyCollaboratorsModal from "./StudyCollaboratorsModal";
+import useRefetchOnFocus from "./useRefetchOnFocus";
+import StudyMentorsModal from "./StudiesTab/StudyMentorsModal";
+import NewStudyModal from "./StudiesTab/NewStudyModal";
+import StudyBoardLinksModal from "../../../Builder/shared/StudyBoardLinks/Modal";
+import {
+  studyRefetchQueries,
+  useClassStudyProjects,
+  useClassTeachingStaff,
+} from "./StudiesTab/studyProjects";
+import {
+  ParticipantLinkCell,
+  ParticipantsCell,
+  ProjectCell,
+  StatusCell,
+  StudyActionsCell,
+  StudyBuilderCell,
+  studyStatusOf,
+} from "./StudiesTab/StudyCells";
+import { SET_STUDY_DATA_COLLECTION } from "../../../Queries/Study";
+import { DATA_COLLECTION_REFETCH } from "../../../Builder/shared/studyDataCollection/useStudyDataCollection";
+import StudyDataCollectionDialog from "../../../Builder/shared/studyDataCollection/StudyDataCollectionDialog";
+import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
+import { classFollowsDataCollection } from "../../../../lib/classDataCollection";
 
-const LinkButton = styled.a`
-  display: inline-flex;
-  align-items: center;
-  padding: 6px 12px;
-  font-family: Lato, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-  letter-spacing: 0.05em;
-  text-align: center;
-  border-radius: 100px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  text-decoration: none;
-  background: #ffffff;
-  color: #5d5763;
-  border: 1.5px solid #5d5763;
+const STAGE_FILTERS = ["DESIGNING", "COLLECTING", "FINISHED"];
 
-  &:hover {
-    background: #f5f5f5;
-    border-color: #b3b3b3;
-    color: #666666;
-  }
+const WRAP_CELL = {
+  whiteSpace: "normal",
+  lineHeight: "1.5",
+  display: "flex",
+  alignItems: "center",
+  wordBreak: "break-word",
+};
 
-  &:active {
-    background: #e0f2f1;
-    border-color: #4db6ac;
-    color: #4db6ac;
-  }
-`;
+const CENTER_CELL = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+};
 
-export default function Studies({ myclass, user, readOnly = false }) {
+const NO_STUDIES = [];
+const NO_MENTORS = new Set();
+const NO_IDS = [];
+const NO_STUDENTS = [];
+
+const CLICKABLE_CELL = {
+  ...WRAP_CELL,
+  cursor: "pointer",
+  textDecoration: "underline",
+  textDecorationColor: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  textUnderlineOffset: "3px",
+};
+
+export default function Studies({ myclass, user, query, readOnly = false }) {
   const { t } = useTranslation("classes");
+  const router = useRouter();
+  const tablePrefs = useClassTablePrefs(myclass?.id, "studies", {
+    defaultPageSize: 20,
+  });
+  const [collaboratorsStudyId, setCollaboratorsStudyId] = useState(null);
+  const [mentorsStudyId, setMentorsStudyId] = useState(null);
+  const [linkStudyId, setLinkStudyId] = useState(null);
+  const [creatingStudy, setCreatingStudy] = useState(false);
 
-  const studies = myclass?.studies || [];
+  const [search, setSearch] = useState("");
+
+  // `?students=id,id` (from the dashboard's study chip, or the student picker
+  // below) keeps only studies those students author or collaborate on.
+  // Read from the router, not the `query` prop: that comes from
+  // getInitialProps, which a shallow URL update does not re-run.
+  const rawStudents = router.query?.students;
+  const studentsParam = Array.isArray(rawStudents)
+    ? rawStudents.join(",")
+    : typeof rawStudents === "string"
+    ? rawStudents
+    : "";
+  const studentFilter = useMemo(
+    () => (studentsParam ? studentsParam.split(",").filter(Boolean) : NO_IDS),
+    [studentsParam]
+  );
+  const setStudentFilter = useCallback(
+    (next) => {
+      const { students, ...rest } = router.query;
+      const ids = [...new Set(next)];
+      router.replace(
+        {
+          pathname: router.pathname,
+          query: ids.length ? { ...rest, students: ids.join(",") } : rest,
+        },
+        undefined,
+        { shallow: true }
+      );
+    },
+    [router]
+  );
+
+  const classStudents = myclass?.students || NO_STUDENTS;
+  const studentName = useCallback(
+    (person) =>
+      person?.username ||
+      [person?.firstName, person?.lastName].filter(Boolean).join(" ") ||
+      person?.id,
+    []
+  );
+  const studentOptions = useMemo(
+    () =>
+      [...classStudents]
+        .sort((a, b) => studentName(a).localeCompare(studentName(b)))
+        .map((person) => ({
+          value: person.id,
+          label: studentName(person),
+          searchText: [
+            person.username,
+            person.firstName,
+            person.lastName,
+          ]
+            .filter(Boolean)
+            .join(" "),
+        })),
+    [classStudents, studentName]
+  );
+  const studentById = useMemo(
+    () => new Map(classStudents.map((person) => [person.id, person])),
+    [classStudents]
+  );
+
+  const { projects, projectsByStudyId, participationByStudyId, mentorIds } =
+    useClassStudyProjects(myclass, { skip: readOnly });
+  // Students change their studies' status from their own screens.
+  useRefetchOnFocus(
+    ["GET_CLASS", "CLASS_DASHBOARD_PROJECTS_QUERY", "CLASS_DASHBOARD_STUDIES_QUERY"],
+    { skip: readOnly }
+  );
+  const { staff } = useClassTeachingStaff(myclass, { skip: readOnly });
+
+  // Study collaborators shown in the Mentors column instead of Collaborators:
+  // the teaching team and any mentor of the class's projects and studies.
+  const mentorSet = useMemo(
+    () =>
+      readOnly
+        ? NO_MENTORS
+        : new Set([...mentorIds, ...staff.map((p) => p.id)]),
+    [readOnly, mentorIds, staff]
+  );
+
+  // Submit/finish/reopen/participation, on the study and every board linked
+  // to it (keystone/lib/studyDataCollection.js).
+  const [setDataCollection] = useMutation(SET_STUDY_DATA_COLLECTION, {
+    refetchQueries: [...studyRefetchQueries(myclass), ...DATA_COLLECTION_REFETCH],
+  });
+  // Finishing (with a ticked box) and reopening are confirmed in the shared
+  // dialog, which lists who the change affects; native confirm() is blocked
+  // in some browsers.
+  const [dialogFor, setDialogFor] = useState(null);
+  const runDataCollection = useCallback(
+    async (study, action, variables = {}) => {
+      if (action === "FINISH" || action === "REOPEN") {
+        setDialogFor({ study, mode: action });
+        return;
+      }
+      try {
+        await setDataCollection({
+          variables: { studyId: study.id, action, ...variables },
+        });
+      } catch (err) {
+        alert(err?.message);
+      }
+    },
+    [setDataCollection, t]
+  );
+
+  // No project board template → students have no class projects to link,
+  // so the Project column would always be empty.
+  const hasProjectTemplate = getClassTemplateBoards(myclass).length > 0;
+
+  const studies = myclass?.studies || NO_STUDIES;
   const ownedStudies =
     readOnly && user?.id
       ? filterOwnedClassItems(studies, user.id)
       : [];
 
-  const getCollaborators = (study) => {
-    const collaboratorMap = new Map();
-    [study?.author, ...(study?.collaborators || [])].forEach((profile) => {
-      const key = profile?.id || profile?.username;
-      if (key && profile?.username) {
-        collaboratorMap.set(key, profile.username);
-      }
+  const classFollows = classFollowsDataCollection(myclass);
+  const rows = useMemo(() => {
+    const withProjects = studies.map((study) => {
+      const linkedProjects = projectsByStudyId.get(study.id) || [];
+      const studyStatus = studyStatusOf(study, linkedProjects, { classFollows });
+      return {
+        ...study,
+        linkedProjects,
+        participation: participationByStudyId.get(study.id) || null,
+        studyStatus,
+        statusRank: studyStatus.rank,
+      };
     });
-    return Array.from(collaboratorMap.values()).join(", ");
-  };
+    return readOnly
+      ? withProjects
+      : withProjects.sort((a, b) => a.statusRank - b.statusRank);
+  }, [studies, projectsByStudyId, participationByStudyId, readOnly, classFollows]);
 
-  const StudyPageRenderer = (params) => {
-    const study = params?.data;
-    if (!study?.slug) return null;
-    return (
-      <LinkButton
-        href={`/studies/${study.slug}`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t("studies.studyPage")}
-      </LinkButton>
+  // The milestone card's stage chips filter the table (one stage at a time).
+  // Remembered per class in a cookie; read after mount to keep SSR in sync.
+  const [stageFilter, setStageFilterState] = useState(null);
+  useEffect(() => {
+    const saved = readClassTableOption(myclass?.id, "studies", "stageFilter");
+    setStageFilterState(STAGE_FILTERS.includes(saved) ? saved : null);
+  }, [myclass?.id]);
+  const setStageFilter = useCallback(
+    (next) => {
+      setStageFilterState(next);
+      writeClassTableOption(myclass?.id, "studies", "stageFilter", next);
+    },
+    [myclass?.id]
+  );
+
+  const stageCounts = useMemo(() => {
+    const counts = { DESIGNING: 0, COLLECTING: 0, FINISHED: 0 };
+    rows.forEach((row) => {
+      const stage = row.studyStatus?.stage;
+      if (stage in counts) counts[stage] += 1;
+    });
+    return counts;
+  }, [rows]);
+  const visibleRows = useMemo(() => {
+    const filteredIds = new Set(studentFilter);
+    return rows.filter(
+      (row) =>
+        (!stageFilter || row.studyStatus?.stage === stageFilter) &&
+        (!filteredIds.size ||
+          [row.author, ...(row.collaborators || [])].some((person) =>
+            filteredIds.has(person?.id)
+          ))
     );
-  };
+  }, [rows, stageFilter, studentFilter]);
 
-  const StudyBuilderRenderer = (params) => {
-    const study = params?.data;
-    if (!study?.id) return null;
-    return (
-      <LinkButton
-        href={`/builder/studies/?selector=${study.id}`}
-        target="_blank"
-        rel="noreferrer"
-      >
-        {t("studies.studyBuilder")}
-      </LinkButton>
-    );
-  };
+  // The author and collaborators, without the mentors (their own column).
+  const getCollaborators = useCallback(
+    (study) => {
+      const collaboratorMap = new Map();
+      [study?.author, ...(study?.collaborators || [])].forEach((profile) => {
+        const key = profile?.id || profile?.username;
+        const isMentor =
+          profile?.id !== study?.author?.id && mentorSet.has(profile?.id);
+        if (key && profile?.username && !isMentor) {
+          collaboratorMap.set(key, profile.username);
+        }
+      });
+      return Array.from(collaboratorMap.values()).join(", ");
+    },
+    [mentorSet]
+  );
 
-  const columnDefs = [
+  const getMentors = useCallback(
+    (study) =>
+      [
+        ...new Set(
+          (study?.collaborators || [])
+            .filter(
+              (p) => p?.id !== study?.author?.id && mentorSet.has(p?.id)
+            )
+            .map((p) => p.username)
+            .filter(Boolean)
+        ),
+      ].join(", "),
+    [mentorSet]
+  );
+
+  const openLinkProject = useCallback((study) => setLinkStudyId(study.id), []);
+
+  const columnDefs = useMemo(() => [
     {
       field: "title",
       headerName: t("studies.studyTitle"),
       filter: "agTextColumnFilter",
       sortable: true,
-      flex: 2,
+      initialFlex: 2,
       minWidth: 180,
       wrapText: true,
       autoHeight: true,
-      cellStyle: {
-        whiteSpace: "normal",
-        lineHeight: "1.5",
-        display: "flex",
-        alignItems: "center",
-        wordBreak: "break-word",
-      },
+      cellStyle: WRAP_CELL,
     },
+    ...(!readOnly
+      ? [
+          {
+            colId: "status",
+            headerName: t("studies.status.header", {}, { default: "Status" }),
+            valueGetter: (params) => params?.data?.statusRank ?? 99,
+            cellRenderer: StatusCell,
+            cellRendererParams: { onDataCollection: runDataCollection },
+            filter: false,
+            sortable: true,
+            initialFlex: 0,
+            minWidth: 230,
+            autoHeight: true,
+            cellStyle: { display: "flex", alignItems: "center" },
+          },
+        ]
+      : []),
+    ...(!readOnly && hasProjectTemplate
+      ? [
+          {
+            colId: "project",
+            headerName: t("studies.projectColumn", {}, { default: "Project" }),
+            valueGetter: (params) =>
+              (params?.data?.linkedProjects || [])
+                .map((p) => p.title)
+                .join(", "),
+            cellRenderer: ProjectCell,
+            filter: "agTextColumnFilter",
+            sortable: true,
+            initialFlex: 1,
+            minWidth: 180,
+            autoHeight: true,
+            cellStyle: {
+              display: "flex",
+              alignItems: "center",
+              overflow: "hidden",
+            },
+          },
+        ]
+      : []),
     {
       field: "collaborators",
       headerName: t("studies.collaborators"),
       valueGetter: (params) => getCollaborators(params?.data),
       filter: "agTextColumnFilter",
       sortable: true,
-      flex: 1,
+      initialFlex: 1,
       minWidth: 160,
       wrapText: true,
       autoHeight: true,
-      cellStyle: {
-        whiteSpace: "normal",
-        lineHeight: "1.5",
-        display: "flex",
-        alignItems: "center",
-        wordBreak: "break-word",
-      },
+      onCellClicked: (params) => setCollaboratorsStudyId(params?.data?.id),
+      tooltipValueGetter: () =>
+        readOnly
+          ? t("studies.viewCollaborators", {}, { default: "View collaborators" })
+          : t("studies.manageCollaborators", {}, {
+              default: "Manage collaborators",
+            }),
+      cellClass: "classTabClickableCell",
+      cellStyle: CLICKABLE_CELL,
     },
+    ...(!readOnly
+      ? [
+          {
+            colId: "mentors",
+            headerName: t("studies.mentorsColumn", {}, { default: "Mentors" }),
+            valueGetter: (params) =>
+              getMentors(params?.data) ||
+              t("studies.addMentors", {}, { default: "Add mentors" }),
+            filter: "agTextColumnFilter",
+            sortable: true,
+            initialFlex: 1,
+            minWidth: 160,
+            wrapText: true,
+            autoHeight: true,
+            onCellClicked: (params) => setMentorsStudyId(params?.data?.id),
+            tooltipValueGetter: () =>
+              t("studies.manageMentors", {}, { default: "Manage mentors" }),
+            cellClass: "classTabClickableCell",
+            cellStyle: CLICKABLE_CELL,
+          },
+        ]
+      : []),
     {
       field: "participants",
       headerName: t("studies.participants"),
-      valueGetter: (params) => params?.data?.participants?.length ?? 0,
+      ...(readOnly
+        ? {
+            valueGetter: (params) => params?.data?.participantsCount ?? 0,
+            minWidth: 120,
+            maxWidth: 140,
+          }
+        : {
+            // Sorts and filters on "in data" (real participants with a
+            // ticked finished block), then on real participants.
+            valueGetter: (params) =>
+              params?.data?.participation?.includedReal ??
+              params?.data?.participation?.real ??
+              params?.data?.participantsCount ??
+              0,
+            comparator: (a, b, nodeA, nodeB) =>
+              a - b ||
+              (nodeA?.data?.participation?.real ?? 0) -
+                (nodeB?.data?.participation?.real ?? 0),
+            cellRenderer: ParticipantsCell,
+            headerTooltip: t("studies.participation.headerHint", {}, {
+              default:
+                "In data: real participants with at least one finished block ticked for inclusion on the Collect page. Real participants took part while the study was collecting data and are not on the study team. Test participants are the team trying the study, or runs before data collection. Hover a count for details.",
+            }),
+            minWidth: 200,
+            maxWidth: 240,
+            cellStyle: { display: "flex", alignItems: "center" },
+          }),
       filter: "agNumberColumnFilter",
       sortable: true,
-      flex: 0,
-      minWidth: 120,
-      maxWidth: 140,
+      initialFlex: 0,
     },
     {
       field: "createdAt",
@@ -142,80 +426,183 @@ export default function Studies({ myclass, user, readOnly = false }) {
         params.value ? moment(params.value).format("MMMM D, YYYY") : "",
       filter: "agDateColumnFilter",
       sortable: true,
-      flex: 1,
+      initialFlex: 1,
       minWidth: 150,
     },
     {
       field: "studyPage",
       headerName: t("studies.studyPage"),
-      cellRenderer: StudyPageRenderer,
+      cellRenderer: ParticipantLinkCell,
       filter: false,
       sortable: false,
-      flex: 0,
-      minWidth: 130,
-      maxWidth: 150,
-      cellStyle: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      },
+      initialFlex: 0,
+      minWidth: 150,
+      maxWidth: 170,
+      autoHeight: true,
+      cellStyle: CENTER_CELL,
     },
     ...(!readOnly
       ? [
           {
             field: "studyBuilder",
             headerName: t("studies.studyBuilder"),
-            cellRenderer: StudyBuilderRenderer,
+            cellRenderer: StudyBuilderCell,
             filter: false,
             sortable: false,
-            flex: 0,
-            minWidth: 140,
-            maxWidth: 160,
-            cellStyle: {
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+            initialFlex: 0,
+            minWidth: 180,
+            maxWidth: 200,
+            autoHeight: true,
+            cellStyle: CENTER_CELL,
+          },
+          {
+            colId: "actions",
+            headerName: "",
+            cellRenderer: StudyActionsCell,
+            cellRendererParams: {
+              onLinkProject: openLinkProject,
+              onDataCollection: runDataCollection,
             },
+            filter: false,
+            sortable: false,
+            resizable: false,
+            initialFlex: 0,
+            initialWidth: 64,
+            minWidth: 64,
+            maxWidth: 64,
+            autoHeight: true,
+            cellStyle: CENTER_CELL,
           },
         ]
       : []),
-  ];
+  ], [
+    t,
+    readOnly,
+    hasProjectTemplate,
+    getCollaborators,
+    getMentors,
+    openLinkProject,
+    runDataCollection,
+  ]);
 
   return (
     <div className="classTabPage studies">
       <section className="classTabSection">
-        <div className="classTabSectionHeader">
-          <h3>{t("main.studies", {}, { default: "Studies" })}</h3>
-          <p>
-            {t(
-              "studies.listDescription",
-              { count: studies.length },
-              {
-                default:
-                  "{{count}} studies created by students in this class.",
+        <div className="studiesTabTop">
+          <div className="studiesTabIntro">
+            <div className="classTabSectionHeader">
+              <h3>{t("main.studies", {}, { default: "Studies" })}</h3>
+              <p>
+                {t(
+                  "studies.listDescription",
+                  { count: studies.length },
+                  {
+                    default:
+                      "{{count}} studies created by students in this class.",
+                  }
+                )}
+              </p>
+            </div>
+            <OwnedItemsShowcase
+              items={ownedStudies}
+              userId={user?.id}
+              title={t("studies.yourStudies", {}, { default: "Your studies" })}
+              description={t(
+                "studies.yourStudiesDescription",
+                { count: ownedStudies.length },
+                {
+                  default:
+                    "{{count}} studies in this class that you authored or collaborate on.",
+                }
+              )}
+              getHref={(study) =>
+                study?.id ? `/builder/studies/?selector=${study.id}` : null
               }
-            )}
-          </p>
+              actionLabel={t("studies.openInBuilder", {}, {
+                default: "Open in builder",
+              })}
+            />
+            {studies.length > 0 || !readOnly ? (
+              <div className="classTabActionBar">
+                {!readOnly ? (
+                  <Button
+                    variant="filled"
+                    leadingIcon={<AddIcon />}
+                    onClick={() => setCreatingStudy(true)}
+                  >
+                    {t("studies.newStudy.button", {}, { default: "New study" })}
+                  </Button>
+                ) : null}
+                {studies.length > 0 ? (
+                  <div style={{ flex: "1 1 280px", maxWidth: 480, minWidth: 0 }}>
+                    <Input
+                      value={search}
+                      onChange={setSearch}
+                      placeholder={t("studies.searchStudies", {}, {
+                        default: "Search studies, projects or people",
+                      })}
+                      aria-label={t("studies.searchStudies", {}, {
+                        default: "Search studies, projects or people",
+                      })}
+                    />
+                  </div>
+                ) : null}
+                {studies.length > 0 && !readOnly && studentOptions.length ? (
+                  <DropdownSelect
+                    multiple
+                    fitContent
+                    placeholderOnly
+                    options={studentOptions}
+                    value={studentFilter}
+                    onChange={setStudentFilter}
+                    placeholder={t("studies.studentFilter.placeholder", {}, {
+                      default: "Filter by student",
+                    })}
+                    ariaLabel={t("studies.studentFilter.placeholder", {}, {
+                      default: "Filter by student",
+                    })}
+                    searchPlaceholder={t("studies.studentFilter.search", {}, {
+                      default: "Search students",
+                    })}
+                  />
+                ) : null}
+              </div>
+            ) : null}
+            {studentFilter.length ? (
+              <div className="studiesStudentFilters">
+                {studentFilter.map((id) => {
+                  const name = studentName(studentById.get(id) || { id });
+                  return (
+                    <Chip
+                      key={id}
+                      label={name}
+                      selected
+                      ariaLabel={t("studies.studentFilter.remove", { name }, {
+                        default: "Remove filter: {{name}}",
+                      })}
+                      onClose={() =>
+                        setStudentFilter(studentFilter.filter((x) => x !== id))
+                      }
+                    />
+                  );
+                })}
+                {studentFilter.length > 1 ? (
+                  <Button variant="text" onClick={() => setStudentFilter([])}>
+                    {t("studies.studentFilter.clear", {}, { default: "Clear" })}
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+          {!readOnly ? (
+            <DataCollectionMilestoneCard
+              myclass={myclass}
+              counts={stageCounts}
+              stageFilter={stageFilter}
+              onStageFilter={setStageFilter}
+            />
+          ) : null}
         </div>
-        <OwnedItemsShowcase
-          items={ownedStudies}
-          userId={user?.id}
-          title={t("studies.yourStudies", {}, { default: "Your studies" })}
-          description={t(
-            "studies.yourStudiesDescription",
-            { count: ownedStudies.length },
-            {
-              default:
-                "{{count}} studies in this class that you authored or collaborate on.",
-            }
-          )}
-          getHref={(study) =>
-            study?.id ? `/builder/studies/?selector=${study.id}` : null
-          }
-          actionLabel={t("studies.openInBuilder", {}, {
-            default: "Open in builder",
-          })}
-        />
         {studies.length === 0 ? (
           <div className="classTabEmpty">
             <div>{t("studies.noStudiesYet")}</div>
@@ -223,18 +610,63 @@ export default function Studies({ myclass, user, readOnly = false }) {
         ) : (
           <div className="classTabTable ag-theme-quartz">
             <AgGridReact
-              rowData={studies}
+              domLayout="autoHeight"
+              rowData={visibleRows}
               columnDefs={columnDefs}
               getRowId={(params) => params.data?.id}
+              quickFilterText={search}
               pagination
-              paginationPageSize={20}
               paginationPageSizeSelector={[10, 20, 50, 100]}
-              autoSizeStrategy={{ type: "fitGridWidth", defaultMinWidth: 100 }}
               defaultColDef={{ resizable: true, sortable: true, filter: true }}
+              {...tablePrefs}
             />
           </div>
         )}
       </section>
+      {collaboratorsStudyId && (
+        <StudyCollaboratorsModal
+          study={studies.find((s) => s?.id === collaboratorsStudyId)}
+          classId={myclass?.id}
+          readOnly={readOnly}
+          mentorSet={mentorSet}
+          onClose={() => setCollaboratorsStudyId(null)}
+        />
+      )}
+      {mentorsStudyId && (
+        <StudyMentorsModal
+          study={studies.find((s) => s?.id === mentorsStudyId)}
+          staff={staff}
+          mentorSet={mentorSet}
+          onClose={() => setMentorsStudyId(null)}
+        />
+      )}
+      {linkStudyId && (
+        <StudyBoardLinksModal
+          open
+          onClose={() => setLinkStudyId(null)}
+          user={user}
+          studyId={linkStudyId}
+          refetchQueries={studyRefetchQueries(myclass)}
+        />
+      )}
+      {dialogFor && (
+        <StudyDataCollectionDialog
+          studyId={dialogFor.study.id}
+          studyTitle={dialogFor.study.title}
+          mode={dialogFor.mode}
+          userId={user?.id}
+          onClose={() => setDialogFor(null)}
+        />
+      )}
+      {creatingStudy && (
+        <NewStudyModal
+          myclass={myclass}
+          projects={projects}
+          mentorIds={mentorIds}
+          onClose={() => setCreatingStudy(false)}
+          onCreated={(title) => setSearch(title)}
+        />
+      )}
     </div>
   );
 }

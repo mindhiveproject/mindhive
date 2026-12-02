@@ -8,6 +8,12 @@ import {
 } from "@keystone-6/core/fields";
 import { rules, isSignedIn, permissions } from "../access";
 import { sendNotificationEmail } from "../lib/mail";
+import {
+  archiveAppointmentRequestUpdates,
+  notifyAppointmentRequestUpdates,
+  notifyAppointmentScheduledUpdates,
+} from "../lib/appointmentRequestNotifications";
+import { isOpportunityStakeholder, getOpportunityStakeholderIds } from "../lib/opportunityStakeholders";
 
 const frontendUrl = () =>
   (process.env.NODE_ENV === "development"
@@ -26,6 +32,8 @@ function displayName(p: { firstName?: string; lastName?: string; username?: stri
 export const REVIEW_NOTE_KIND = {
   REVIEWER_COMMENT: "reviewer_comment",
   SPONSOR_REPLY: "sponsor_reply",
+  APPOINTMENT_REQUEST: "appointment_request",
+  APPOINTMENT_SCHEDULED: "appointment_scheduled",
 } as const;
 
 export type ReviewNoteKind =
@@ -62,7 +70,7 @@ async function getPairActors(
         id
         creator { id }
         admins { id }
-        classes { id creator { id } }
+        classes { id creator { id } teachingTeam { id } mentors { id } }
       }
     `,
   });
@@ -70,11 +78,11 @@ async function getPairActors(
 
   const opportunity = await context.sudo().query.Opportunity.findOne({
     where: { id: opportunityId },
-    query: `id mentor { id }`,
+    query: `id sponsorIsMentor mentor { id } sponsors { id } mentors { id }`,
   });
   if (!opportunity) return null;
 
-  const isMentor = opportunity.mentor?.id === userId;
+  const isMentor = isOpportunityStakeholder(opportunity, userId);
   const isReviewerSide =
     round.createdBy?.id === userId ||
     (round.reviewers || []).some((r: { id: string }) => r.id === userId) ||
@@ -83,7 +91,14 @@ async function getPairActors(
       (admin: { id: string }) => admin.id === userId
     ) ||
     (round.classNetwork?.classes || []).some(
-      (c: { creator?: { id: string } }) => c.creator?.id === userId
+      (c: {
+        creator?: { id: string };
+        teachingTeam?: { id: string }[];
+        mentors?: { id: string }[];
+      }) =>
+        c.creator?.id === userId ||
+        (c.teachingTeam || []).some((m) => m.id === userId) ||
+        (c.mentors || []).some((m) => m.id === userId)
     );
 
   return { isMentor, isReviewerSide };
@@ -107,6 +122,12 @@ async function canCreateReviewNoteForPair(
   if (kind === REVIEW_NOTE_KIND.SPONSOR_REPLY) {
     return actors.isMentor;
   }
+  if (
+    kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED ||
+    kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST
+  ) {
+    return actors.isMentor || actors.isReviewerSide;
+  }
   // reviewer_comment (default): teachers/reviewers/admins — not the mentor alone
   return actors.isReviewerSide;
 }
@@ -116,9 +137,11 @@ async function canCreateReviewNoteForPair(
 // reviewing the same opportunity in a different round produces a separate
 // conversation.
 //
-// Kinds (v1):
+// Kinds:
 // - reviewer_comment: teacher/reviewer feedback (default; existing notes)
 // - sponsor_reply: mentor response in the same thread
+// - appointment_request: either side requested a meeting (form seed or messages)
+// - appointment_scheduled: either side marked the meeting request as scheduled
 //
 // Visibility: the author, any reviewer on the same round, the round
 // creator, class-network/class teachers, the opportunity's mentor, and
@@ -153,6 +176,14 @@ export const OpportunityReviewNote = list({
         {
           label: "Sponsor reply",
           value: REVIEW_NOTE_KIND.SPONSOR_REPLY,
+        },
+        {
+          label: "Appointment request",
+          value: REVIEW_NOTE_KIND.APPOINTMENT_REQUEST,
+        },
+        {
+          label: "Appointment scheduled",
+          value: REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED,
         },
       ],
       defaultValue: REVIEW_NOTE_KIND.REVIEWER_COMMENT,
@@ -267,7 +298,9 @@ export const OpportunityReviewNote = list({
       }
       if (
         kind !== REVIEW_NOTE_KIND.REVIEWER_COMMENT &&
-        kind !== REVIEW_NOTE_KIND.SPONSOR_REPLY
+        kind !== REVIEW_NOTE_KIND.SPONSOR_REPLY &&
+        kind !== REVIEW_NOTE_KIND.APPOINTMENT_REQUEST &&
+        kind !== REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED
       ) {
         addValidationError("Invalid review note kind.");
         return;
@@ -285,6 +318,14 @@ export const OpportunityReviewNote = list({
           addValidationError(
             "Only the opportunity sponsor can post a reply in this thread."
           );
+        } else if (kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED) {
+          addValidationError(
+            "Only the sponsor or reviewers for this matching round can mark an appointment as scheduled."
+          );
+        } else if (kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST) {
+          addValidationError(
+            "Only the sponsor or reviewers for this matching round can request a meeting."
+          );
         } else {
           addValidationError(
             "You are not allowed to leave a review note on this opportunity for this round."
@@ -297,6 +338,86 @@ export const OpportunityReviewNote = list({
     },
     async afterOperation({ operation, item, context }) {
       if (operation !== "create" || !item) return;
+
+      const isAppointmentRequest =
+        item.kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST;
+      const isAppointmentScheduled =
+        item.kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED;
+
+      if (isAppointmentRequest || isAppointmentScheduled) {
+        try {
+          const note = await context.sudo().query.OpportunityReviewNote.findOne({
+            where: { id: String(item.id) },
+            query: `
+              id
+              payload
+              author { id firstName lastName username }
+              opportunity {
+                id
+                title
+                requestsAppointment
+                sponsorIsMentor
+                mentor { id email firstName lastName username }
+                sponsors { id email firstName lastName username }
+                mentors { id email firstName lastName username }
+                classNetworks { id publicId }
+                rounds {
+                  id
+                  classNetwork { id publicId }
+                }
+              }
+            `,
+          });
+          const opportunity = note?.opportunity;
+          const opportunityId = opportunity?.id;
+          if (!opportunityId) return;
+
+          const wantRequested = isAppointmentRequest;
+          const currentlyRequested = Boolean(opportunity.requestsAppointment);
+          if (currentlyRequested !== wantRequested) {
+            await context.sudo().db.Opportunity.updateOne({
+              where: { id: String(opportunityId) },
+              data: { requestsAppointment: wantRequested },
+            });
+          }
+
+          const payload =
+            note.payload && typeof note.payload === "object"
+              ? note.payload
+              : item.payload && typeof item.payload === "object"
+                ? item.payload
+                : null;
+          const seededFromForm = payload?.source === "form";
+
+          if (isAppointmentRequest && !seededFromForm) {
+            await notifyAppointmentRequestUpdates(
+              context,
+              {
+                ...opportunity,
+                requestsAppointment: true,
+              },
+              { author: note.author }
+            );
+          }
+          if (isAppointmentScheduled) {
+            await archiveAppointmentRequestUpdates(
+              context,
+              String(opportunityId)
+            );
+            await notifyAppointmentScheduledUpdates(context, opportunity, {
+              author: note.author,
+            });
+          }
+        } catch (e) {
+          // eslint-disable-next-line no-console
+          console.error(
+            "OpportunityReviewNote appointment flag update failed:",
+            e
+          );
+        }
+        return;
+      }
+
       if (item.kind !== REVIEW_NOTE_KIND.SPONSOR_REPLY) return;
 
       try {
@@ -306,7 +427,14 @@ export const OpportunityReviewNote = list({
             id
             body
             author { id firstName lastName username }
-            opportunity { id title mentor { id } }
+            opportunity {
+              id
+              title
+              sponsorIsMentor
+              mentor { id }
+              sponsors { id }
+              mentors { id }
+            }
             round {
               id
               title
@@ -317,7 +445,7 @@ export const OpportunityReviewNote = list({
         });
         if (!note?.round || !note?.opportunity) return;
 
-        const mentorId = note.opportunity.mentor?.id;
+        const stakeholderIds = getOpportunityStakeholderIds(note.opportunity);
         const authorName = displayName(note.author);
         const title = note.opportunity.title || "Capstone proposal";
         const link =
@@ -335,7 +463,7 @@ export const OpportunityReviewNote = list({
 
         for (const recipient of recipients) {
           if (!recipient?.email) continue;
-          if (recipient.id === mentorId) continue;
+          if (stakeholderIds.includes(recipient.id)) continue;
           if (seen.has(recipient.id)) continue;
           seen.add(recipient.id);
 

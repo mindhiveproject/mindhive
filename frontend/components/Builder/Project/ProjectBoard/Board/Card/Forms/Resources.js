@@ -1,9 +1,10 @@
 import { useQuery } from "@apollo/client";
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../../lib/safeHtml";
 import useTranslation from "next-translate/useTranslation";
 
 import { GET_PUBLIC_AND_PROJECT_RESOURCES } from "../../../../../../Queries/Resource";
 import { getPrimaryTemplateBoardId } from "../../../../../../lib/classTemplateBoards";
+import { stripHtml } from "../../../../../../Proposal/Card/Forms/utils";
 
 import { Dropdown, Icon } from "semantic-ui-react";
 
@@ -46,7 +47,7 @@ export default function Resources({ proposal, selectedResources }) {
               <div className="resourceBlockPreview">
                 <div className="titleIcons">
                   <div>
-                    <h2>{resource?.title}</h2>
+                    <h2>{stripHtml(resource?.title)}</h2>
                   </div>
                   <div>
                     <a
@@ -59,7 +60,7 @@ export default function Resources({ proposal, selectedResources }) {
                   </div>
                 </div>
                 {/* <div>
-                  {ReactHtmlParser(truncateHtml(resource?.content?.main))}
+                  {parseSafeHtml(truncateHtml(resource?.content?.main))}
                 </div> */}
               </div>
             ))}

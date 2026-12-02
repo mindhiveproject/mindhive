@@ -1,4 +1,5 @@
 import { list } from "@keystone-6/core";
+const { uniqueSlug } = require("../lib/uniqueSlug");
 import {
   text,
   relationship,
@@ -9,15 +10,17 @@ import {
   checkbox,
   json,
 } from "@keystone-6/core/fields";
-import slugify from "slugify";
+
+import { signedInWrites, authorOrCollaboratorFilter, authorFilter } from "../access";
 
 export const Template = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
+    // Anyone may read (participants need studies/tasks); changes need a
+    // signed-in owner.
+    operation: signedInWrites,
+    filter: {
+      update: authorOrCollaboratorFilter,
+      delete: authorFilter,
     },
   },
   fields: {
@@ -29,23 +32,7 @@ export const Template = list({
           if (operation === "create") {
             const { title } = inputData;
             if (title) {
-              let slug = slugify(title, {
-                remove: /[*+~.()'"!:@]/g, // remove characters that match regex
-                lower: true, // convert to lower case
-                strict: true, // strip special characters except replacement
-              });
-              const items = await context.query.Template.findMany({
-                where: { slug: { startsWith: slug } },
-                query: "id slug",
-              });
-              if (items.length) {
-                const re = new RegExp(`${slug}-*\\d*$`);
-                const slugs = items.filter((item) => item.slug.match(re));
-                if (slugs.length) {
-                  slug = `${slug}-${slugs.length}`;
-                }
-              }
-              return slug;
+              return uniqueSlug(context, "Template", title);
             }
           } else {
             return inputData.slug;
@@ -72,6 +59,9 @@ export const Template = list({
       many: true,
     }),
     parameters: json(),
+    docs: json(),
+    version: text({ defaultValue: "1" }),
+    published: checkbox({ defaultValue: false }),
     fileAddress: text(),
     scriptAddress: text(),
     style: text(),

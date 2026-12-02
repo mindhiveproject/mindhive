@@ -11,7 +11,31 @@ import { loader } from "@monaco-editor/react";
 const MONACO_VS_PATH = "/monaco-editor/vs";
 
 if (typeof window !== "undefined") {
-  loader.config({ paths: { vs: MONACO_VS_PATH } });
+  // Absolute, not root-relative: Monaco boots language workers from a Blob and
+  // inlines this path as the worker's `MonacoEnvironment.baseUrl` as-is. A blob:
+  // URL has an opaque path, so a worker-side `fetch("/monaco-editor/vs/...")`
+  // has nothing to resolve against and throws "is not a valid URL" (Firefox).
+  loader.config({
+    paths: { vs: `${window.location.origin}${MONACO_VS_PATH}` },
+  });
+
+  // Safari only: Monaco's clipboard service hands `navigator.clipboard.write` a
+  // pending promise on every click and keydown, then cancels the previous one.
+  // Nothing catches that rejection, so it surfaces as an unhandled "Canceled"
+  // that means nothing — and Next's dev overlay shows it as a crash. The listener
+  // lives at module level because Monaco's own outlives the editor. Capture, so
+  // it runs ahead of the overlay's listener, which ignores `preventDefault`.
+  window.addEventListener(
+    "unhandledrejection",
+    (event) => {
+      const { reason } = event;
+      if (reason?.name !== "Canceled") return;
+      if (!reason.stack?.includes(MONACO_VS_PATH)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    },
+    { capture: true },
+  );
 }
 
 const DATA_JOURNAL_MONACO_THEME = "mindhiveDataJournal";
@@ -104,8 +128,24 @@ export default function MonacoPythonEditor({
   height = 320,
   className,
   readOnly = false,
+  // The visual builder edits p5 sketches through this same editor — the loader
+  // config, self-hosted assets and theme are all worth sharing. It writes
+  // JavaScript in a full-height pane, so language and editor options differ.
+  language = "python",
+  options: optionOverrides,
+  // Leave `value` undefined and bind the editor here for a collaborative file:
+  // a controlled value lagging a keystroke behind would overwrite it.
+  onMount,
 }) {
   const beforeMount = useCallback((monaco) => {
+    // Monaco's AMD loader leaves a global `define` with `define.amd` set, so
+    // every UMD script the page injects afterwards registers itself with it.
+    // MediaPipe's wasm glue (yq-data's camera receivers) is one, injected each
+    // time a visual starts its sources; the second injection trips "Can only
+    // have one anonymous define call per script file". Monaco's own modules
+    // call `define` directly and never read `.amd`, so hiding it is safe.
+    if (window.define?.amd) delete window.define.amd;
+
     monaco.editor.defineTheme(DATA_JOURNAL_MONACO_THEME, {
       base: "vs",
       inherit: true,
@@ -131,21 +171,29 @@ export default function MonacoPythonEditor({
     });
   }, []);
 
-  const options = useMemo(() => ({ ...baseEditorOptions }), []);
+  // `readOnly` is a Monaco editor option, not an `<Editor>` prop — passing it
+  // through as a prop silently does nothing.
+  const options = useMemo(
+    () => ({ ...baseEditorOptions, readOnly, ...optionOverrides }),
+    [readOnly, optionOverrides],
+  );
 
   return (
-    <div className="data-journal-monaco-root">
+    // Monaco sizes itself from the `height` prop, but it hands that to a
+    // `<section>` inside here — so a percentage height only resolves if this
+    // wrapper carries the height too, otherwise the editor lays out at zero.
+    <div className="data-journal-monaco-root" style={{ height }}>
       <Editor
         className={className}
         height={height}
         width="100%"
-        defaultLanguage="python"
+        language={language}
         theme={DATA_JOURNAL_MONACO_THEME}
         value={value}
         onChange={onChange}
         options={options}
-        readOnly={readOnly}
         beforeMount={beforeMount}
+        onMount={onMount}
         loading={monacoInitLoadingPlaceholder(height)}
       />
     </div>

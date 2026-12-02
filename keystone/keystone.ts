@@ -11,6 +11,8 @@ import { config } from "@keystone-6/core";
 import depthLimit from "graphql-depth-limit";
 
 import { extendGraphqlSchema } from "./mutations/index";
+import { slowOperationLogger, attachPrismaTiming } from "./lib/slowOperationLogger";
+import { trackRequestScope } from "./lib/requestScope";
 
 // to keep this file tidy, we define our schema in a different file
 import { lists } from "./schema";
@@ -33,7 +35,7 @@ process.on("unhandledRejection", (reason: any) => {
 // authentication is configured separately here too, but you might move this elsewhere
 // when you write your list-level access control functions, as they typically rely on session data
 import { withAuth, session } from "./auth";
-import { permissions } from "./access";
+import { permissions, attachAccessCacheInvalidation } from "./access";
 
 const baseUrl =
   process.env.NODE_ENV === "development"
@@ -51,10 +53,35 @@ const mhFrontendURL =
     ? process.env.FRONTEND_URL_DEV
     : process.env.FRONTEND_URL;
 
+// Local storage in Keystone 6 uses fs.writeFile / createWriteStream and does
+// NOT create parent directories. Ensure every storagePath exists at boot so the
+// first upload (e.g. MediaAsset.exportDocument → media-library-exports) does
+// not fail with ENOENT on a fresh deploy.
+const LOCAL_STORAGE_PATHS = [
+  "yq-visuals/yq-images",
+  "yq-visuals/yq-code",
+  "media-library",
+  "media-library-exports",
+  "profile-images",
+  "study-images",
+  "opportunity-covers",
+  "opportunity-videos",
+  "profile-videos",
+  "jspsych-archives",
+  "ticket-screenshots",
+];
+
+for (const storagePath of LOCAL_STORAGE_PATHS) {
+  try {
+    mkdirSync(path.join(process.cwd(), storagePath), { recursive: true });
+  } catch {
+    // ignore — Keystone will surface a clearer error if write still fails
+  }
+}
+
 // Date-partitioned name generator for local file/image storage.
 //
-// Local storage in Keystone 6 uses fs.writeFile directly and does NOT create
-// parent directories, so we mkdirSync(recursive) before returning the path.
+// mkdirSync(recursive) for year/month subdirs before returning the path.
 //
 // Image fields append the detected file extension to whatever the transform
 // returns (so it must NOT include the extension), while File fields use the
@@ -98,6 +125,8 @@ export default withAuth(
       // credentials so the old cookie is gone before iron-session tries to read it.
       // TODO: remove this route after 2026-06-15 (30-day cookie max-age has expired).
       extendExpressApp: (app: any) => {
+        // Per-request scope: access id cache invalidation + [slow-gql] db stats.
+        app.use(trackRequestScope);
         app.get("/api/clear-legacy-session", (_req: any, res: any) => {
           res.setHeader(
             "Set-Cookie",
@@ -108,6 +137,12 @@ export default withAuth(
       },
     },
     db: {
+      // Prisma middleware: clears per-request access caches after membership
+      // writes (access.ts), and times queries for the [slow-db]/[slow-gql] logs.
+      onConnect: async (context: any) => {
+        attachAccessCacheInvalidation(context.prisma);
+        attachPrismaTiming(context.prisma);
+      },
       provider:
         process.env.NODE_ENV === "development" ? "sqlite" : "postgresql",
       url:
@@ -118,8 +153,10 @@ export default withAuth(
     lists,
     extendGraphqlSchema,
     graphql: {
-      // Issue #11: reduced from 100mb. File uploads go through Cloudinary/local
-      // storage routes, not the GraphQL body, so 10mb covers all legitimate queries.
+      // Issue #11: reduced from 100mb. JSON GraphQL bodies stay at 10mb.
+      // Multipart file uploads (opportunity/profile videos) still POST through
+      // /api/graphql; production nginx `client_max_body_size` is 100m — raise
+      // that (not this limit) if those payloads need to grow.
       bodyParser: {
         limit: "10mb",
       },
@@ -127,6 +164,8 @@ export default withAuth(
       apolloConfig: {
         introspection: process.env.NODE_ENV !== "production",
         validationRules: [depthLimit(10)],
+        // Logs operations slower than SLOW_GQL_MS (default 300ms) as [slow-gql].
+        plugins: [slowOperationLogger],
       },
     },
     session,
@@ -148,6 +187,16 @@ export default withAuth(
           path: "/yq-code",
         },
         storagePath: `yq-visuals/yq-code`,
+      },
+      jspsych_archives: {
+        kind: "local",
+        type: "file",
+        generateUrl: (path) => `${assetBaseUrl}/jspsych-archives${path}`,
+        serverRoute: {
+          path: "/jspsych-archives",
+        },
+        storagePath: "jspsych-archives",
+        transformName: makeDatePartitionedName("jspsych-archives", true),
       },
       media_library_images: {
         kind: "local",
@@ -184,6 +233,18 @@ export default withAuth(
           path: "/study-images",
         },
         storagePath: `study-images`,
+      },
+      // Filing-time captures for platform tickets. Its own bucket rather than
+      // media-library because retention differs: a capture of a live class or
+      // board can contain student names and responses, so these are pruned
+      // once the ticket is resolved. See mutations/pruneTicketScreenshots.
+      ticketScreenshots: {
+        kind: "local",
+        type: "image",
+        generateUrl: (path) => `${assetBaseUrl}/ticket-screenshots${path}`,
+        serverRoute: { path: "/ticket-screenshots" },
+        storagePath: "ticket-screenshots",
+        transformName: makeDatePartitionedName("ticket-screenshots", false),
       },
       opportunity_covers: {
         kind: "local",

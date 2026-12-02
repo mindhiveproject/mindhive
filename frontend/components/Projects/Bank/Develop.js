@@ -7,6 +7,8 @@ import { GET_USER_CLASSES, GET_USER_STUDIES } from "../../Queries/User";
 
 import ProjectCard from "./ProjectCard";
 import DropdownSelect from "../../DesignSystem/DropdownSelect";
+import MessageCard from "../../DesignSystem/MessageCard";
+import LoadingIcon from "../../DesignSystem/LoadingIcon";
 
 function containsAny(arr1, arr2) {
   if (!arr1?.length || !arr2?.length) return false;
@@ -29,7 +31,7 @@ export default function DevelopProjectBank({ user }) {
   const isTeacher = user?.permissions?.map((p) => p?.name).includes("TEACHER");
 
   const projectsQuery = isTeacher ? TEACHER_PROJECT_BOARDS : GET_MY_PROJECT_BOARDS;
-  const { data } = useQuery(projectsQuery, {
+  const { data, loading } = useQuery(projectsQuery, {
     variables: { userId: user?.id },
     skip: !user?.id,
   });
@@ -45,6 +47,7 @@ export default function DevelopProjectBank({ user }) {
     const objs = [
       ...(u.studentIn || []),
       ...(u.teacherIn || []),
+      ...(u.teachingTeamIn || []),
       ...(u.mentorIn || []),
     ];
     const byId = new Map();
@@ -172,19 +175,42 @@ export default function DevelopProjectBank({ user }) {
           )}
         </div>
       </div>
-      <div className="cardBoard">
-        {sortedProjects.map((project) => (
-          <ProjectCard
-            key={project?.id}
-            user={user}
-            project={project}
-            url="/builder/projects/"
-            id="id"
-            name="selector"
-            projectsInfo={null}
-          />
-        ))}
-      </div>
+      {loading && !data ? (
+        <MessageCard
+          variant="neutral"
+          message={
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              <LoadingIcon size={20} />
+              {t("developProjects.loading", {}, { default: "Loading your projects…" })}
+            </span>
+          }
+          style={{ marginTop: "24px" }}
+        />
+      ) : sortedProjects.length === 0 ? (
+        <MessageCard
+          variant="neutral"
+          message={t(
+            "developProjects.empty",
+            {},
+            { default: "No projects to show." }
+          )}
+          style={{ marginTop: "24px" }}
+        />
+      ) : (
+        <div className="cardBoard">
+          {sortedProjects.map((project) => (
+            <ProjectCard
+              key={project?.id}
+              user={user}
+              project={project}
+              url="/builder/projects/"
+              id="id"
+              name="selector"
+              projectsInfo={null}
+            />
+          ))}
+        </div>
+      )}
     </>
   );
 }

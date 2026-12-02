@@ -4,8 +4,30 @@
  */
 
 import { isClassTemplateBoard } from "./classTemplateBoards";
+// Pure matcher lives in .js so scenarios can run with plain Node.
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const {
+  hasPublicId,
+  planRowMatches,
+} = require("./boardPropagationMatch") as {
+  hasPublicId: (value: string | null | undefined) => value is string;
+  planRowMatches: <
+    T extends { id: string; publicId?: string | null; position?: number | null },
+    C extends { id: string; publicId?: string | null; position?: number | null }
+  >(
+    templateRows: T[],
+    cloneRows: C[]
+  ) => Array<{
+    template: T;
+    decision:
+      | { action: "update"; clone: C; needsSharedPublicId: boolean }
+      | { action: "create" }
+      | { action: "skip" };
+  }>;
+};
 
 export { isClassTemplateBoard };
+export { hasPublicId, planRowMatches };
 
 const uniqid = require("uniqid") as () => string;
 
@@ -40,27 +62,23 @@ const TEMPLATE_QUERY = `
   }
 `;
 
-const CLONE_BOARD_QUERY = `
-  id
-  sections {
-    id
-    publicId
-    title
-    position
-    cards {
-      id
-      publicId
-      title
-      position
-      section { id }
-      settings
-      resources { id }
-      assignments { id }
-      studies { id }
-      tasks { id }
-    }
-  }
-`;
+// Clone boards are read in one Prisma query (see getTemplateAndClones).
+const CLONE_CARD_SELECT = {
+  id: true,
+  publicId: true,
+  title: true,
+  description: true,
+  type: true,
+  shareType: true,
+  position: true,
+  settings: true,
+  sectionId: true,
+  milestoneId: true,
+  resources: { select: { id: true } },
+  assignments: { select: { id: true } },
+  studies: { select: { id: true } },
+  tasks: { select: { id: true } },
+} as const;
 
 export type TemplateBoard = {
   id: string;
@@ -98,14 +116,19 @@ export type CloneBoard = {
     id: string;
     publicId?: string | null;
     title: string;
+    description?: string | null;
     position: number | null;
     cards: Array<{
       id: string;
       publicId?: string | null;
       title: string;
+      description?: string | null;
+      type?: string | null;
+      shareType?: string | null;
       position: number | null;
       section: { id: string };
       settings?: Record<string, unknown> | null;
+      milestone?: { id: string } | null;
       resources?: Array<{ id: string }>;
       assignments?: Array<{ id: string }>;
       studies?: Array<{ id: string }>;
@@ -114,10 +137,54 @@ export type CloneBoard = {
   }>;
 };
 
+type CloneCard = CloneBoard["sections"][number]["cards"][number];
+
 function sortByPosition<T extends { position?: number | null }>(arr: T[]): T[] {
   return [...arr].sort(
     (a, b) => (a.position ?? 0) - (b.position ?? 0)
   );
+}
+
+// JSON settings come back parsed from Postgres and as a string from SQLite.
+function parseJsonSettings(value: unknown): Record<string, unknown> | null {
+  if (value == null) return null;
+  if (typeof value === "string") {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return value as Record<string, unknown>;
+}
+
+// Key-order-independent JSON, to tell whether settings actually changed.
+function stableStringify(value: unknown): string {
+  if (Array.isArray(value)) {
+    return `[${value.map(stableStringify).join(",")}]`;
+  }
+  if (value && typeof value === "object") {
+    const obj = value as Record<string, unknown>;
+    return `{${Object.keys(obj)
+      .filter((k) => obj[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(obj[k])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value) ?? "null";
+}
+
+function sameIds(
+  a: Array<{ id: string }> | string[] | undefined,
+  b: Array<{ id: string }> | string[] | undefined
+): boolean {
+  const ids = (arr: Array<{ id: string }> | string[] | undefined) =>
+    (arr ?? [])
+      .map((x) => (typeof x === "string" ? x : x?.id))
+      .filter(Boolean)
+      .sort()
+      .join(",");
+  return ids(a) === ids(b);
 }
 
 /**
@@ -142,15 +209,48 @@ function mergeSettingsPreservingStatus(
     status?: unknown;
     [k: string]: unknown;
   };
+  // Student-owned: which of the clone's tasks the students picked.
+  const { studentTaskIds: _templateStudentTaskIds, ...templateOwned } =
+    templateRest as { studentTaskIds?: unknown; [k: string]: unknown };
   return {
     ...cloneRest,
-    ...templateRest,
+    ...templateOwned,
     ...(cloneStatus !== undefined ? { status: cloneStatus } : {}),
   };
 }
 
 /**
- * Fetch the template board and all clone boards (boards that have clonedFrom = boardId).
+ * Tasks for a clone card: the template card's tasks plus, while the template
+ * card lets students pick tasks (settings.studentTaskSelection), the clone
+ * tasks the students picked (clone settings.studentTaskIds). Picks no longer
+ * linked on the clone (e.g. a deleted task) are dropped.
+ */
+function cloneCardTaskIds(
+  templateCard: {
+    settings?: Record<string, unknown> | null;
+    tasks?: Array<{ id: string }>;
+  },
+  cloneCard: {
+    settings?: Record<string, unknown> | null;
+    tasks?: Array<{ id: string }>;
+  }
+): string[] {
+  const ids = new Set((templateCard.tasks ?? []).map((t) => t.id));
+  if (templateCard.settings?.studentTaskSelection) {
+    const picked = cloneCard.settings?.studentTaskIds;
+    const pickedIds = new Set(Array.isArray(picked) ? picked : []);
+    for (const t of cloneCard.tasks ?? []) {
+      if (pickedIds.has(t.id)) ids.add(t.id);
+    }
+  }
+  return [...ids];
+}
+
+/**
+ * Fetch the template board and all clone boards (boards that have clonedFrom =
+ * boardId and are not themselves class templates). Pass a sudo context once
+ * the caller's right to edit the template is checked (see
+ * applyTemplateBoardChanges): clones are read through Prisma either way.
  */
 export async function getTemplateAndClones(
   context: any,
@@ -173,17 +273,51 @@ export async function getTemplateAndClones(
     sections: sortByPosition(templateSections),
   };
 
-  const clones = await context.query.ProposalBoard.findMany({
-    where: { clonedFrom: { id: { equals: templateBoardId } } },
-    query: CLONE_BOARD_QUERY,
+  // All clones in one Prisma query: a GraphQL read resolves every nested
+  // relationship per row (and, as the caller, runs list access filters on
+  // each), which on a template with ~100 student boards exhausted the
+  // connection pool.
+  //
+  // A board that is itself a class template is a teacher's own copy, not a
+  // student clone: it diverges on purpose and must not be overwritten (nor
+  // relay the change to its students). Excluded even if it still carries a
+  // legacy clonedFrom link (see backfillDetachClassTemplateClones).
+  const clones = await context.prisma.proposalBoard.findMany({
+    where: {
+      clonedFromId: templateBoardId,
+      templateForClasses: { none: {} },
+      templatesForClass: { none: {} },
+    },
+    select: {
+      id: true,
+      sections: {
+        select: {
+          id: true,
+          publicId: true,
+          title: true,
+          description: true,
+          position: true,
+          cards: { select: CLONE_CARD_SELECT },
+        },
+      },
+    },
   });
 
-  const normalizedClones = (clones ?? []).map((c: any) => ({
-    ...c,
+  const normalizedClones: CloneBoard[] = (clones ?? []).map((c: any) => ({
+    id: c.id,
     sections: sortByPosition(
       (c.sections ?? []).map((s: any) => ({
         ...s,
-        cards: sortByPosition(s.cards ?? []),
+        cards: sortByPosition(
+          (s.cards ?? []).map(
+            ({ sectionId, milestoneId, settings, ...card }: any) => ({
+              ...card,
+              settings: parseJsonSettings(settings),
+              section: { id: sectionId },
+              milestone: milestoneId ? { id: milestoneId } : null,
+            })
+          )
+        ),
       }))
     ),
   }));
@@ -192,70 +326,33 @@ export async function getTemplateAndClones(
 }
 
 /**
- * Match a template section to its clone by publicId. Positional matching is
- * unsafe: reordering or deleting a middle section causes every subsequent
- * clone section to be overwritten with the wrong template's title/description
- * and the trailing clone section (which may hold real student work) to be
- * deleted.
- *
- * Falls back to positional match ONLY when both sides lack a publicId AND the
- * two lists have identical length (no structural change possible). Otherwise
- * returns null, forcing the caller to create a new section rather than
- * blindly overwrite one that might belong to a different template section.
+ * Ensure a shared publicId exists on a template row (and in-memory object).
+ * Generates once when missing; writes to the template DB row so later clones
+ * in the same applyTemplateToClones loop see the same id.
  */
-function findCloneSection(
-  templateSection: TemplateBoard["sections"][0],
-  cloneSections: CloneBoard["sections"],
-  templateIndex: number,
-  templateSectionCount: number
-): CloneBoard["sections"][0] | null {
-  if (templateSection.publicId) {
-    const byPublicId = cloneSections.find(
-      (s) => s.publicId && s.publicId === templateSection.publicId
-    );
-    if (byPublicId) return byPublicId;
-    // Template has a publicId but no clone matches — genuinely new section.
-    return null;
+async function ensureTemplatePublicId(
+  context: any,
+  listKey: "ProposalSection" | "ProposalCard",
+  row: { id: string; publicId?: string | null }
+): Promise<string> {
+  if (hasPublicId(row.publicId)) {
+    return row.publicId;
   }
-  // Legacy rows without publicIds: only trust position when neither side has
-  // any publicIds AND lengths match (no reorder/delete possible).
-  const anyCloneHasPublicId = cloneSections.some((s) => !!s.publicId);
-  if (
-    !anyCloneHasPublicId &&
-    cloneSections.length === templateSectionCount
-  ) {
-    return cloneSections[templateIndex] ?? null;
-  }
-  return null;
-}
-
-/**
- * Match a template card to its clone by publicId. Same safety rules as
- * findCloneSection: positional fallback only when both sides are publicId-less
- * AND lengths match exactly.
- */
-function findCloneCard(
-  templateCard: TemplateBoard["sections"][0]["cards"][0],
-  cloneCards: CloneBoard["sections"][0]["cards"],
-  templateIndex: number,
-  templateCardCount: number
-): CloneBoard["sections"][0]["cards"][0] | null {
-  if (templateCard.publicId) {
-    const byPublicId = cloneCards.find(
-      (c) => c.publicId && c.publicId === templateCard.publicId
-    );
-    if (byPublicId) return byPublicId;
-    return null;
-  }
-  const anyCloneHasPublicId = cloneCards.some((c) => !!c.publicId);
-  if (!anyCloneHasPublicId && cloneCards.length === templateCardCount) {
-    return cloneCards[templateIndex] ?? null;
-  }
-  return null;
+  const publicId = uniqid();
+  await context.db[listKey].updateOne({
+    where: { id: row.id },
+    data: { publicId },
+  });
+  row.publicId = publicId;
+  return publicId;
 }
 
 /**
  * Sync sections from template to one clone board: add missing, remove extra, update order and title/description.
+ *
+ * Matching is claimed-set aware (see boardPropagationMatch.ts): publicId rows
+ * match by identity; publicId-less leftovers pair with publicId-less clones;
+ * create only when a template row has a publicId and no clone match.
  */
 export async function syncSectionsToClone(
   context: any,
@@ -265,41 +362,62 @@ export async function syncSectionsToClone(
   const templateSectionIdsToCloneSectionIds = new Map<string, string>();
   const templateSections = template.sections ?? [];
   const cloneSections = clone.sections ?? [];
+  const plans = planRowMatches(templateSections, cloneSections);
 
-  for (let i = 0; i < templateSections.length; i++) {
-    const ts = templateSections[i];
-    const existing = findCloneSection(
-      ts,
-      cloneSections,
-      i,
-      templateSections.length
-    );
-    let cloneSectionId: string;
-    if (existing) {
-      cloneSectionId = existing.id;
-      await context.db.ProposalSection.updateOne({
-        where: { id: existing.id },
-        data: {
-          title: ts.title,
-          description: ts.description ?? undefined,
-          position: ts.position ?? i * 16384,
-          ...(ts.publicId ? { publicId: ts.publicId } : {}),
-        },
-      });
-    } else {
-      const created = await context.db.ProposalSection.createOne({
-        data: {
-          board: { connect: { id: clone.id } },
-          title: ts.title,
-          description: ts.description ?? undefined,
-          position: ts.position ?? i * 16384,
-          ...(ts.publicId ? { publicId: ts.publicId } : {}),
-        },
-        query: "id",
-      });
-      cloneSectionId = created.id;
+  for (let i = 0; i < plans.length; i++) {
+    const { template: ts, decision } = plans[i];
+    const position = ts.position ?? i * 16384;
+
+    if (decision.action === "skip") {
+      continue;
     }
-    templateSectionIdsToCloneSectionIds.set(ts.id, cloneSectionId);
+
+    if (decision.action === "update") {
+      const existing = decision.clone;
+      let publicId = hasPublicId(ts.publicId) ? ts.publicId : undefined;
+      if (decision.needsSharedPublicId || !publicId) {
+        publicId = await ensureTemplatePublicId(
+          context,
+          "ProposalSection",
+          ts
+        );
+      }
+      // Write only what differs: most pushes change one card, and rewriting
+      // every section of every clone is what made pushes slow.
+      const sectionData: Record<string, unknown> = {};
+      if (existing.title !== ts.title) sectionData.title = ts.title;
+      if (ts.description != null && existing.description !== ts.description) {
+        sectionData.description = ts.description;
+      }
+      if (existing.position !== position) sectionData.position = position;
+      if (existing.publicId !== publicId) sectionData.publicId = publicId;
+      if (Object.keys(sectionData).length > 0) {
+        await context.db.ProposalSection.updateOne({
+          where: { id: existing.id },
+          data: sectionData,
+        });
+      }
+      // Keep in-memory clone row aligned for card sync within this pass.
+      existing.publicId = publicId;
+      templateSectionIdsToCloneSectionIds.set(ts.id, existing.id);
+      continue;
+    }
+
+    // create — only reached for template rows that already have a publicId
+    const publicId = hasPublicId(ts.publicId)
+      ? ts.publicId
+      : await ensureTemplatePublicId(context, "ProposalSection", ts);
+    const created = await context.db.ProposalSection.createOne({
+      data: {
+        board: { connect: { id: clone.id } },
+        title: ts.title,
+        description: ts.description ?? undefined,
+        position,
+        publicId,
+      },
+      query: "id",
+    });
+    templateSectionIdsToCloneSectionIds.set(ts.id, created.id);
   }
 
   // Only delete clone sections whose publicId proves they descend from a
@@ -310,13 +428,13 @@ export async function syncSectionsToClone(
     templateSectionIdsToCloneSectionIds.values()
   );
   const templatePublicIds = new Set(
-    templateSections.map((s) => s.publicId).filter(Boolean) as string[]
+    templateSections
+      .map((s) => s.publicId)
+      .filter((id): id is string => hasPublicId(id))
   );
   const cloneSectionsToDelete = cloneSections.filter((s) => {
     if (keptCloneSectionIds.has(s.id)) return false;
-    // Kept by ID match — safe to delete only if the clone has a publicId AND
-    // that publicId is not in the current template (i.e., template removed it).
-    return !!s.publicId && !templatePublicIds.has(s.publicId);
+    return hasPublicId(s.publicId) && !templatePublicIds.has(s.publicId);
   });
 
   for (const section of cloneSectionsToDelete) {
@@ -344,11 +462,18 @@ export type SyncCardsOptions = {
  * Creates/updates/deletes cards and syncs template-owned fields and linked items.
  * When updating an existing clone card: preserves student-owned fields (content
  * unless in cardIdsWithContentUpdate; settings.status). Template card settings
- * (all keys except status) are merged into clone card settings.
+ * (all keys except status) are merged into clone card settings. The milestone
+ * link follows the template card, including removal.
+ *
+ * Matching uses the same claimed leftover pairing as sections (see
+ * boardPropagationMatch.ts). Shared publicIds are stamped on both sides when
+ * a publicId-less template card is paired with a leftover clone card.
  *
  * Student-owned fields never synced for existing clones:
- * content (unless in cardIdsWithContentUpdate), settings.status, internalContent,
- * revisedContent, comment, assignedTo.
+ * content and yjsState (unless in cardIdsWithContentUpdate), settings.status,
+ * internalContent, revisedContent, comment, assignedTo. When content is
+ * overwritten, yjsState is cleared to "" (not null — Keystone text is NOT NULL)
+ * so the next collab open re-seeds from the new HTML.
  */
 export async function syncCardsToClone(
   context: any,
@@ -367,100 +492,157 @@ export async function syncCardsToClone(
 
     const templateCards = tSection.cards ?? [];
     const cloneSection = clone.sections?.find((s) => s.id === cloneSectionId);
-    const cloneCards = cloneSection
-      ? (cloneSection as any).cards ?? []
-      : [];
+    const cloneCards: CloneCard[] = cloneSection?.cards ?? [];
 
+    const plans = planRowMatches(templateCards, cloneCards);
     const matchedCloneCardIds = new Set<string>();
-    for (let ci = 0; ci < templateCards.length; ci++) {
-      const tc = templateCards[ci];
-      const existing = findCloneCard(tc, cloneCards, ci, templateCards.length);
-      if (existing) matchedCloneCardIds.add(existing.id);
+
+    for (let ci = 0; ci < plans.length; ci++) {
+      const { template: tc, decision } = plans[ci];
       const position = tc.position ?? ci * 16384;
       const settings =
         tc.settings && typeof tc.settings === "object"
           ? { ...tc.settings, status: "Not started" }
           : { status: "Not started" };
 
-      if (existing) {
-        // Update template-owned fields; preserve student content unless in
-        // cardIdsWithContentUpdate. Merge settings from template into clone,
-        // preserving the clone's status.
+      if (decision.action === "skip") {
+        continue;
+      }
+
+      if (decision.action === "update") {
+        const existing = decision.clone;
+        matchedCloneCardIds.add(existing.id);
+
+        let publicId = hasPublicId(tc.publicId) ? tc.publicId : undefined;
+        if (decision.needsSharedPublicId || !publicId) {
+          publicId = await ensureTemplatePublicId(
+            context,
+            "ProposalCard",
+            tc
+          );
+        }
+
         const overwriteContent = contentUpdateSet.has(tc.id);
         const mergedSettings = mergeSettingsPreservingStatus(
-          (existing as { settings?: Record<string, unknown> | null }).settings,
+          existing.settings,
           tc.settings
         );
-        await context.db.ProposalCard.updateOne({
-          where: { id: existing.id },
-          data: {
-            title: tc.title,
-            description: tc.description ?? undefined,
-            type: tc.type ?? undefined,
-            shareType: tc.shareType ?? undefined,
-            position,
-            ...(overwriteContent ? { content: tc.content ?? undefined } : {}),
-            // Drop any collaborative Yjs state so the next time this clone card is
-            // opened in the collaborative editor it re-seeds (browser-side) from
-            // the freshly propagated HTML. Without this, a stale yjsState blob
-            // would mask the propagated text. See keystone/collab-server.js.
-            yjsState: null,
-            publicId: tc.publicId ?? uniqid(),
-            settings: mergedSettings,
-            resources: { set: (tc.resources ?? []).map((r) => ({ id: r.id })) },
-            assignments: { set: (tc.assignments ?? []).map((a) => ({ id: a.id })) },
-            studies: { set: (tc.studies ?? []).map((s) => ({ id: s.id })) },
-            tasks: { set: (tc.tasks ?? []).map((t) => ({ id: t.id })) },
-            ...((tc as any).milestone?.id
-              ? { milestone: { connect: { id: (tc as any).milestone.id } } }
-              : {}),
-          },
-        });
-      } else {
-        await context.db.ProposalCard.createOne({
-          data: {
-            section: { connect: { id: cloneSectionId } },
-            publicId: tc.publicId ?? uniqid(),
-            title: tc.title,
-            description: tc.description ?? undefined,
-            type: tc.type ?? undefined,
-            shareType: tc.shareType ?? undefined,
-            position,
-            content: tc.content ?? undefined,
-            settings,
-            ...((tc as any).milestone?.id
-              ? { milestone: { connect: { id: (tc as any).milestone.id } } }
-              : {}),
-            resources: {
-              connect: (tc.resources ?? []).map((r) => ({ id: r.id })),
-            },
-            assignments: {
-              connect: (tc.assignments ?? []).map((a) => ({ id: a.id })),
-            },
-            studies: {
-              connect: (tc.studies ?? []).map((s) => ({ id: s.id })),
-            },
-            tasks: {
-              connect: (tc.tasks ?? []).map((t) => ({ id: t.id })),
-            },
-          },
-          query: "id",
-        });
+        const taskIds = cloneCardTaskIds(tc, existing);
+        const templateMilestoneId: string | null =
+          (tc as any).milestone?.id ?? null;
+        const cloneMilestoneId = existing.milestone?.id ?? null;
+
+        // Write only what differs, so a push that changed one card writes
+        // one card per clone instead of every card (each relationship `set`
+        // is several queries).
+        const data: Record<string, unknown> = {};
+        if (existing.title !== tc.title) data.title = tc.title;
+        if (tc.description != null && existing.description !== tc.description) {
+          data.description = tc.description;
+        }
+        if (tc.type != null && existing.type !== tc.type) data.type = tc.type;
+        if (tc.shareType != null && existing.shareType !== tc.shareType) {
+          data.shareType = tc.shareType;
+        }
+        if (existing.position !== position) data.position = position;
+        if (existing.publicId !== publicId) data.publicId = publicId;
+        if (overwriteContent) {
+          data.content = tc.content ?? undefined;
+          // Keystone text() is NOT NULL, so pass "" rather than null
+          // ("Yjs State is required"). Empty string is falsy in
+          // collab-server onLoadDocument, so the next open re-seeds
+          // from the freshly propagated HTML instead of a stale CRDT.
+          data.yjsState = "";
+        }
+        if (
+          stableStringify(existing.settings ?? {}) !==
+          stableStringify(mergedSettings)
+        ) {
+          data.settings = mergedSettings;
+        }
+        if (!sameIds(existing.resources, tc.resources)) {
+          data.resources = {
+            set: (tc.resources ?? []).map((r) => ({ id: r.id })),
+          };
+        }
+        if (!sameIds(existing.assignments, tc.assignments)) {
+          data.assignments = {
+            set: (tc.assignments ?? []).map((a) => ({ id: a.id })),
+          };
+        }
+        if (!sameIds(existing.studies, tc.studies)) {
+          data.studies = {
+            set: (tc.studies ?? []).map((st) => ({ id: st.id })),
+          };
+        }
+        if (!sameIds(existing.tasks, taskIds)) {
+          data.tasks = { set: taskIds.map((id) => ({ id })) };
+        }
+        // Template-owned: follow the template card, including when the
+        // teacher removed its milestone (the clone would otherwise keep
+        // reporting a review step the template no longer has).
+        if (templateMilestoneId && templateMilestoneId !== cloneMilestoneId) {
+          data.milestone = { connect: { id: templateMilestoneId } };
+        } else if (!templateMilestoneId && cloneMilestoneId) {
+          data.milestone = { disconnect: true };
+        }
+
+        if (Object.keys(data).length > 0) {
+          await context.db.ProposalCard.updateOne({
+            where: { id: existing.id },
+            data,
+          });
+        }
+        continue;
       }
+
+      // create — template row has (or receives) a publicId and no clone match
+      const publicId = hasPublicId(tc.publicId)
+        ? tc.publicId
+        : await ensureTemplatePublicId(context, "ProposalCard", tc);
+      await context.db.ProposalCard.createOne({
+        data: {
+          section: { connect: { id: cloneSectionId } },
+          publicId,
+          title: tc.title,
+          description: tc.description ?? undefined,
+          type: tc.type ?? undefined,
+          shareType: tc.shareType ?? undefined,
+          position,
+          content: tc.content ?? undefined,
+          settings,
+          ...((tc as any).milestone?.id
+            ? { milestone: { connect: { id: (tc as any).milestone.id } } }
+            : {}),
+          resources: {
+            connect: (tc.resources ?? []).map((r) => ({ id: r.id })),
+          },
+          assignments: {
+            connect: (tc.assignments ?? []).map((a) => ({ id: a.id })),
+          },
+          studies: {
+            connect: (tc.studies ?? []).map((s) => ({ id: s.id })),
+          },
+          tasks: {
+            connect: (tc.tasks ?? []).map((t) => ({ id: t.id })),
+          },
+        },
+        query: "id",
+      });
     }
 
     // Only delete clone cards whose publicId proves they descend from a
-    // template card that has since been removed. Cards matched by findCloneCard
-    // are always kept (matchedCloneCardIds). Cards with no publicId are of
-    // unknown provenance — leave them alone. Previously this filter deleted
-    // by index-tail, which silently destroyed real student work whenever a
-    // teacher reordered or removed a middle template card.
+    // template card that has since been removed. Cards matched above are
+    // always kept. Cards with no publicId are of unknown provenance — leave
+    // them alone.
     const templatePublicIds = new Set(
-      templateCards.map((c) => c.publicId).filter(Boolean) as string[]
+      templateCards
+        .map((c) => c.publicId)
+        .filter((id): id is string => hasPublicId(id))
     );
     const cloneCardsToDelete = cloneCards.filter((c: any) => {
       if (matchedCloneCardIds.has(c.id)) return false;
-      return !!c.publicId && !templatePublicIds.has(c.publicId);
+      return hasPublicId(c.publicId) && !templatePublicIds.has(c.publicId);
     });
     for (const c of cloneCardsToDelete) {
       await context.db.ProposalCard.deleteOne({ where: { id: c.id } });
@@ -483,7 +665,11 @@ export async function applyTemplateToClones(
   context: any,
   templateBoardId: string,
   options?: ApplyTemplateOptions
-): Promise<{ updatedCloneCount: number; errors: string[] }> {
+): Promise<{
+  template: TemplateBoard | null;
+  updatedCloneCount: number;
+  errors: string[];
+}> {
   const { template, clones } = await getTemplateAndClones(
     context,
     templateBoardId
@@ -491,10 +677,10 @@ export async function applyTemplateToClones(
   const errors: string[] = [];
   if (!template) {
     errors.push("Template board not found.");
-    return { updatedCloneCount: 0, errors };
+    return { template: null, updatedCloneCount: 0, errors };
   }
   if (clones.length === 0) {
-    return { updatedCloneCount: 0, errors };
+    return { template, updatedCloneCount: 0, errors };
   }
 
   const syncOptions: SyncCardsOptions = {
@@ -517,6 +703,7 @@ export async function applyTemplateToClones(
   }
 
   return {
+    template,
     updatedCloneCount: clones.length - errors.length,
     errors,
   };

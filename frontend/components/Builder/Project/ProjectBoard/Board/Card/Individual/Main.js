@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from "@apollo/client";
 import { useEffect, useRef } from "react";
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../../lib/safeHtml";
 import useTranslation from "next-translate/useTranslation";
 
 import { GET_MY_HOMEWORK_FOR_PROPOSAL_CARD } from "../../../../../../Queries/Homework";
@@ -11,9 +11,11 @@ import {
 import JoditEditor from "../../../../../../Jodit/Editor";
 import useForm from "../../../../../../../lib/useForm";
 
-import Status from "../Forms/Status";
 import Navigation from "../../../../Navigation/Main";
 import { StyledProposal } from "../../../../../../styles/StyledProposal";
+import Button from "../../../../../../DesignSystem/Button";
+import Status from "../../../../../../Dashboard/TeacherClasses/ClassPage/Assignments/Homework/Status";
+import CardColumns from "../../../../../../Proposal/Card/CardColumns";
 
 export default function IndividualCard({
   query,
@@ -112,7 +114,6 @@ export default function IndividualCard({
         query={query}
         user={user}
         tab={tab}
-        toggleSidebar={() => {}}
         proposalId={proposalId}
         cardId={cardId}
         saveBtnFunction={() => {
@@ -138,11 +139,11 @@ export default function IndividualCard({
             </div>
           </div>
 
-          <div className="proposalCardBoard">
+          <CardColumns>
             <div className="textBoard">
               <div className="cardHeader">{proposalCard?.title}</div>
               <div className="cardDescription">
-                {ReactHtmlParser(proposalCard?.description)}
+                {parseSafeHtml(proposalCard?.description)}
               </div>
 
               {!isPreview && (
@@ -158,15 +159,16 @@ export default function IndividualCard({
             {!isPreview && (
               <div className="infoBoard">
                 <div>
-                  <h4>{t("individualCard.status", "Status")}</h4>
-                  <Status
-                    settings={inputs?.settings}
-                    onSettingsChange={handleSettingsChange}
-                  />
+                  <h4 className="MH-Type-Title-Small">
+                    {t("individualCard.status", "Status")}
+                  </h4>
+                  <Status settings={inputs?.settings} handleChange={handleChange} />
                 </div>
 
                 <div className="proposalCardComments">
-                  <h4>{t("individualCard.comments", "Comments")}</h4>
+                  <h4 className="MH-Type-Title-Small">
+                    {t("individualCard.comments", "Comments")}
+                  </h4>
                   <textarea
                     rows="5"
                     type="text"
@@ -179,15 +181,19 @@ export default function IndividualCard({
                 </div>
 
                 <div className="buttons">
-                  <button className="primary" onClick={() => saveHomework()}>
+                  <Button
+                    variant="filled"
+                    type="button"
+                    onClick={() => saveHomework()}
+                  >
                     {editLoading
-                      ? t("individualCard.saving", "Saving ...")
-                      : t("individualCard.save", "Save")}
-                  </button>
+                      ? t("individualCard.saving", {}, { default: "Saving ..." })
+                      : t("individualCard.save", {}, { default: "Save" })}
+                  </Button>
                 </div>
               </div>
             )}
-          </div>
+          </CardColumns>
         </div>
       </StyledProposal>
     </>

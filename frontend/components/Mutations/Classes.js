@@ -7,6 +7,8 @@ export const CREATE_CLASS = gql`
     $title: String!
     $description: String
     $settings: JSON
+    $dataOwner: String
+    $school: String
   ) {
     createClass(
       data: {
@@ -14,6 +16,8 @@ export const CREATE_CLASS = gql`
         title: $title
         description: $description
         settings: $settings
+        dataOwner: $dataOwner
+        school: $school
       }
     ) {
       id
@@ -22,6 +26,41 @@ export const CREATE_CLASS = gql`
 `;
 
 // edit class
+// replace the tasks hidden from a class's students (block list)
+export const UPDATE_CLASS_HIDDEN_TASKS = gql`
+  mutation UPDATE_CLASS_HIDDEN_TASKS(
+    $id: ID!
+    $hiddenTasks: [TaskWhereUniqueInput!]!
+  ) {
+    updateClass(where: { id: $id }, data: { hiddenTasks: { set: $hiddenTasks } }) {
+      id
+      hiddenTasks {
+        id
+        public
+      }
+    }
+  }
+`;
+
+// replace the featured studies hidden from a class's students (block list)
+export const UPDATE_CLASS_HIDDEN_STUDIES = gql`
+  mutation UPDATE_CLASS_HIDDEN_STUDIES(
+    $id: ID!
+    $hiddenStudies: [StudyWhereUniqueInput!]!
+  ) {
+    updateClass(
+      where: { id: $id }
+      data: { hiddenStudies: { set: $hiddenStudies } }
+    ) {
+      id
+      hiddenStudies {
+        id
+        featured
+      }
+    }
+  }
+`;
+
 export const EDIT_CLASS = gql`
   mutation EDIT_CLASS(
     $id: ID!
@@ -47,6 +86,24 @@ export const EDIT_CLASS = gql`
   }
 `;
 
+export const UPDATE_CLASS_TEACHING_TEAM = gql`
+  mutation UPDATE_CLASS_TEACHING_TEAM(
+    $id: ID!
+    $teachingTeam: ProfileRelateToManyForUpdateInput
+  ) {
+    updateClass(where: { id: $id }, data: { teachingTeam: $teachingTeam }) {
+      id
+      teachingTeam {
+        id
+        username
+        email
+        firstName
+        lastName
+      }
+    }
+  }
+`;
+
 // delete class
 export const DELETE_CLASS = gql`
   mutation DELETE_CLASS($id: ID!) {
@@ -56,12 +113,15 @@ export const DELETE_CLASS = gql`
   }
 `;
 
+// Roster and project changes update the Class / ProposalBoard side: a
+// student's Profile is only writable by its owner (or an admin).
+
 // remove a student from class
 export const REMOVE_STUDENT_FROM_CLASS = gql`
   mutation REMOVE_STUDENT_FROM_CLASS($studentId: ID!, $classId: ID!) {
-    updateProfile(
-      where: { id: $studentId }
-      data: { studentIn: { disconnect: { id: $classId } } }
+    updateClass(
+      where: { id: $classId }
+      data: { students: { disconnect: { id: $studentId } } }
     ) {
       id
     }
@@ -71,9 +131,9 @@ export const REMOVE_STUDENT_FROM_CLASS = gql`
 // assign a student to a class
 export const ASSIGN_STUDENT_TO_CLASS = gql`
   mutation ASSIGN_STUDENT_TO_CLASS($studentId: ID!, $classId: ID!) {
-    updateProfile(
-      where: { id: $studentId }
-      data: { studentIn: { connect: { id: $classId } } }
+    updateClass(
+      where: { id: $classId }
+      data: { students: { connect: { id: $studentId } } }
     ) {
       id
     }
@@ -83,22 +143,26 @@ export const ASSIGN_STUDENT_TO_CLASS = gql`
 // remove a mentor from class
 export const REMOVE_MENTOR_FROM_CLASS = gql`
   mutation REMOVE_MENTOR_FROM_CLASS($mentorId: ID!, $classId: ID!) {
-    updateProfile(
-      where: { id: $mentorId }
-      data: { mentorIn: { disconnect: { id: $classId } } }
+    updateClass(
+      where: { id: $classId }
+      data: { mentors: { disconnect: { id: $mentorId } } }
     ) {
       id
     }
   }
 `;
 
-// assign a student to a project
+// assign a student to a project, or remove them ($input is the
+// ProposalBoard.collaborators relation update)
 export const ASSIGN_STUDENT_TO_PROJECT = gql`
   mutation ASSIGN_STUDENT_TO_PROJECT(
-    $studentId: ID!
-    $input: ProfileUpdateInput!
+    $projectId: ID!
+    $input: ProfileRelateToManyForUpdateInput!
   ) {
-    updateProfile(where: { id: $studentId }, data: $input) {
+    updateProposalBoard(
+      where: { id: $projectId }
+      data: { collaborators: $input }
+    ) {
       id
     }
   }

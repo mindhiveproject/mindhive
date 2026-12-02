@@ -1,6 +1,6 @@
 import uniqid from "uniqid";
 import {
-  assertTemplateBoardTeacher,
+  assertCanMutateClassTemplateBoard,
   slugifyMilestoneKey,
 } from "./resolveMilestonesForBoard";
 
@@ -36,7 +36,7 @@ async function resolveFormDefinitionIdFromKey(
   return definitions[0]?.id || null;
 }
 
-async function uniqueCopiedFormKey(context: any, milestoneKey: string) {
+export async function uniqueCopiedFormKey(context: any, milestoneKey: string) {
   const base = `review_${milestoneKey}`;
   let key = base;
   let suffix = 1;
@@ -51,7 +51,7 @@ async function uniqueCopiedFormKey(context: any, milestoneKey: string) {
   }
 }
 
-const FORM_DEFINITION_NESTED_QUERY = `
+export const FORM_DEFINITION_NESTED_QUERY = `
   id
   key
   title
@@ -92,7 +92,7 @@ const FORM_DEFINITION_NESTED_QUERY = `
   }
 `;
 
-async function copyFormCardsAndFields(
+export async function copyFormCardsAndFields(
   sudo: any,
   source: { cards?: any[] },
   definitionId: string
@@ -154,7 +154,7 @@ async function copyFormCardsAndFields(
   }
 }
 
-async function provisionFormDefinitionForMilestone(
+export async function provisionFormDefinitionForMilestone(
   context: any,
   sudo: any,
   {
@@ -180,6 +180,7 @@ async function provisionFormDefinitionForMilestone(
   const boardScopeData = {
     scope: "project_board" as const,
     proposalBoard: { connect: { id: proposalBoardId } },
+    surface: "feedback" as const,
   };
 
   if (sourceFormDefinitionId) {
@@ -258,6 +259,12 @@ type CreateTemplateMilestoneInput = {
   showInFeedbackCenter?: boolean;
   statusTarget?: "board" | "study";
   sectionId?: string;
+  /**
+   * Link an existing action card to the new milestone instead of creating a
+   * card. Used by the milestone editor when a custom ACTION card has no
+   * Milestone row yet, so starting a review form does not duplicate the card.
+   */
+  attachToCardId?: string;
 };
 
 async function createTemplateMilestone(
@@ -265,7 +272,7 @@ async function createTemplateMilestone(
   { input }: { input: CreateTemplateMilestoneInput },
   context: any
 ) {
-  await assertTemplateBoardTeacher(context, input.templateBoardId);
+  await assertCanMutateClassTemplateBoard(context, input.templateBoardId);
   const sudo = context.sudo();
 
   const existingTemplate = await context.query.Milestone.findMany({
@@ -377,6 +384,26 @@ async function createTemplateMilestone(
     },
     "id"
   );
+
+  if (input.attachToCardId) {
+    const card = await context.query.ProposalCard.findOne({
+      where: { id: input.attachToCardId },
+      query: "id section { board { id } }",
+    });
+    if (!card?.id) {
+      throw new Error("Card to attach not found.");
+    }
+    if (card.section?.board?.id !== input.templateBoardId) {
+      throw new Error("That card is not on this template board.");
+    }
+    await context.db.ProposalCard.updateOne({
+      where: { id: String(card.id) },
+      data: { milestone: { connect: { id: milestone.id } } },
+    });
+    return context.db.Milestone.findOne({
+      where: { id: String(milestone.id) },
+    });
+  }
 
   let sectionId = input.sectionId;
   if (!sectionId) {

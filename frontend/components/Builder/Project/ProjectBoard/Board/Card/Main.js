@@ -2,11 +2,10 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import { useRouter } from "next/router";
 
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../lib/safeHtml";
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
-import { UPDATE_CARD_CONTENT } from "../../../../../Mutations/Proposal";
 import { UPDATE_CARD_EDIT } from "../../../../../Mutations/Proposal";
 import { GET_CARD_CONTENT } from "../../../../../Queries/Proposal";
 
@@ -15,31 +14,56 @@ import {
   UPDATE_HOMEWORK,
 } from "../../../../../Mutations/Homework"; // Adjust path as needed
 import {
-  GET_MY_HOMEWORKS_FOR_ASSIGNMENT,
-  GET_ALL_HOMEWORKS_FOR_ASSIGNMENT,
-  GET_MY_HOMEWORK_FOR_CARD_ASSIGNMENTS,
-  GET_ALL_HOMEWORK_FOR_CARD_ASSIGNMENTS,
+  GET_BOARD_STUDENT_MEMBERS,
+  GET_HOMEWORK_FOR_CARD_ASSIGNMENTS_BY_AUTHORS,
+  GET_HOMEWORKS_FOR_ASSIGNMENT_BY_AUTHORS,
 } from "../../../../../Queries/Homework";
 import { GET_AN_ASSIGNMENT } from "../../../../../Queries/Assignment"; // Adjust path as needed
 import { GET_RESOURCE } from "../../../../../Queries/Resource";
 
 import useForm from "../../../../../../lib/useForm";
+import { statusByAssignmentForAuthors } from "../../../../../../lib/assignmentCompletion";
 import {
   getBoardAssignableToStudents,
   getBoardStudentsCanAssignToCards,
 } from "../../../../../../lib/proposalBoardSettings";
+import { useBoardMilestones } from "../../../../../../lib/useBoardMilestones";
+import {
+  actionCardMatchesReviewStep,
+  cardIncludedInReviewStep,
+  isActionCard,
+} from "../../../../../../lib/milestones";
+import { isMilestoneSubmitted } from "../../../../../../lib/milestoneStatus";
+import { listPreviousEntries } from "../../../../../../lib/cardPreviousEntries";
+import {
+  allowsStudentTaskSelection,
+  withStudentPicks,
+  getTemplateLinkedTasks,
+} from "../../../../../../lib/studentTaskSelection";
 
 import Navigation from "./Navigation/Main";
+import SaveIndicator from "../SaveIndicator";
+import { useCardCollabSession } from "../../../../../../lib/useCardCollabSession";
+import { useCardHtmlAutosave } from "../../../../../../lib/useCardHtmlAutosave";
+import { useUnsavedChangesGuard } from "../../../../../../lib/useUnsavedChangesGuard";
 import Assigned from "./Forms/Assigned";
-import Status from "../../../../../Dashboard/TeacherClasses/ClassPage/Assignments/Homework/Status";
+import StudentTaskPicker from "./StudentTaskPicker";
 import TipTapEditor from "../../../../../TipTap/Main";
 import { PreviewSection } from "../../../../../Proposal/Card/Forms/PreviewSection";
-import { Modal, Button, Icon, Dropdown } from "semantic-ui-react";
+import { Modal, Icon } from "semantic-ui-react";
+import Button from "../../../../../DesignSystem/Button";
+import Chip from "../../../../../DesignSystem/Chip";
+import { isPublishedToClassId } from "../../../../../Mutations/Resource";
+import {
+  MilestoneCompletedIcon,
+  MilestoneIcon,
+} from "../../../../../DesignSystem/Icons";
 
 import { StyledProposal } from "../../../../../styles/StyledProposal";
 import { ReadOnlyTipTap } from "../../../../../TipTap/ReadOnlyTipTap";
 import { mergeCardSettings } from "../../../../../Utils/mergeCardSettings";
-import InfoTooltip from "../../../../../DesignSystem/InfoTooltip";
+import Tooltip from "../../../../../DesignSystem/Tooltip";
+import CardColumns from "../../../../../Proposal/Card/CardColumns";
 
 export default function ProposalCard({
   proposalCard,
@@ -52,9 +76,18 @@ export default function ProposalCard({
   refreshPage,
   isLocked,
   submitStatuses,
+  // Teacher preview from the template editor: render read-only with no
+  // collab session, card lock, or homework writes. Assignment clicks go to
+  // onOpenAssignment instead of the homework modal.
+  isPreview = false,
+  onOpenAssignment,
 }) {
   const { t } = useTranslation("builder");
-  const [originalActive, setOriginalActive] = useState(false); // For accordion state, default collapsed
+  const [openEntryKeys, setOpenEntryKeys] = useState([]); // Expanded previous entries, all collapsed by default
+  const toggleEntry = (key) =>
+    setOpenEntryKeys((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
   const [assignmentModalOpen, setAssignmentModalOpen] = useState(false); // For assignment modal
   const [selectedAssignment, setSelectedAssignment] = useState(null); // For selected assignment
   const [resourceModalState, setResourceModalState] = useState({
@@ -96,7 +129,6 @@ export default function ProposalCard({
   // card concurrently, so edits are always allowed.
   const [lockedByUser, setLockedByUser] = useState(false);
   const [wasLockedOnFocus, setWasLockedOnFocus] = useState(false);
-  const [hasContentChanged, setHasContentChanged] = useState(false);
   const areEditsAllowed = true;
 
   // useEffect
@@ -108,19 +140,85 @@ export default function ProposalCard({
     ...proposalCard,
   });
 
-  const content = useRef(proposalCard?.content);
-  const internalContent = useRef(proposalCard?.internalContent);
-  const revisedContent = useRef(
-    proposalCard?.revisedContent || proposalCard?.content,
-  );
-
   // Collaborative editing: the ProposalCard-backed editors (content,
-  // revisedContent, comment) share one Yjs doc per card; each binds its own
-  // named fragment. Homework editors below write to per-student Homework
-  // records, so they are intentionally NOT collaborative here.
+  // revisedContent, comment) share one Yjs doc per card — and one connection —
+  // each binding its own named fragment. Homework editors below write to
+  // per-student Homework records, so they are intentionally NOT collaborative.
   const collabDocumentName = proposalCard?.id
     ? `proposalCard:${proposalCard?.id}`
     : null;
+  const session = useCardCollabSession({
+    documentName: collabDocumentName,
+    active: !isPreview,
+  });
+  const collabProvider = session.status === "synced" ? session.provider : null;
+  // Editors stay read-only until Yjs (or, if the collab server is down, the
+  // HTML columns) owns them, so nothing typed in between is dropped.
+  const editorsReady =
+    !isPreview && (!!collabProvider || session.status === "unavailable");
+
+  // Everything on the card saves as it changes — there is no Save button.
+  const {
+    values,
+    saveState,
+    hasPendingSave,
+    handleFieldUpdate,
+    flushAll,
+    hasUnsavedChanges,
+    trackSave,
+    retry,
+  } = useCardHtmlAutosave({
+    card: proposalCard,
+    cardId,
+    collabLive: !!collabProvider && session.connected,
+    bound: !!collabProvider,
+  });
+  useUnsavedChangesGuard(hasPendingSave);
+
+  // Milestones this card is submitted with, so the student knows where its
+  // content goes; a milestone already submitted reads as done. Only milestones
+  // with an action card on this board count: a card's settings can still name
+  // a step the board doesn't have.
+  const { milestones: boardMilestones } = useBoardMilestones(
+    proposal?.id || proposalId
+  );
+  const cardMilestones = useMemo(
+    () =>
+      (boardMilestones || [])
+        .filter((milestone) =>
+          cardIncludedInReviewStep(proposalCard, milestone?.key, boardMilestones)
+        )
+        .map((milestone) => {
+          // The milestone's own action card on this board, opened from the chip.
+          const actionCard = (proposal?.sections || [])
+            .flatMap((section) => section?.cards || [])
+            .find(
+              (card) =>
+                isActionCard(card) &&
+                ((milestone?.id && card?.milestone?.id === milestone.id) ||
+                  actionCardMatchesReviewStep(
+                    card,
+                    milestone?.key,
+                    boardMilestones
+                  ))
+            );
+          return {
+            milestone,
+            actionCardId: actionCard?.id ?? null,
+            // Done once submitted (data collection: the study submitted or
+            // finished, read from the study).
+            completed: isMilestoneSubmitted(proposal, milestone, boardMilestones),
+          };
+        })
+        .filter(({ actionCardId }) => !!actionCardId),
+    [boardMilestones, proposalCard, proposal]
+  );
+  const previousEntries = useMemo(
+    () => listPreviousEntries({ ...proposalCard, content: values.content }, isLocked),
+    [proposalCard, values.content, isLocked]
+  );
+  // Preview never writes, even if an editor reports a change.
+  const updateField = isPreview ? () => {} : handleFieldUpdate;
   const collaborationUser = {
     id: user?.id || null,
     name:
@@ -129,13 +227,6 @@ export default function ProposalCard({
       "Editor",
   };
 
-  const [updateCard, { loading: updateLoading }] = useMutation(
-    UPDATE_CARD_CONTENT,
-    {
-      refetchQueries: [{ query: GET_CARD_CONTENT, variables: { id: cardId } }],
-    },
-  );
-
   const [updateEdit, { loading: updateEditLoading }] = useMutation(
     UPDATE_CARD_EDIT,
     {
@@ -143,39 +234,68 @@ export default function ProposalCard({
     },
   );
 
+  // Status and assignees save on change; refetch so the card reflects them.
+  const [saveCardFields] = useMutation(UPDATE_CARD_EDIT, {
+    refetchQueries: [{ query: GET_CARD_CONTENT, variables: { id: cardId } }],
+  });
+
   // Assignment visibility & permissions for "Assigned to" section
   const assignedCount = inputs?.assignedTo?.length || 0;
   const isTeacherOrMentor = user?.permissions?.some((p) =>
     ["TEACHER", "MENTOR"].includes(p?.name),
   );
 
+  // Whose homework the assignment chips and the assignment modal show. A
+  // student sees only their own. A teacher or mentor visiting a student board
+  // sees that board's students, i.e. what those students see — not everyone
+  // who ever answered the assignment (homework only links its assignment, so
+  // an unscoped query spans every class and past year). On a board with no
+  // students of its class (e.g. their own board) they see their own.
+  const boardMemberIds = [
+    ...new Set(
+      [proposal?.author?.id, ...(proposal?.collaborators || []).map((c) => c?.id)]
+        .filter(Boolean)
+    ),
+  ];
+  const boardClassId = proposal?.usedInClass?.id;
+  const lookUpBoardStudents =
+    isTeacherOrMentor && !!boardClassId && boardMemberIds.length > 0;
+  const { data: boardStudentsData } = useQuery(GET_BOARD_STUDENT_MEMBERS, {
+    variables: { memberIds: boardMemberIds, classId: boardClassId },
+    skip: !lookUpBoardStudents,
+  });
+  const boardStudentIds = (boardStudentsData?.profiles || []).map((p) => p.id);
+  const homeworkAuthorsReady = !lookUpBoardStudents || !!boardStudentsData;
+  const homeworkAuthorIds =
+    isTeacherOrMentor && boardStudentIds.length > 0
+      ? boardStudentIds
+      : user?.id
+        ? [user.id]
+        : [];
+  const homeworkAuthorsKey = homeworkAuthorIds.join(",");
+
   // Homework status per assignment for chip styling (homework belongs to assignment, not card)
   const assignmentIds = (inputs?.assignments || proposalCard?.assignments || [])
     .map((a) => a?.id)
     .filter(Boolean);
-  const { data: myCardHomeworkData } = useQuery(GET_MY_HOMEWORK_FOR_CARD_ASSIGNMENTS, {
-    variables: { userId: user?.id, assignmentIds },
-    skip: isTeacherOrMentor || !user?.id || assignmentIds.length === 0,
-  });
-  const { data: allCardHomeworkData } = useQuery(GET_ALL_HOMEWORK_FOR_CARD_ASSIGNMENTS, {
-    variables: { assignmentIds },
-    skip: !isTeacherOrMentor || assignmentIds.length === 0,
-  });
-  const cardHomeworks = isTeacherOrMentor
-    ? allCardHomeworkData?.homeworks || []
-    : myCardHomeworkData?.homeworks || [];
-  const homeworkStatusByAssignmentId = useMemo(() => {
-    const map = {};
-    cardHomeworks.forEach((hw) => {
-      const aid = hw?.assignment?.id;
-      if (aid && hw?.settings?.status) {
-        if (!map[aid] || hw.settings.status === "Completed") {
-          map[aid] = hw.settings.status;
-        }
-      }
-    });
-    return map;
-  }, [cardHomeworks]);
+  const { data: cardHomeworkData } = useQuery(
+    GET_HOMEWORK_FOR_CARD_ASSIGNMENTS_BY_AUTHORS,
+    {
+      variables: { assignmentIds, authorIds: homeworkAuthorIds },
+      skip:
+        !homeworkAuthorsReady ||
+        homeworkAuthorIds.length === 0 ||
+        assignmentIds.length === 0,
+    },
+  );
+  const homeworkStatusByAssignmentId = useMemo(
+    () =>
+      statusByAssignmentForAuthors(
+        cardHomeworkData?.cardAssignmentHomeworks,
+        homeworkAuthorsKey ? homeworkAuthorsKey.split(",") : [],
+      ),
+    [cardHomeworkData, homeworkAuthorsKey],
+  );
   const studentsCanAssignToCards = getBoardStudentsCanAssignToCards(
     proposal,
     proposal?.usedInClass
@@ -221,32 +341,107 @@ export default function ProposalCard({
 
   const activeResource = resourceModalData?.resource;
 
-  // update the assignedTo in the local state
+  // update the assignedTo and save it
   const handleAssignedToChange = (assignedTo) => {
+    const assigned = assignedTo.map((a) => ({ id: a }));
     handleChange({
       target: {
         name: "assignedTo",
-        value: assignedTo.map((a) => ({
-          id: a,
-        })),
+        value: assigned,
       },
     });
-    if (!hasContentChanged) setHasContentChanged(true);
+    trackSave(() =>
+      saveCardFields({
+        variables: { id: cardId, input: { assignedTo: { set: assigned } } },
+      }),
+    );
   };
 
-  // update the settings in the local state
+  // update the settings and save them
   const handleSettingsChange = (name, value) => {
+    const settings = { ...inputs.settings, [name]: value };
     handleChange({
       target: {
         name: "settings",
-        value: { ...inputs.settings, [name]: value },
+        value: settings,
       },
     });
-    if (!hasContentChanged) setHasContentChanged(true);
+    // Merge with the card's current settings so properties edited elsewhere
+    // (includeInReport, includeInReviewSteps…) aren't overwritten.
+    trackSave(() =>
+      saveCardFields({
+        variables: {
+          id: cardId,
+          input: {
+            settings: mergeCardSettings(proposalCard?.settings, settings),
+          },
+        },
+      }),
+    );
   };
+
+  // Student-picked tasks & surveys: saved with the teacher-linked tasks, and
+  // listed in settings.studentTaskIds so template propagation keeps them.
+  const showStudentTaskPicker = allowsStudentTaskSelection(proposalCard);
+  const linkedTasks = getTemplateLinkedTasks(inputs);
+
+  // Items the class template links stay hidden from students until the
+  // teacher publishes them: resources per class (settings.publishedToClassIds,
+  // hidden for everyone on a class board), assignments via `public` (hidden
+  // unless the viewer is the class's teacher, teaching team or mentor, who
+  // still see the greyed chip). Permissions alone can't tell: a teacher's
+  // account may hold the STUDENT permission.
+  const usedInClass = proposal?.usedInClass;
+  const isStaffViewer =
+    !!user?.id &&
+    !!boardClassId &&
+    ([
+      ...(user?.teacherIn || []),
+      ...(user?.teachingTeamIn || []),
+      ...(user?.mentorIn || []),
+    ].some((cl) => cl?.id === boardClassId) ||
+      usedInClass?.creator?.id === user.id ||
+      [...(usedInClass?.teachingTeam || []), ...(usedInClass?.mentors || [])].some(
+        (p) => p?.id === user.id,
+      ));
+  const visibleResources = (inputs?.resources || []).filter((r) =>
+    boardClassId ? isPublishedToClassId(r?.settings, boardClassId) : true,
+  );
+  const visibleAssignments = (inputs?.assignments || []).filter(
+    (a) => isStaffViewer || a?.public,
+  );
+  const handleStudentTasksChange = (picks) => {
+    const { tasks, settings } = withStudentPicks(inputs, picks);
+    handleChange({ target: { name: "tasks", value: tasks } });
+    handleChange({ target: { name: "settings", value: settings } });
+    trackSave(() =>
+      saveCardFields({
+        variables: {
+          id: cardId,
+          input: {
+            tasks: { set: tasks.map((task) => ({ id: task.id })) },
+            settings: mergeCardSettings(proposalCard?.settings, settings),
+          },
+        },
+      }),
+    );
+  };
+
+  const studentTaskPicker = (
+    <StudentTaskPicker
+      proposalCard={inputs}
+      classId={proposal?.usedInClass?.id}
+      user={user}
+      // Submitted cards stay editable (the student revises them),
+      // so only the teacher preview is read-only.
+      disabled={isPreview}
+      onChange={handleStudentTasksChange}
+    />
+  );
 
   // Send update to the server when the editor gains focus
   const handleFocus = async () => {
+    if (isPreview) return;
     // lock the card if needed
     if (!wasLockedOnFocus && areEditsAllowed && !lockedByUser) {
       await updateEdit({
@@ -263,70 +458,21 @@ export default function ProposalCard({
     setWasLockedOnFocus(true);
   };
 
-  // update card content in the local state
-  const handleContentChange = async ({ contentType, newContent }) => {
-    if (contentType === "internalContent") {
-      internalContent.current = newContent;
-      if (!hasContentChanged && newContent !== inputs?.internalContent)
-        setHasContentChanged(true);
-    } else if (contentType === "content") {
-      content.current = newContent;
-      if (!hasContentChanged && newContent !== inputs?.content)
-        setHasContentChanged(true);
-    } else if (contentType === "revisedContent") {
-      revisedContent.current = newContent;
-      if (!hasContentChanged && newContent !== inputs?.revisedContent)
-        setHasContentChanged(true);
-    }
-  };
-
-  // update the card and close the modal
-  const onUpdateCard = async ({ shoudBeSaved }) => {
-    // update the content of the card
-    if (shoudBeSaved) {
-      // Merge settings to ensure we don't lose existing properties like includeInReport and includeInReviewSteps
-      // Always merge with the current card's settings from props to avoid overwriting with stale local state
-      const mergedSettings = mergeCardSettings(
-        proposalCard?.settings,
-        inputs?.settings,
-      );
-
-      // content/revisedContent/comment are edited collaboratively (Yjs is the
-      // source of truth on reload), but the server stays DOM-free and does not
-      // mirror them to these HTML columns. So the client writes the current
-      // editor HTML here to keep the columns up to date for the read-only /
-      // export / propagation flows. This does not cause the old reload
-      // divergence: onLoadDocument always restores the editor from yjsState, not
-      // from these columns.
-      await updateCard({
-        variables: {
-          ...inputs,
-          internalContent: internalContent?.current,
-          content: content?.current,
-          revisedContent: revisedContent?.current,
-          settings: mergedSettings,
-          assignedTo: inputs?.assignedTo?.map((a) => ({ id: a?.id })),
-          resources: inputs?.resources?.map((resource) => ({
-            id: resource?.id,
-          })),
-          // Add these three lines to fix the error:
-          assignments: inputs?.assignments?.map((assignment) => ({
-            id: assignment?.id,
-          })),
-          tasks: inputs?.tasks?.map((task) => ({ id: task?.id })),
-          studies: inputs?.studies?.map((study) => ({ id: study?.id })),
-        },
-      });
-    } else {
-      if (hasContentChanged) {
-        if (
-          !confirm(
-            "Your unsaved changes will be lost. Click Cancel to return and save the changes.",
-          )
-        ) {
-          return;
-        }
-      }
+  // Wait for outstanding saves, release the card, and go back to the board.
+  // Leave this card for `query` (the board, or another card) once everything
+  // typed here is saved and the card is released.
+  const leaveCard = async (query) => {
+    await flushAll();
+    if (
+      hasUnsavedChanges() &&
+      !confirm(
+        t(
+          "mainCard.leaveWithFailedSave",
+          "Some changes could not be saved. Leave anyway?",
+        ),
+      )
+    ) {
+      return;
     }
 
     // unlock the card
@@ -342,19 +488,22 @@ export default function ProposalCard({
       });
     }
 
-    // move to the project board
-    router.push({
-      pathname: `/builder/projects/`,
-      query: {
-        selector: proposalId,
-      },
-    });
+    router.push({ pathname: `/builder/projects/`, query });
   };
+
+  const handleBack = () => leaveCard({ selector: proposalId });
+
+  const openMilestoneCard = (actionCardId) =>
+    leaveCard({ selector: proposalId, card: actionCardId });
 
   // Handler to open assignment modal
   const openAssignmentModalHandler = (assignment) => {
     if (!assignment) {
       console.error("No assignment provided to openAssignmentModalHandler");
+      return;
+    }
+    if (isPreview) {
+      onOpenAssignment?.(assignment);
       return;
     }
     // console.log("Opening modal with assignment:", {
@@ -400,22 +549,23 @@ export default function ProposalCard({
     const assignment = assignmentData?.assignments?.[0] || null;
     // console.log(assignmentData);
 
-    // Query for existing homeworks: all for Mentor/Teacher, only own for others
-    const { data: myHomeworkData } = useQuery(GET_MY_HOMEWORKS_FOR_ASSIGNMENT, {
-      variables: { userId: user?.id, assignmentCode: assignment?.code },
-      skip: isMentorOrTeacher || !assignment?.code || !user?.id,
-    });
-    const { data: allHomeworkData } = useQuery(
-      GET_ALL_HOMEWORKS_FOR_ASSIGNMENT,
+    // Existing homeworks of the same authors as the chips (homeworkAuthorIds):
+    // the student's own, or the visited board's students for a teacher.
+    const { data: homeworkData } = useQuery(
+      GET_HOMEWORKS_FOR_ASSIGNMENT_BY_AUTHORS,
       {
-        variables: { assignmentCode: assignment?.code },
-        skip: !isMentorOrTeacher || !assignment?.code,
+        variables: {
+          assignmentCode: assignment?.code,
+          authorIds: homeworkAuthorIds,
+        },
+        skip:
+          !assignment?.code ||
+          !homeworkAuthorsReady ||
+          homeworkAuthorIds.length === 0,
       },
     );
 
-    const homeworks = isMentorOrTeacher
-      ? allHomeworkData?.homeworks || []
-      : myHomeworkData?.homeworks || [];
+    const homeworks = homeworkData?.homeworks || [];
 
     // New homework form state
     const { inputs, handleChange, handleMultipleUpdate, clearForm } = useForm({
@@ -442,20 +592,15 @@ export default function ProposalCard({
       {
         refetchQueries: [
           {
-            query: GET_MY_HOMEWORKS_FOR_ASSIGNMENT,
-            variables: { userId: user?.id, assignmentCode: assignment?.code },
+            query: GET_HOMEWORKS_FOR_ASSIGNMENT_BY_AUTHORS,
+            variables: {
+              assignmentCode: assignment?.code,
+              authorIds: homeworkAuthorIds,
+            },
           },
           {
-            query: GET_ALL_HOMEWORKS_FOR_ASSIGNMENT,
-            variables: { assignmentCode: assignment?.code },
-          },
-          {
-            query: GET_MY_HOMEWORK_FOR_CARD_ASSIGNMENTS,
-            variables: { userId: user?.id, assignmentIds },
-          },
-          {
-            query: GET_ALL_HOMEWORK_FOR_CARD_ASSIGNMENTS,
-            variables: { assignmentIds },
+            query: GET_HOMEWORK_FOR_CARD_ASSIGNMENTS_BY_AUTHORS,
+            variables: { assignmentIds, authorIds: homeworkAuthorIds },
           },
         ],
       },
@@ -467,20 +612,15 @@ export default function ProposalCard({
       {
         refetchQueries: [
           {
-            query: GET_MY_HOMEWORKS_FOR_ASSIGNMENT,
-            variables: { userId: user?.id, assignmentCode: assignment?.code },
+            query: GET_HOMEWORKS_FOR_ASSIGNMENT_BY_AUTHORS,
+            variables: {
+              assignmentCode: assignment?.code,
+              authorIds: homeworkAuthorIds,
+            },
           },
           {
-            query: GET_ALL_HOMEWORKS_FOR_ASSIGNMENT,
-            variables: { assignmentCode: assignment?.code },
-          },
-          {
-            query: GET_MY_HOMEWORK_FOR_CARD_ASSIGNMENTS,
-            variables: { userId: user?.id, assignmentIds },
-          },
-          {
-            query: GET_ALL_HOMEWORK_FOR_CARD_ASSIGNMENTS,
-            variables: { assignmentIds },
+            query: GET_HOMEWORK_FOR_CARD_ASSIGNMENTS_BY_AUTHORS,
+            variables: { assignmentIds, authorIds: homeworkAuthorIds },
           },
         ],
       },
@@ -555,28 +695,47 @@ export default function ProposalCard({
     }, [assignmentProp?.id]);
 
     const h1 = {
-      fontSize: "18px",
-      fontWeight: "600",
       marginBottom: "16px",
     };
+    const fieldLabelStyle = {
+      margin: "0 0 4px",
+      font: "var(--MH-Type-Label-Base)",
+      letterSpacing: 0,
+      color: "var(--MH-Theme-Neutrals-Black, #171717)",
+    };
+    const fieldInputStyle = {
+      width: "50%",
+      minWidth: "20px",
+      padding: "8px 12px",
+      borderRadius: "8px",
+      border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+      marginTop: "4px",
+      font: "var(--MH-Type-Body-Base)",
+      letterSpacing: 0,
+      color: "var(--MH-Theme-Neutrals-Black, #171717)",
+      boxSizing: "border-box",
+    };
     const instructionBox = {
-      lineHeight: "1.5",
       // background: "#F3F3F3",
       borderLeft: "4px solid #274E5B",
       borderRadius: "4px",
       padding: "16px",
-      fontSize: "16px",
-      fontWeight: "400",
       marginBottom: "16px",
     };
     const styleField = {
-      fontSize: "14px",
-      lineHeight: "1.5",
       color: "#274E5B",
       border: "1px solid #e0e0e0",
       borderRadius: "8px",
       padding: "12px",
       marginBottom: "3rem",
+    };
+
+    const getHomeworkStatusTone = (status) => {
+      if (status === "Completed") return "success";
+      if (status === "Needs feedback") return "info";
+      if (status === "Feedback given") return "neutral";
+      if (status === "Started") return "warning";
+      return "neutral";
     };
 
     const updateHomeworkContent = async (newContent) => {
@@ -773,12 +932,10 @@ export default function ProposalCard({
           style={{ borderRadius: "12px", overflow: "hidden" }}
         >
           <Modal.Header
+            className="MH-Type-Title-Large"
             style={{
               background: "#f9fafb",
               borderBottom: "1px solid #e0e0e0",
-              fontFamily: "Inter, sans-serif",
-              fontWeight: 600,
-              letterSpacing: "0.15px",
             }}
           >
             {t("assignment.loading")}
@@ -807,12 +964,10 @@ export default function ProposalCard({
           style={{ borderRadius: "12px", overflow: "hidden" }}
         >
           <Modal.Header
+            className="MH-Type-Title-Large"
             style={{
               background: "#f9fafb",
               borderBottom: "1px solid #e0e0e0",
-              fontFamily: "Inter, sans-serif",
-              fontWeight: 600,
-              letterSpacing: "0.15px",
             }}
           >
             {t("assignment.error", "Error Loading Assignment")}
@@ -828,14 +983,7 @@ export default function ProposalCard({
           <Modal.Actions
             style={{ background: "#f9fafb", borderTop: "1px solid #e0e0e0" }}
           >
-            <Button
-              onClick={onClose}
-              style={{
-                background: "#f0f4f8",
-                color: "#007c70",
-                borderRadius: "8px",
-              }}
-            >
+            <Button variant="outline" type="button" onClick={onClose}>
               {t("board.expendedCard.close", "Close")}
             </Button>
           </Modal.Actions>
@@ -856,12 +1004,10 @@ export default function ProposalCard({
         style={{ borderRadius: "12px", overflow: "hidden" }}
       >
         <Modal.Header
+          className="MH-Type-Title-Large"
           style={{
             background: "#f9fafb",
             borderBottom: "1px solid #e0e0e0",
-            fontFamily: "Inter, sans-serif",
-            fontWeight: 600,
-            letterSpacing: "0.15px",
           }}
         >
           {t("board.expendedCard.assignment", "Assignment")}
@@ -871,20 +1017,23 @@ export default function ProposalCard({
           style={{ background: "#ffffff", padding: "24px" }}
         >
           <div>
-            <div style={h1}>{title}</div>
+            <div className="MH-Type-Title-Large" style={h1}>{title}</div>
             <ReadOnlyTipTap>
               <div className="ProseMirror">
-                {ReactHtmlParser(content || "")}
+                {parseSafeHtml(content || "")}
               </div>
             </ReadOnlyTipTap>
             {/* Homework Section */}
             <div style={{ marginTop: "24px", paddingTop: "24px" }}>
               {homeworks.length > 0 && (
-                <h3 style={{ marginBottom: "16px", color: "#274E5B" }}>
+                <div
+                  className="MH-Type-Title-Small"
+                  style={{ marginBottom: "16px", color: "var(--MH-Theme-Primary-Dark, #336f8a)" }}
+                >
                   {isMentorOrTeacher
                     ? t("homework.allEntries", "All entries")
                     : t("homework.myEntry", "My entry")}
-                </h3>
+                </div>
               )}
               {/* Show existing homeworks */}
               {homeworks.length > 0 && (
@@ -921,10 +1070,9 @@ export default function ProposalCard({
                     >
                       <div>
                         <div
+                          className="MH-Type-Title-Small"
                           style={{
-                            fontWeight: "600",
                             marginBottom: "4px",
-                            fontSize: "14px",
                           }}
                         >
                           {homework.title}
@@ -943,42 +1091,30 @@ export default function ProposalCard({
                           )}
                         </div>
                         <div
+                          className="MH-Type-Label-Base"
                           style={{
-                            fontSize: "14px",
-                            fontWeight: "normal",
                             marginTop: "4px",
-                            display: "inline-block",
-                            padding: "4px 8px",
-                            borderRadius: "8px",
-                            border: "1px solid",
-                            borderColor: homework.settings?.status === "Completed"
-                                ? "#337C84"
-                                : homework.settings?.status === "Started"
-                                ? "#5D5763"
-                                : homework.settings?.status === "Needs feedback"
-                                ? "#3F288F"
-                                : homework.settings?.status === "Feedback given"
-                                ? "#0D3944"
-                                : "#666",
-                            background: "#FFFFFF",
-                            color:
-                              homework.settings?.status === "Completed"
-                                ? "#337C84"
-                                : homework.settings?.status === "Started"
-                                ? "#5D5763"
-                                : homework.settings?.status === "Needs feedback"
-                                ? "#3F288F"
-                                : homework.settings?.status === "Feedback given"
-                                ? "#0D3944"
-                                : "#666", // default color
                           }}
                         >
-                          {homework.settings?.status ||
-                            "Open assignment to see more"}
+                          <Chip
+                            variant="static"
+                            tone={getHomeworkStatusTone(homework.settings?.status)}
+                            label={
+                              homework.settings?.status ||
+                              t(
+                                "homework.openAssignmentHint",
+                                {},
+                                { default: "Open assignment to see more" },
+                              )
+                            }
+                          />
                         </div>
                       </div>
                       <Button
-                        size="small"
+                        type="button"
+                        variant={
+                          activeHomework?.id === homework?.id ? "filled" : "outline"
+                        }
                         onClick={() => {
                           const isActive = activeHomework?.id === homework?.id;
                           if (isActive) {
@@ -991,43 +1127,6 @@ export default function ProposalCard({
                             setShowNewHomework(false);
                             loadHomeworkIntoForm(homework);
                           }
-                        }}
-                        style={{
-                          borderRadius: "100px",
-                          fontSize: "12px",
-                          ...(activeHomework?.id === homework?.id
-                            ? {
-                                background: "#ffffff",
-                                color: "#171717",
-                                border: "2px solid #171717",
-                              }
-                            : {
-                                color:
-                                  homework.settings?.status === "Completed"
-                                    ? "#3D85B0"
-                                    : homework.settings?.status === "Started"
-                                    ? "#5D5763"
-                                    : homework.settings?.status ===
-                                      "Needs feedback"
-                                    ? "#3F288F"
-                                    : homework.settings?.status ===
-                                      "Feedback given"
-                                    ? "#0D3944"
-                                    : "#69BBC4", // default color
-                                border:
-                                  homework.settings?.status === "Completed"
-                                    ? "1px solid #3D85B0"
-                                    : homework.settings?.status === "Started"
-                                    ? "1px solid #5D5763"
-                                    : homework.settings?.status ===
-                                      "Needs feedback"
-                                    ? "1px solid #3F288F"
-                                    : homework.settings?.status ===
-                                      "Feedback given"
-                                    ? "1px solid #0D3944"
-                                    : "1px solid #69BBC4", // default color
-                                background: "white",
-                              }),
                         }}
                       >
                         {activeHomework?.id === homework?.id
@@ -1047,7 +1146,7 @@ export default function ProposalCard({
                           marginBottom: "16px",
                         }}
                       >
-                        <div style={h1}>
+                        <div className="MH-Type-Title-Large" style={h1}>
                           {t(
                             "homework.editEntry",
                             "Edit your entry",
@@ -1055,7 +1154,7 @@ export default function ProposalCard({
                         </div>
 
                         <div style={{ marginBottom: "12px" }}>
-                          <p style={{ marginBottom: "0px" }}>
+                          <p style={fieldLabelStyle}>
                             {t("homework.assignmentTitle", "Assignment title")}
                           </p>
                           <input
@@ -1066,14 +1165,7 @@ export default function ProposalCard({
                                 target: { name: "title", value: e.target.value },
                               })
                             }
-                            style={{
-                              width: "50%",
-                              minWidth: "20px",
-                              padding: "8px",
-                              borderRadius: "4px",
-                              border: "1px solid #ccc",
-                              marginTop: "4px",
-                            }}
+                            style={fieldInputStyle}
                           />
                         </div>
 
@@ -1084,7 +1176,7 @@ export default function ProposalCard({
                               marginTop: "4px",
                             }}
                           >
-                            <p style={{ marginBottom: "0px" }}>
+                            <p style={fieldLabelStyle}>
                               {t("homework.yourEntry", "Your entry")}
                             </p>
                             <TipTapEditor
@@ -1114,19 +1206,12 @@ export default function ProposalCard({
                           </div>
                         </div>
 
-                        <div style={{ display: "flex", gap: "8px" }}>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                           <Button
+                            type="button"
+                            variant="tonal"
                             onClick={handleUpdateHomeworkSubmit}
-                            loading={updateLoading}
                             disabled={updateLoading}
-                            style={{
-                              borderRadius: "100px",
-                              background: "#def8fb",
-                              fontSize: "12px",
-                              color: "#3d85b0",
-                              border: "1px solid #3d85b0",
-                              marginRight: "10px",
-                            }}
                           >
                             {t("homework.createHomeworkSubmit", "Mark as complete")}
                           </Button>
@@ -1140,7 +1225,8 @@ export default function ProposalCard({
                             style={{
                               borderRadius: "100px",
                               background: "#f7f9fa",
-                              fontSize: "12px",
+                              font: 'var(--MH-Type-Label-Base)',
+                              letterSpacing: 0,
                               color: "#B9261A",
                               border: "1px solid #B9261A",
                               marginRight: "10px",
@@ -1149,6 +1235,8 @@ export default function ProposalCard({
                             {t("homework.cancel", "Cancel")}
                           </Button> */}
                           <Button
+                            type="button"
+                            variant="outline"
                             onClick={() => {
                               const currentStatus =
                                 inputs?.settings?.status ||
@@ -1159,27 +1247,7 @@ export default function ProposalCard({
                                   : "Needs feedback",
                               );
                             }}
-                            loading={updateLoading}
                             disabled={updateLoading}
-                            style={{
-                              borderRadius: "100px",
-                              background:
-                                (inputs?.settings?.status ||
-                                  activeHomework?.settings?.status) ===
-                                "Needs feedback"
-                                  ? "#D8D3E7"
-                                  : "#ffffff",
-                              fontSize: "12px",
-                              color: "#434343",
-                              border: `1.5px solid ${
-                                (inputs?.settings?.status ||
-                                  activeHomework?.settings?.status) ===
-                                "Needs feedback"
-                                  ? "#7D70AD"
-                                  : "#625B71"
-                              }`,
-                              marginRight: "10px",
-                            }}
                           >
                             {(inputs?.settings?.status ||
                               activeHomework?.settings?.status) ===
@@ -1198,17 +1266,10 @@ export default function ProposalCard({
                               activeHomework?.settings?.status) ===
                               "Needs feedback" && (
                               <Button
+                                type="button"
+                                variant="outline"
                                 onClick={() => handleStatusUpdate("Feedback given")}
-                                loading={updateLoading}
                                 disabled={updateLoading}
-                                style={{
-                                  borderRadius: "100px",
-                                  background: "white",
-                                  fontSize: "12px",
-                                  color: "#0D3944",
-                                  border: "1.5px solid #0D3944",
-                                  marginRight: "10px",
-                                }}
                               >
                                 {t(
                                   "teacherClass.feedbackGiven",
@@ -1227,6 +1288,8 @@ export default function ProposalCard({
               {/* New Homework Section */}
               {homeworks.length < 1 && !showNewHomework && (
                 <Button
+                  type="button"
+                  variant="filled"
                   onClick={() => {
                     setActiveHomework(null);
                     setShowNewHomework(true);
@@ -1253,14 +1316,6 @@ export default function ProposalCard({
                     });
                     homeworkContent.current = assignment?.placeholder || "";
                   }}
-                  style={{
-                    borderRadius: "100px",
-                    background: "#FDF2D0",
-                    fontSize: "14px",
-                    color: "#5D5763",
-                    border: "2px solid #5D5763",
-                    marginRight: "10px",
-                  }}
                   disabled={createLoading}
                 >
                   {t("homework.createNewEntry", "Create entry")}
@@ -1277,12 +1332,12 @@ export default function ProposalCard({
                     boxShadow: "2px 2px 8px 0 rgba(0, 0, 0, 0.10)",
                   }}
                 >
-                  <div style={h1}>
+                  <div className="MH-Type-Title-Large" style={h1}>
                     {t("homework.createNewEntry", "Create entry")}
                   </div>
 
                   <div style={{ marginBottom: "12px" }}>
-                    <p style={{ marginBottom: "0px" }}>
+                    <p style={fieldLabelStyle}>
                       {t("homework.assignmentTitle", "Assignment title")}
                     </p>
                     <input
@@ -1293,14 +1348,7 @@ export default function ProposalCard({
                           target: { name: "title", value: e.target.value },
                         })
                       }
-                      style={{
-                        width: "50%",
-                        minWidth: "20px",
-                        padding: "8px",
-                        borderRadius: "4px",
-                        border: "1px solid #ccc",
-                        marginTop: "4px",
-                      }}
+                      style={fieldInputStyle}
                     />
                   </div>
 
@@ -1311,7 +1359,7 @@ export default function ProposalCard({
                         marginTop: "4px",
                       }}
                     >
-                      <p style={{ marginBottom: "0px" }}>
+                      <p style={fieldLabelStyle}>
                         {t("homework.yourEntry", "Your entry")}
                       </p>
                       <TipTapEditor
@@ -1334,49 +1382,29 @@ export default function ProposalCard({
                     </div>
                   </div>
 
-                  <div style={{ display: "flex", gap: "8px" }}>
+                  <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                     <Button
+                      type="button"
+                      variant="tonal"
                       onClick={handleCreateHomeworkSubmit}
-                      loading={createLoading}
                       disabled={createLoading}
-                      style={{
-                        borderRadius: "100px",
-                        background: "#def8fb",
-                        fontSize: "12px",
-                        color: "#3d85b0",
-                        border: "1px solid #3d85b0",
-                        marginRight: "10px",
-                      }}
                     >
                       {t("homework.createHomeworkSubmit", "Mark as complete")}
                     </Button>
                     <Button
+                      type="button"
+                      variant="outline"
                       onClick={handleCreateHomeworkDraft}
-                      loading={createLoading}
                       disabled={createLoading}
-                      style={{
-                        borderRadius: "100px",
-                        background: "white",
-                        fontSize: "12px",
-                        color: "#336F8A",
-                        border: "1px solid #336F8A",
-                        marginRight: "10px",
-                      }}
                     >
                       {t("homework.saveHomeworkDraft", "Save Draft")}
                     </Button>
                     <Button
+                      type="button"
+                      variant="text"
                       onClick={() => {
                         setShowNewHomework(false);
                         clearForm();
-                      }}
-                      style={{
-                        borderRadius: "100px",
-                        background: "#f7f9fa",
-                        fontSize: "12px",
-                        color: "#B9261A",
-                        border: "1px solid #B9261A",
-                        marginRight: "10px",
                       }}
                     >
                       {t("homework.cancel", "Cancel")}
@@ -1390,17 +1418,7 @@ export default function ProposalCard({
         <Modal.Actions
           style={{ background: "#f9fafb", borderTop: "1px solid #e0e0e0" }}
         >
-          <Button
-            onClick={onClose}
-            style={{
-              borderRadius: "100px",
-              background: "#f7f9fa",
-              fontSize: "12px",
-              color: "#336F8A",
-              border: "1px solid #336F8A",
-              marginRight: "10px",
-            }}
-          >
+          <Button variant="outline" type="button" onClick={onClose}>
             {t("board.expendedCard.close", "Close")}
           </Button>
         </Modal.Actions>
@@ -1410,35 +1428,43 @@ export default function ProposalCard({
 
   return (
     <>
-      <Navigation
-        query={query}
-        user={user}
-        tab={tab}
-        toggleSidebar={() => {}}
-        proposalId={proposalId}
-        cardId={cardId}
-        saveBtnFunction={onUpdateCard}
-        inputs={inputs}
-        handleSettingsChange={handleSettingsChange}
-        hasContentChanged={hasContentChanged}
-      />
+      {isPreview ? null : (
+        <Navigation
+          query={query}
+          user={user}
+          tab={tab}
+          proposalId={proposalId}
+          cardId={cardId}
+          onBack={handleBack}
+          inputs={inputs}
+          handleSettingsChange={handleSettingsChange}
+          saveIndicator={
+            <SaveIndicator
+              saveState={saveState}
+              connecting={session.status === "connecting"}
+              onRetry={retry}
+            />
+          }
+        />
+      )}
       <StyledProposal>
         <div className="post">
-          <div className="proposalCardBoard">
+          <CardColumns>
             <div className="textBoard">
               <div className="cardHeader">{inputs?.title}</div>
               <ReadOnlyTipTap>
                 <div className="ProseMirror">
-                  {ReactHtmlParser(inputs?.description)}
+                  {parseSafeHtml(inputs?.description)}
                 </div>
               </ReadOnlyTipTap>
-              {assignableToStudents &&
+              {!isPreview &&
+                assignableToStudents &&
                 (assignedCount > 0 || canAddAssignment) && (
                   <div>
                     <div className="cardSubheaderAssign" style={{ display: "flex", alignItems: "center", gap: "8px"}}>
                       {t("mainCard.assignedTo", "Assigned to")}
                       {!canAddAssignment ? (
-                        <InfoTooltip
+                        <Tooltip
                           content={t(
                             "assigned.onlyTeachersMentorsCanAdd",
                             "Only teachers and mentors can add assignments"
@@ -1447,7 +1473,7 @@ export default function ProposalCard({
                           <div style={{display: "flex", alignItems: "center", justifyContent: "center"}}>
                             <img style={{ opacity: 0.5 }} src="/assets/icons/question_mark.svg" alt="Lock" />
                           </div>
-                        </InfoTooltip>
+                        </Tooltip>
                       ) : (
                         <></>
                       )}
@@ -1464,56 +1490,71 @@ export default function ProposalCard({
                     />
                   </div>
                 )}
-              {proposalCard?.settings?.includeInReport && (
+              {proposalCard?.settings?.includeInReport &&
+                previousEntries.length > 0 && (
+                <>
+                  <div className="cardSubheader">
+                    {t("mainCard.previousEntries", "Your previous entries")}
+                  </div>
+                  {previousEntries.map((entry) => {
+                    const open = openEntryKeys.includes(entry.key);
+                    const label = entry.isOriginal
+                      ? t("mainCard.originalEntry", "Your original entry")
+                      : entry.title;
+                    return (
+                      <div className="originalEntryBlock" key={entry.key}>
+                        <button
+                          type="button"
+                          className="originalEntryBlockHeader"
+                          onClick={() => toggleEntry(entry.key)}
+                          aria-expanded={open}
+                          aria-label={label}
+                        >
+                          <span>
+                            {label}
+                            {entry.submittedAt && (
+                              <span className="originalEntryBlockDate">
+                                {moment(entry.submittedAt).format("MMMM DD, YYYY")}
+                              </span>
+                            )}
+                          </span>
+                          <span style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                            <img style={{ transform: `${open ? 'rotate(270deg)' : 'rotate(90deg)'}`,  width: "8px", height: "8px" }} src="/assets/icons/back.svg" alt={t("cardNavigation.back", "back")} />
+                            <img style={{ transform: `${open ? 'rotate(90deg)' : 'rotate(270deg)'}`,  width: "8px", height: "8px" }} src="/assets/icons/back.svg" alt={t("cardNavigation.back", "back")} />
+                          </span>
+                        </button>
+                        {open && (
+                          <div className="originalEntryBlockContent">
+                            <ReadOnlyTipTap>
+                              <div className="ProseMirror">
+                                {parseSafeHtml(entry.content || "")}
+                              </div>
+                            </ReadOnlyTipTap>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+
+              {proposalCard?.settings?.includeInReport && !isLocked && (
                 <>
                   <div className="cardSubheader">
                     {t("mainCard.yourEntry", "Your entry")}
                   </div>
-                  {isLocked ? (
-                    <div className="originalEntryBlock">
-                      <button
-                        type="button"
-                        className="originalEntryBlockHeader"
-                        onClick={() => setOriginalActive(!originalActive)}
-                        aria-expanded={originalActive}
-                        aria-label={t("mainCard.expandOriginalEntry", "Expand to see your original entry")}
-                      >
-                        <span>{t("mainCard.expandOriginalEntry", "Expand to see your original entry")}</span>
-                        <span style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-                          <img style={{ transform: `${originalActive ? 'rotate(270deg)' : 'rotate(90deg)'}`,  width: "8px", height: "8px" }} src="/assets/icons/back.svg" alt={t("cardNavigation.back", "back")} />
-                          <img style={{ transform: `${originalActive ? 'rotate(90deg)' : 'rotate(270deg)'}`,  width: "8px", height: "8px" }} src="/assets/icons/back.svg" alt={t("cardNavigation.back", "back")} />
-                          {/* <Icon name="chevron up" />
-                          <Icon name="chevron down" /> */}
-                        </span>
-                      </button>
-                      {originalActive && (
-                        <div className="originalEntryBlockContent">
-                          <ReadOnlyTipTap>
-                            <div className="ProseMirror">
-                              {ReactHtmlParser(content?.current || "")}
-                            </div>
-                          </ReadOnlyTipTap>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
                     <div onFocus={handleFocus}>
                       <TipTapEditor
-                        content={content?.current}
+                        content={values.content}
                         collaboration={
-                          collabDocumentName
-                            ? {
-                                documentName: collabDocumentName,
-                                field: "content",
-                              }
+                          collabProvider
+                            ? { provider: collabProvider, field: "content" }
                             : null
                         }
                         collaborationUser={collaborationUser}
-                        onUpdate={(newContent) =>
-                          handleContentChange({
-                            contentType: "content",
-                            newContent,
-                          })
+                        isEditable={editorsReady}
+                        onUpdate={(html, meta) =>
+                          updateField("content", html, meta)
                         }
                         mediaLibraryId={
                           proposal?.id || proposalId
@@ -1528,7 +1569,6 @@ export default function ProposalCard({
                         }
                       />
                     </div>
-                  )}
                 </>
               )}
 
@@ -1539,21 +1579,16 @@ export default function ProposalCard({
                   </div>
                     <div onFocus={handleFocus}>
                       <TipTapEditor
-                        content={revisedContent?.current}
+                        content={values.revisedContent}
                         collaboration={
-                          collabDocumentName
-                            ? {
-                                documentName: collabDocumentName,
-                                field: "revisedContent",
-                              }
+                          collabProvider
+                            ? { provider: collabProvider, field: "revisedContent" }
                             : null
                         }
                         collaborationUser={collaborationUser}
-                        onUpdate={(newContent) =>
-                          handleContentChange({
-                            contentType: "revisedContent",
-                            newContent,
-                          })
+                        isEditable={editorsReady}
+                        onUpdate={(html, meta) =>
+                          updateField("revisedContent", html, meta)
                         }
                         mediaLibraryId={
                           proposal?.id || proposalId
@@ -1570,18 +1605,24 @@ export default function ProposalCard({
                     </div>
                 </>
               )}
+
+              {/* Students pick under their entry; the teacher preview keeps it
+                  in the side panel. */}
+              {showStudentTaskPicker && !isPreview && (
+                <div style={{ marginTop: "24px" }}>{studentTaskPicker}</div>
+              )}
             </div>
             <div className="infoBoard">
               {/* Display Linked Items: Assignments first, then combined Resources */}
-              {(inputs?.assignments?.length > 0 ||
-                inputs?.resources?.length > 0 ||
-                inputs?.tasks?.length > 0 ||
+              {(visibleAssignments.length > 0 ||
+                visibleResources.length > 0 ||
+                linkedTasks.length > 0 ||
                 inputs?.studies?.length > 0) && (
                 <div className="linkedItemsSection">
-                  {inputs?.assignments?.length > 0 && (
+                  {visibleAssignments.length > 0 && (
                     <PreviewSection
                       title={t("board.expendedCard.previewLinkedAssignments", "Linked Assignments")}
-                      items={inputs.assignments}
+                      items={visibleAssignments}
                       type="assignment"
                       proposal={proposal}
                       classId={proposal?.usedInClass?.id}
@@ -1590,17 +1631,17 @@ export default function ProposalCard({
                       homeworkStatusByAssignmentId={homeworkStatusByAssignmentId}
                     />  
                   )}
-                  {(inputs?.resources?.length > 0 ||
-                    inputs?.tasks?.length > 0 ||
+                  {(visibleResources.length > 0 ||
+                    linkedTasks.length > 0 ||
                     inputs?.studies?.length > 0) && (
                     <PreviewSection
                       title={t("board.expendedCard.previewLinkedResources", "Linked Resources")}
                       sections={[
-                        ...(inputs?.resources?.length > 0
-                          ? [{ items: inputs.resources, type: "resource" }]
+                        ...(visibleResources.length > 0
+                          ? [{ items: visibleResources, type: "resource" }]
                           : []),
-                        ...(inputs?.tasks?.length > 0
-                          ? [{ items: inputs.tasks, type: "task" }]
+                        ...(linkedTasks.length > 0
+                          ? [{ items: linkedTasks, type: "task" }]
                           : []),
                         ...(inputs?.studies?.length > 0
                           ? [{ items: inputs.studies, type: "study" }]
@@ -1623,30 +1664,23 @@ export default function ProposalCard({
                 </div>
 
               )}
+              {showStudentTaskPicker && isPreview && studentTaskPicker}
               <div className="proposalCardComments">
                 <div className="cardSubheader">
                   {t("mainCard.comments", "Comments")}
                 </div>
                 <TipTapEditor
-                  content={inputs.comment}
+                  content={values.comment}
                   collaboration={
-                    collabDocumentName
-                      ? { documentName: collabDocumentName, field: "comment" }
+                    collabProvider
+                      ? { provider: collabProvider, field: "comment" }
                       : null
                   }
                   collaborationUser={collaborationUser}
-                  onUpdate={(newContent) => {
-                    if (!hasContentChanged) {
-                      setHasContentChanged(true);
-                    }
-                    handleChange({
-                      target: {
-                        name: "comment",
-                        value: newContent,
-                      },
-                    });
-                  }}
-                  editable={true}
+                  isEditable={editorsReady}
+                  onUpdate={(html, meta) =>
+                    updateField("comment", html, meta)
+                  }
                   limitedToolbar={true}
                   mediaLibraryId={
                     proposal?.id || proposalId
@@ -1665,6 +1699,66 @@ export default function ProposalCard({
                   )}
                 />
               </div>
+              {cardMilestones.length > 0 ? (
+                <div
+                  className="proposalCardMilestones"
+                  style={{ display: "grid", gap: "8px", marginTop: "16px" }}
+                >
+                  <div className="cardSubheader">
+                    {t("mainCard.milestones", "Milestones")}
+                  </div>
+                  <div
+                    style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}
+                  >
+                    {cardMilestones.map(({ milestone, actionCardId, completed }) => {
+                      const open =
+                        !isPreview && actionCardId
+                          ? () => openMilestoneCard(actionCardId)
+                          : undefined;
+                      const icon = completed ? (
+                        <MilestoneCompletedIcon width={18} height={18} />
+                      ) : (
+                        <MilestoneIcon width={18} height={18} />
+                      );
+                      const label = milestone.title || milestone.key;
+                      if (!completed) {
+                        return (
+                          <Chip
+                            key={milestone.id || milestone.key}
+                            label={label}
+                            leading={icon}
+                            onClick={open}
+                          />
+                        );
+                      }
+                      // Completed: static look, but still opens the milestone.
+                      // Static chips ignore clicks, so a bare button carries it.
+                      const chip = (
+                        <Chip variant="static" tone="neutral" label={label} leading={icon} />
+                      );
+                      return open ? (
+                        <button
+                          key={milestone.id || milestone.key}
+                          type="button"
+                          onClick={open}
+                          style={{
+                            display: "inline-flex",
+                            margin: 0,
+                            padding: 0,
+                            border: "none",
+                            background: "none",
+                            cursor: "pointer",
+                          }}
+                        >
+                          {chip}
+                        </button>
+                      ) : (
+                        <span key={milestone.id || milestone.key}>{chip}</span>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : null}
               <Modal
                 open={resourceModalState.open}
                 onClose={closeResourceModalHandler}
@@ -1672,12 +1766,10 @@ export default function ProposalCard({
                 style={{ borderRadius: "12px", overflow: "hidden" }}
               >
                 <Modal.Header
+                  className="MH-Type-Title-Large"
                   style={{
                     background: "#f9fafb",
                     borderBottom: "1px solid #e0e0e0",
-                    fontFamily: "Inter, sans-serif",
-                    fontWeight: 600,
-                    letterSpacing: "0.15px",
                   }}
                 >
                   {activeResource?.title ||
@@ -1692,7 +1784,7 @@ export default function ProposalCard({
                   ) : activeResource ? (
                     <ReadOnlyTipTap>
                       <div className="ProseMirror">
-                        {ReactHtmlParser(activeResource?.content?.main || "")}
+                        {parseSafeHtml(activeResource?.content?.main || "")}
                       </div>
                     </ReadOnlyTipTap>
                   ) : (
@@ -1715,21 +1807,16 @@ export default function ProposalCard({
                   }}
                 >
                   <Button
+                    type="button"
+                    variant="filled"
                     onClick={closeResourceModalHandler}
-                    style={{
-                      borderRadius: "100px",
-                      background: "#336F8A",
-                      fontSize: "16px",
-                      color: "white",
-                      border: "1px solid #336F8A",
-                    }}
                   >
                     {t("board.expendedCard.close", "Close")}
                   </Button>
                 </Modal.Actions>
               </Modal>
             </div>
-          </div>
+          </CardColumns>
         </div>
       </StyledProposal>
 

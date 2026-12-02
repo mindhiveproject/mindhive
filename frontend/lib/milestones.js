@@ -3,7 +3,7 @@ import {
   RESOLVE_MILESTONES_FOR_BOARD,
 } from "../components/Queries/Milestone";
 import { normalizeCurriculumType } from "./curriculumTypes";
-import { FEEDBACK_CENTER_TABS } from "./feedbackCenterTabs";
+import { isFeedbackCenterMilestone } from "./feedbackCenterTabs";
 
 export { GET_MILESTONES, RESOLVE_MILESTONES_FOR_BOARD };
 
@@ -113,6 +113,18 @@ export function resolveReviewFormKey(milestone, curriculumType) {
     .replace(/\{\{curriculumType\}\}/g, normalizedType);
 }
 
+export function isStudyStatusMilestone(milestone) {
+  if (!milestone) return false;
+  return (
+    milestone.statusTarget === "study" ||
+    milestone.actionCardType === "ACTION_COLLECTING_DATA"
+  );
+}
+
+export function milestoneHasReviewQuestionnaire(milestone) {
+  return !!milestone && !isStudyStatusMilestone(milestone);
+}
+
 export function canUserReviewMilestone(
   userPermissions = [],
   milestone,
@@ -137,6 +149,19 @@ export function isActionCard(card) {
   return (
     card.type === "ACTION" ||
     (card.type && card.type.startsWith("ACTION_"))
+  );
+}
+
+/**
+ * Whether a student opening this action card lands on the study-submission
+ * page (SubmitStudy) rather than the review-submission page (SubmitAction).
+ * Custom data-collection milestones carry only statusTarget "study".
+ */
+export function isDataCollectionActionCard(card, milestone) {
+  return (
+    card?.type === "ACTION_COLLECTING_DATA" ||
+    milestone?.key === "DATA_COLLECTION" ||
+    isStudyStatusMilestone(milestone)
   );
 }
 
@@ -241,6 +266,17 @@ export function expandReviewStepAliases(stepKey, milestones = []) {
   return aliases;
 }
 
+/**
+ * Milestone.reviewStage / key are lowercase. Match either spelling.
+ */
+export function reviewStageMatches(reviewStage, expectedStages = []) {
+  if (reviewStage == null) return false;
+  const needle = String(reviewStage).toLowerCase();
+  return expectedStages.some(
+    (stage) => stage != null && String(stage).toLowerCase() === needle
+  );
+}
+
 export function cardIncludedInReviewStep(card, actionCardOrMilestone, milestones = []) {
   const settings = parseCardSettings(card);
   const steps = settings?.includeInReviewSteps || [];
@@ -277,6 +313,71 @@ export function cardIncludedInReviewStep(card, actionCardOrMilestone, milestones
     const stepAliases = expandReviewStepAliases(step, milestones);
     return [...stepAliases].some((alias) => targetAliases.has(alias));
   });
+}
+
+export function actionCardMatchesReviewStep(card, milestoneKey, milestones = []) {
+  if (!isActionCard(card) || !milestoneKey) return false;
+  const resolved = getMilestoneFromCard(card, milestones);
+  const aliases = expandReviewStepAliases(milestoneKey, milestones);
+  if (resolved) {
+    return (
+      aliases.has(resolved.key) ||
+      aliases.has(resolved.id) ||
+      aliases.has(resolved.actionCardType)
+    );
+  }
+  return cardTypeMatchesMilestone(card.type, milestoneKey, milestones);
+}
+
+/**
+ * Add or remove a review step on a card's settings, keeping includeInReport
+ * in sync: on when any step remains, off when the last step is removed.
+ */
+export function setCardReviewStepMembership(
+  settings,
+  step,
+  included,
+  milestones = []
+) {
+  const current =
+    settings && typeof settings === "object" && !Array.isArray(settings)
+      ? settings
+      : parseCardSettings({ settings });
+  const steps = Array.isArray(current.includeInReviewSteps)
+    ? [...current.includeInReviewSteps]
+    : [];
+
+  const stepKey =
+    typeof step === "string" ? step : step?.value || step?.key || "";
+  const actionCardType =
+    typeof step === "string" ? undefined : step?.actionCardType;
+
+  const aliases = expandReviewStepAliases(stepKey, milestones);
+  if (actionCardType) {
+    expandReviewStepAliases(actionCardType, milestones).forEach((alias) =>
+      aliases.add(alias)
+    );
+  }
+
+  const withoutStep = steps.filter((s) => !aliases.has(s));
+  const nextSteps = included
+    ? withoutStep.includes(stepKey)
+      ? withoutStep
+      : [...withoutStep, stepKey]
+    : withoutStep;
+
+  const next = {
+    ...current,
+    includeInReviewSteps: nextSteps,
+  };
+
+  if (included) {
+    next.includeInReport = true;
+  } else if (nextSteps.length === 0) {
+    next.includeInReport = false;
+  }
+
+  return next;
 }
 
 export function getReviewStepOptions(milestones = [], t) {
@@ -335,21 +436,5 @@ export function getReviewStepOptions(milestones = [], t) {
 }
 
 export function getFeedbackCenterMilestones(milestones = []) {
-  const templateBoardMs = milestones.filter(
-    (m) =>
-      m.scope === "template" &&
-      m.statusTarget === "board" &&
-      m.showInFeedbackCenter !== false
-  );
-  if (templateBoardMs.length > 0) {
-    return [...templateBoardMs].sort(
-      (a, b) => (a.position ?? 0) - (b.position ?? 0)
-    );
-  }
-
-  return FEEDBACK_CENTER_TABS.map((tab) =>
-    getMilestoneByKey(tab.milestoneKey, milestones)
-  ).filter(
-    (m) => m && m.statusTarget === "board" && m.showInFeedbackCenter !== false
-  );
+  return (milestones || []).filter(isFeedbackCenterMilestone);
 }

@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { Message, Icon, Table } from "semantic-ui-react";
 import useTranslation from "next-translate/useTranslation";
 import { DATAFRAME_SAFETY_PYTHON } from "../_shared/pyodideDataframeSafety";
+import { JSON_SAFE_RESULT_PYTHON, hasUndefinedTestStatistic } from "../_shared/pyodideResultSafety";
+import DataNotice from "../_shared/DataNotice";
 import { selectorListForPyodide, selectorValueForPyodide } from "../../../Helpers/selectorValueForPyodide";
-import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask } from "../../../Helpers/pyodideWorkspaceRegistration";
+import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask, countSliceRows } from "../../../Helpers/pyodideWorkspaceRegistration";
 import useResolvedJournalSlice from "../../../Hooks/useResolvedJournalSlice";
 
 export default function Render({ code, pyodide, sectionId, content }) {
@@ -14,6 +16,7 @@ export default function Render({ code, pyodide, sectionId, content }) {
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [noRows, setNoRows] = useState(false);
   const statTestType = content?.type;
 
   const getStatTestEmptyStateImageSrc = (type) => {
@@ -32,6 +35,7 @@ export default function Render({ code, pyodide, sectionId, content }) {
 
   useEffect(() => {
     async function executeTest() {
+      setNoRows(false);
       if (
         !pyodide ||
         !code?.trim() ||
@@ -124,6 +128,14 @@ col2 = "${escapePy(pyCol(s.col2))}"
   `.trim(); // .trim() removes leading/trailing newlines & spaces
       }
 
+      if (countSliceRows(slice) === 0) {
+        setResult(null);
+        setError(null);
+        setNoRows(true);
+        setIsRunning(false);
+        return;
+      }
+
       setIsRunning(true);
       setError(null);
       setResult(null);
@@ -136,6 +148,7 @@ import json
 import numpy as np
 import pandas as pd
 ${DATAFRAME_SAFETY_PYTHON}
+${JSON_SAFE_RESULT_PYTHON}
 
 def to_native(obj):
     if isinstance(obj, (np.bool_, np.integer, np.floating)):
@@ -170,7 +183,7 @@ ${
             "message": "Code did not produce a 'result' dictionary"
         })
 
-${funcName}()
+_mh_json_safe(${funcName}())
 `.trim();
 
         const returned = await enqueueJsWorkspaceTask(async () => {
@@ -216,6 +229,21 @@ ${funcName}()
         <Icon name="circle notched" loading />
         <Message.Content>Computing...</Message.Content>
       </Message>
+    );
+  }
+
+  if (noRows) {
+    return (
+      <DataNotice
+        message={t(
+          "dataJournal.dataNotice.noRows",
+          {},
+          {
+            default:
+              "This dataset has no rows to analyze. Check the dataset's filters, or wait until data has been collected.",
+          },
+        )}
+      />
     );
   }
 
@@ -265,7 +293,7 @@ ${funcName}()
             marginBottom: "1rem",
           }}
         >
-          <div style={{ fontWeight: 600, fontSize: "16px", textAlign: "left" }}>
+          <div className="MH-Type-Title-Base" style={{ textAlign: "left" }}>
             {t(
               "dataJournal.statTest.emptyState.title",
               {},
@@ -328,6 +356,21 @@ ${funcName}()
     );
   }
 
+  if (hasUndefinedTestStatistic(result)) {
+    return (
+      <DataNotice
+        message={t(
+          "dataJournal.dataNotice.testNoVariation",
+          {},
+          {
+            default:
+              "This test can't be computed with this data: the values don't vary (for example, every value in a group or variable is the same). The test needs some variation to compare.",
+          },
+        )}
+      />
+    );
+  }
+
   // ── Success rendering (works for both tTest and anova) ────────────────────
   return (
     <div
@@ -335,7 +378,6 @@ ${funcName}()
         padding: "1.5rem",
         maxWidth: "800px",
         margin: "0 auto",
-        fontFamily: "system-ui, sans-serif",
       }}
     >
       <h3
@@ -476,10 +518,10 @@ ${funcName}()
       {/* Interpretation */}
       {result.interpretation && (
         <p
+          className="MH-Type-Body-Base"
           style={{
             marginTop: "1.5rem",
             textAlign: "center",
-            lineHeight: "1.6",
             color: "#2d3748",
           }}
           dangerouslySetInnerHTML={{ __html: result.interpretation }}
@@ -489,8 +531,8 @@ ${funcName}()
       {/* Significance footnote */}
       {result.significant && (
         <p
+          className="MH-Type-Body-Base"
           style={{
-            fontSize: "0.85em",
             color: "#718096",
             textAlign: "center",
             marginTop: "1rem",

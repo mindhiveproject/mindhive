@@ -1,15 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@apollo/client";
+import ReactHtmlParser from "react-html-parser";
 import { Button, Modal } from "semantic-ui-react";
 import TipTapEditor from "../../../TipTap/Main";
+import { ReadOnlyTipTap } from "../../../TipTap/ReadOnlyTipTap";
 import Chip from "../../../DesignSystem/Chip";
 import { GET_RESOURCE } from "../../../Queries/Resource";
+import { canEditLinkedItem } from "../../../../lib/linkedItemActions";
 import {
   CREATE_RESOURCE,
   UPDATE_RESOURCE,
   mergeResourceSettings,
 } from "../../../Mutations/Resource";
-import { TYPO } from "./utils";
+import { ABOVE_DS_MODAL_DIMMER, stripHtml, TYPO } from "./utils";
 
 export default function ResourceEditModal({
   open,
@@ -36,6 +39,12 @@ export default function ResourceEditModal({
   const [formState, setFormState] = useState(getDefaultFormState);
   const [hasChanges, setHasChanges] = useState(false);
   const [mutationError, setMutationError] = useState(null);
+  // Read-only view of the current (possibly unsaved) form content.
+  const [previewing, setPreviewing] = useState(false);
+  // Which resource the form was last filled from. Once filled, later updates to
+  // the cached resource (board polling, a collaborator's save) must not wipe
+  // unsaved edits.
+  const seededKeyRef = useRef(null);
 
   const isPublicTemplate = sourceType === "public";
   const effectiveTemplateId = templateId || resourceId || null;
@@ -45,6 +54,8 @@ export default function ResourceEditModal({
     isPublicTemplate && choice !== "existing" && !needsChoice;
 
   useEffect(() => {
+    setPreviewing(false);
+    seededKeyRef.current = null;
     if (open) {
       if (isPublicTemplate) {
         if (existingCustomResourceId) {
@@ -109,6 +120,17 @@ export default function ResourceEditModal({
     skip: !open || !activeResourceId || needsChoice,
     fetchPolicy: "network-only",
   });
+  const loadedResource = data?.resource;
+  const userIsAdmin = user?.permissions
+    ?.map((permission) => permission?.name)
+    .includes("ADMIN");
+  const canEditLoadedOriginal =
+    userIsAdmin || canEditLinkedItem(loadedResource, user, "resource");
+  // Defense in depth: fetched ownership data wins even if a caller supplied
+  // an incorrect sourceType.
+  const shouldCreateCopy =
+    isCreatingCopy ||
+    Boolean(loadedResource?.isPublic && !canEditLoadedOriginal);
 
   useEffect(() => {
     if (!open || needsChoice) {
@@ -116,18 +138,21 @@ export default function ResourceEditModal({
     }
 
     const resource = data?.resource;
-    if (resource) {
+    if (resource && !loading) {
+      const seedKey = `${resource.id}:${shouldCreateCopy}`;
+      if (seededKeyRef.current === seedKey) return;
+      seededKeyRef.current = seedKey;
       setFormState({
         title: resource.title || "",
         description: resource.description || "",
         content: resource.content?.main || "",
         settings: mergeResourceSettings(resource.settings),
         isPublic:
-          !isCreatingCopy && resource.isPublic ? resource.isPublic : false,
+          !shouldCreateCopy && resource.isPublic ? resource.isPublic : false,
       });
       setHasChanges(false);
     }
-  }, [data, open, needsChoice, isCreatingCopy]);
+  }, [data, loading, open, needsChoice, shouldCreateCopy]);
 
   const [createResource, { loading: creating }] = useMutation(CREATE_RESOURCE);
   const [updateResource, { loading: updating }] = useMutation(UPDATE_RESOURCE);
@@ -142,14 +167,14 @@ export default function ResourceEditModal({
   };
 
   const handleSave = async () => {
-    if (!onSaved || (!isCreatingCopy && !activeResourceId)) {
+    if (!onSaved || (!shouldCreateCopy && !activeResourceId)) {
       return;
     }
 
     setMutationError(null);
 
     try {
-      if (isCreatingCopy) {
+      if (shouldCreateCopy) {
         const input = {
           title: formState.title,
           description: formState.description,
@@ -186,7 +211,6 @@ export default function ResourceEditModal({
           templateId: effectiveTemplateId,
         });
 
-        alert(t("boardManagement.savedRessource", "Resource saved"));
       } else {
         await updateResource({
           variables: {
@@ -195,7 +219,10 @@ export default function ResourceEditModal({
             description: formState.description,
             content: { main: formState.content },
             settings: mergeResourceSettings(formState.settings),
-            isPublic: formState.isPublic,
+            // Owner-only field: class staff editing a class copy leave it out.
+            ...(userIsAdmin || loadedResource?.author?.id === user?.id
+              ? { isPublic: formState.isPublic }
+              : {}),
             updatedAt: new Date().toISOString(),
           },
         });
@@ -206,7 +233,6 @@ export default function ResourceEditModal({
           templateId: effectiveTemplateId,
         });
 
-        alert(t("assignment.changeSuccess", "Changes saved successfully"));
       }
 
       setHasChanges(false);
@@ -219,12 +245,9 @@ export default function ResourceEditModal({
 
   if (!resourceId) return null;
 
-  const userIsAdmin = user?.permissions
-    ?.map((permission) => permission?.name)
-    .includes("ADMIN");
-
   return (
     <Modal
+      dimmer={ABOVE_DS_MODAL_DIMMER}
       open={open}
       onClose={onClose}
       size="large"
@@ -242,19 +265,22 @@ export default function ResourceEditModal({
         }}
       >
         <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "10px" }}>
-          {isCreatingCopy
+          {shouldCreateCopy
             ? t("boardManagement.customizeRessource", "Customize Resource")
             : t("boardManagement.editResource", "Edit Resource")}
-          {!isCreatingCopy && hasChanges && (
+          {!shouldCreateCopy && hasChanges && (
             <span style={{ ...TYPO.caption, color: "#8A2CF6" }}>
               {t("assignment.unsavedChanges", "(Unsaved changes)")}
             </span>
           )}
         </span>
         <Chip
-          label={t("board.editMode", "You are in Edit Mode")}
+          label={
+            previewing
+              ? t("board.expendedCard.preview", "Preview")
+              : t("board.editMode", "You are in Edit Mode")
+          }
           selected={false}
-          shape="square"
         />
       </Modal.Header>
       <Modal.Content
@@ -347,7 +373,7 @@ export default function ResourceEditModal({
                 )}
               </div>
             )}
-            {isCreatingCopy && (
+            {shouldCreateCopy && (
               <div
                 style={{
                   background: "#EEF6FB",
@@ -366,6 +392,30 @@ export default function ResourceEditModal({
             )}
             {loading ? (
               <p>{t("common.loading", "Loading...")}</p>
+            ) : previewing ? (
+              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                <h3 style={{ ...TYPO.titleS, color: "#274E5B", margin: 0 }}>
+                  {stripHtml(formState.title) || "Untitled"}
+                </h3>
+                {formState.description && (
+                  <p style={{ ...TYPO.body, color: "#274E5B", margin: 0, whiteSpace: "pre-wrap" }}>
+                    {formState.description}
+                  </p>
+                )}
+                <div
+                  style={{
+                    padding: "16px",
+                    border: "1px solid #D3E0E3",
+                    borderRadius: "12px",
+                  }}
+                >
+                  <ReadOnlyTipTap>
+                    <div className="ProseMirror">
+                      {ReactHtmlParser(formState.content || "")}
+                    </div>
+                  </ReadOnlyTipTap>
+                </div>
+              </div>
             ) : (
               <>
                 <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
@@ -406,7 +456,7 @@ export default function ResourceEditModal({
                   />
                 </div>
 
-                {userIsAdmin && !isCreatingCopy && (
+                {userIsAdmin && !shouldCreateCopy && (
                   <div
                     style={{
                       display: "flex",
@@ -458,11 +508,21 @@ export default function ResourceEditModal({
                       handleFieldChange("content", newContent)
                     }
                     mediaLibraryId={proposal?.id}
-                    mediaLibrarySource={{
-                      sourceType: "resourceContent",
-                      sourceId: activeResourceId || resourceId || null,
-                      createdWith: "upload",
-                    }}
+                    mediaLibrarySource={
+                      // A copy has no id until saved; don't attribute its media
+                      // to the template it's copied from.
+                      shouldCreateCopy
+                        ? {
+                            sourceType: "proposalBoard",
+                            sourceId: proposal?.id || null,
+                            createdWith: "upload",
+                          }
+                        : {
+                            sourceType: "resourceContent",
+                            sourceId: activeResourceId || resourceId || null,
+                            createdWith: "upload",
+                          }
+                    }
                   />
                 </div>
               </>
@@ -475,9 +535,27 @@ export default function ResourceEditModal({
       >
         {!needsChoice && (
           <Button
+            disabled={loading || !!error}
+            onClick={() => setPreviewing((prev) => !prev)}
+            style={{
+              borderRadius: "100px",
+              background: "white",
+              ...TYPO.bodyMedium,
+              color: "#336F8A",
+              border: "1px solid #336F8A",
+              marginRight: "10px",
+            }}
+          >
+            {previewing
+              ? t("board.expendedCard.backToEditing", "Back to editing")
+              : t("board.expendedCard.preview", "Preview")}
+          </Button>
+        )}
+        {!needsChoice && (
+          <Button
             loading={saving}
             disabled={
-              saving || (!isCreatingCopy && !hasChanges) || loading || !!error
+              saving || (!shouldCreateCopy && !hasChanges) || loading || !!error
             }
             style={{
               borderRadius: "100px",
@@ -489,7 +567,7 @@ export default function ResourceEditModal({
             }}
             onClick={handleSave}
           >
-            {isCreatingCopy
+            {shouldCreateCopy
               ? t("boardManagement.saveOwnRessource", "Save my copy")
               : t("assignment.save", "Save Changes")}
           </Button>

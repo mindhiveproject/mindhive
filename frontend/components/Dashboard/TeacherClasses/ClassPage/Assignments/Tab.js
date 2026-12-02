@@ -7,7 +7,11 @@ import { Modal } from "semantic-ui-react";
 import useTranslation from "next-translate/useTranslation";
 import styled from "styled-components";
 
-import { getPrimaryTemplateBoardId } from "../../../../../lib/classTemplateBoards";
+import {
+  getCardsOnClassTemplateBoards,
+  getClassTemplateBoards,
+  getClassTemplateBoardTitle,
+} from "../../../../../lib/classTemplateBoards";
 
 // Mandatory CSS required by the Data Grid
 import "ag-grid-community/styles/ag-grid.css";
@@ -20,18 +24,21 @@ import { EDIT_ASSIGNMENT, DELETE_ASSIGNMENT } from "../../../../Mutations/Assign
 import { GET_CLASS_ASSIGNMENTS } from "../../../../Queries/Assignment";
 import ConnectAssignmentToCardModal from "./ConnectAssignmentToCardModal";
 import BulkActionsModal from "./BulkActionsModal";
-import DropdownMenu from "../../../../DesignSystem/DropdownMenu";
+import RowActionsMenu from "../RowActionsMenu";
 import Button from "../../../../DesignSystem/Button";
+import Chip from "../../../../DesignSystem/Chip";
+import { isClassTeacherOrMentor as classUserIsTeacherOrMentor } from "../../../../../lib/classTeacherUtils";
+import { ProjectCardIcon } from "../../../../DesignSystem/Icons";
+import { useClassTablePrefs } from "../useClassTablePrefs";
 
-const SecondaryButton = styled.button`
+// Toggle/filter chrome — not a CTA. Keep as local styled button.
+const LinkedCardsToggleButton = styled.button`
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 8px 16px;
-  font-family: Lato;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
+  font: var(--MH-Type-Label-Base);
+  letter-spacing: 0;
   text-align: center;
   border-radius: 8px;
   cursor: pointer;
@@ -52,10 +59,7 @@ const SecondaryButton = styled.button`
     border-color: #4db6ac;
     color: #4db6ac;
   }
-`;
 
-// Toggle button matching Design System (Figma node 1049-3662) with optional active/pressed state
-const LinkedCardsToggleButton = styled(SecondaryButton)`
   ${(props) =>
     props.$active &&
     `
@@ -80,16 +84,13 @@ const EditButton = styled.button`
   align-items: center;
   gap: 8px;
   padding: 6px 12px;
-  font-family: Lato;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-  letter-spacing: 0.05em;
+  font: var(--MH-Type-Label-Base);
+  letter-spacing: 0;
   text-align: center;
   border-radius: 100px;
   cursor: pointer;
   transition: all 0.2s ease;
-  
+
   background: #ffffff;
   color: #5D5763;
   border: 1.5px solid #5D5763;
@@ -120,102 +121,13 @@ const BulkActionsButtonWrapper = styled.div`
   transition: max-width 0.2s ease, max-height 0.2s ease, opacity 0.2s ease;
 `;
 
-// Status chip styled components based on Figma design
-const StatusChip = styled.span`
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 8px;
-  font-family: Lato;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-  white-space: nowrap;
-  border: 1.5px solid;
-  background: transparent;
-  
-  ${props => props.isPublished ? `
-    background: #def8fb;
-    border-color: #625b71;
-    color: #434343;
-  ` : `
-    background: #f3f3f3;
-    border-color: #616161;
-    color: #616161;
-  `}
-`;
-
-// Chip for "Linked to card" column (Section > Card or "Click to connect to card")
-const LinkedCardChip = styled.span`
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 12px;
-  border-radius: 8px;
-  font-family: Lato;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: break-word;
-  max-width: 100%;
-  border: 1px solid #625B71;
-  background: ${(props) => (props.$placeholder ? "#D8D3E7" : "#F5F5F5")};
-  color: #434343;
-  margin: 2px 4px 2px 0;
-`;
-
-// Chip styles reused from LinkedItems.js (Published/Unpublished only)
-// Fixed height; padding and width adapt to presence of cross icon
-const styledChipPublished = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  height: "32px",
-  boxSizing: "border-box",
-  justifyContent: "center",
-  flexShrink: "0",
-  borderRadius: "8px",
-  background: "#DEF8FB",
-  border: "1px solid #625B71",
-  maxWidth: '100%',
-  wordBreak: 'break-word',
-  cursor: 'pointer',
-  transition: 'background-color 0.2s ease, border-color 0.2s ease',
-  fontFamily: 'Lato',
-  fontSize: '14px',
-  fontWeight: 400,
-  color: '#434343',
-};
-
-const styledChipUnpublished = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: "8px",
-  height: "32px",
-  boxSizing: "border-box",
-  justifyContent: "center",
-  flexShrink: "0",
-  borderRadius: "8px",
-  background: "#F3F3F3",
-  border: "1px solid var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
-  maxWidth: '100%',
-  wordBreak: 'break-word',
-  cursor: 'pointer',
-  transition: 'background-color 0.2s ease, border-color 0.2s ease',
-  fontFamily: 'Lato',
-  fontSize: '14px',
-  fontWeight: 400,
-  color: '#434343',
-};
-
 export default function AssignmentTab({ assignments, myclass, user }) {
   const { t } = useTranslation("classes");
   const router = useRouter();
 
   // Filter state: Published/Unpublished chips only
   const [selectedPublishedFilter, setSelectedPublishedFilter] = useState(null); // null = all, true = published, false = unpublished
-  const [linkedCardFilter, setLinkedCardFilter] = useState(null); // { type: 'section'|'card', value: string } | null
+  const [linkedCardFilter, setLinkedCardFilter] = useState(null); // { type: 'section'|'card', value: string, boardId: string } | null
   const [showLinkedToCardColumn, setShowLinkedToCardColumn] = useState(false); // default: hide "Linked to card" column
   const [assignmentForConnectModal, setAssignmentForConnectModal] = useState(null);
   const [assignmentForPublishModal, setAssignmentForPublishModal] = useState(null);
@@ -223,6 +135,9 @@ export default function AssignmentTab({ assignments, myclass, user }) {
   const [selectedAssignments, setSelectedAssignments] = useState([]);
   const [bulkActionsModalOpen, setBulkActionsModalOpen] = useState(false);
   const gridRef = useRef(null);
+  const tablePrefs = useClassTablePrefs(myclass?.id, "assignments", {
+    defaultPageSize: 20,
+  });
 
   const canManageAssignmentsBulk =
     myclass?.creator?.id === user?.id ||
@@ -252,18 +167,21 @@ export default function AssignmentTab({ assignments, myclass, user }) {
     return html.replace(/<[^>]*>/g, '').trim();
   };
 
-  const templateBoardId = getPrimaryTemplateBoardId(myclass);
+  const templateBoardCount = getClassTemplateBoards(myclass).length;
+  // With several template boards, links are labelled with their board.
+  const showBoardTitles = templateBoardCount > 1;
 
   // Filter assignments by published state, then by linked card (section/card) if set
   const filteredAssignments = (() => {
     let list = selectedPublishedFilter === null
       ? (assignments || [])
       : (assignments || []).filter((a) => a?.public === selectedPublishedFilter);
-    if (linkedCardFilter && templateBoardId) {
+    if (linkedCardFilter) {
       list = list.filter((a) => {
-        const templateCards = (a?.proposalCards || []).filter(
-          (c) => c?.section?.board?.id === templateBoardId
-        );
+        const templateCards = getCardsOnClassTemplateBoards(
+          a?.proposalCards,
+          myclass
+        ).filter((c) => c?.section?.board?.id === linkedCardFilter.boardId);
         return templateCards.some((c) =>
           linkedCardFilter.type === "section"
             ? (c?.section?.title ?? "") === linkedCardFilter.value
@@ -333,9 +251,11 @@ export default function AssignmentTab({ assignments, myclass, user }) {
         }}
         title={isUpdating ? t("common.loading", "Updating…") : (isPublished ? t("assignment.unpublish") : t("assignment.publishToStudents"))}
       >
-        <StatusChip isPublished={isPublished}>
-          {isUpdating ? t("common.loading", "Updating…") : (isPublished ? t("assignment.published") : t("assignment.unpublished"))}
-        </StatusChip>
+        <Chip
+          variant="static"
+          tone={isPublished ? "info" : "neutral"}
+          label={isUpdating ? t("common.loading", "Updating…") : (isPublished ? t("assignment.published") : t("assignment.unpublished"))}
+        />
       </button>
     );
   };
@@ -362,33 +282,36 @@ export default function AssignmentTab({ assignments, myclass, user }) {
   // Linked to card renderer: [Section] > [Card] (section and card each in its own button; clicking filters by that section/card)
   const LinkedToCardRenderer = (params) => {
     const assignment = params?.data;
-    const boardId = params?.context?.templateBoardId ?? getPrimaryTemplateBoardId(myclass);
-    const templateCards = !boardId
-      ? []
-      : (assignment?.proposalCards || []).filter(
-          (c) => c?.section?.board?.id === boardId
-        );
+    const hasTemplateBoard = params?.context?.templateBoardCount > 0;
+    const showBoardTitle = params?.context?.showBoardTitles;
+    const templateCards = getCardsOnClassTemplateBoards(
+      assignment?.proposalCards,
+      myclass
+    );
     const onLinkedCardFilterClick = params?.context?.onLinkedCardFilterClick;
     const handleConnectClick = () => {
-      if (!boardId) {
+      if (!hasTemplateBoard) {
         alert(t("assignment.connectModal.noTemplate", "No template board for this class."));
         return;
       }
       setAssignmentForConnectModal(assignment);
     };
     if (templateCards.length === 0) {
-      if (!boardId) {
+      if (!hasTemplateBoard) {
         return (
           <Link
             href={{
               pathname: `/dashboard/myclasses/${myclass?.code}`,
-              query: { page: "projects" },
+              query: { page: "settings" },
             }}
             style={{ ...chipButtonStyle, display: "flex", alignItems: "center", textDecoration: "none" }}
           >
-            <LinkedCardChip $placeholder>
-              {t("assignment.noTemplateBoardAssociated", "No template board associated to class")}
-            </LinkedCardChip>
+            <Chip
+              variant="static"
+              tone="warning"
+              labelLines={2}
+              label={t("assignment.noTemplateBoardAssociated", "No template board associated to class")}
+            />
           </Link>
         );
       }
@@ -398,9 +321,12 @@ export default function AssignmentTab({ assignments, myclass, user }) {
           onClick={handleConnectClick}
           style={{ ...chipButtonStyle, display: "flex", alignItems: "center" }}
         >
-          <LinkedCardChip $placeholder>
-            {t("assignment.clickToConnectToCard", "Click to connect to card")}
-          </LinkedCardChip>
+          <Chip
+            variant="static"
+            tone="warning"
+            labelLines={2}
+            label={t("assignment.clickToConnectToCard", "Click to connect to card")}
+          />
         </button>
       );
     }
@@ -436,7 +362,7 @@ export default function AssignmentTab({ assignments, myclass, user }) {
         }}
       >
         {countLabel && (
-          <span style={{ marginRight: "8px", fontSize: "13px", color: "#616161" }}>
+          <span className="MH-Type-Body-Base" style={{ marginRight: "8px", color: "#616161" }}>
             {countLabel}:
           </span>
         )}
@@ -452,26 +378,31 @@ export default function AssignmentTab({ assignments, myclass, user }) {
             }}
           >
             {i > 0 && separator}
+            {showBoardTitle && (
+              <span className="MH-Type-Body-Base" style={{ marginRight: "4px", color: "#616161" }}>
+                {getClassTemplateBoardTitle(myclass, c?.section?.board?.id)} /
+              </span>
+            )}
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onLinkedCardFilterClick?.("section", c?.section?.title ?? "");
+                onLinkedCardFilterClick?.("section", c?.section?.title ?? "", c?.section?.board?.id);
               }}
               style={chipButtonStyle}
             >
-              <LinkedCardChip>{c?.section?.title || "Section"}</LinkedCardChip>
+              <Chip variant="static" tone="neutral" label={c?.section?.title || "Section"} style={{ margin: "2px 4px 2px 0" }} />
             </button>
-            <span style={{ margin: "0 4px", fontSize: "14px", color: "#616161" }}>/</span>
+            <span className="MH-Type-Body-Base" style={{ margin: "0 4px", color: "#616161" }}>/</span>
             <button
               type="button"
               onClick={(e) => {
                 e.stopPropagation();
-                onLinkedCardFilterClick?.("card", c?.title ?? "");
+                onLinkedCardFilterClick?.("card", c?.title ?? "", c?.section?.board?.id);
               }}
               style={chipButtonStyle}
             >
-              <LinkedCardChip>{c?.title || "Card"}</LinkedCardChip>
+              <Chip variant="static" tone="neutral" label={c?.title || "Card"} style={{ margin: "2px 4px 2px 0" }} />
             </button>
           </span>
         ))}
@@ -482,12 +413,12 @@ export default function AssignmentTab({ assignments, myclass, user }) {
   // Change link: opens connect-to-card modal for this row (only shown when Linked to card column is visible)
   const ChangeLinkRenderer = (params) => {
     const assignment = params?.data;
-    const templateBoardId = params?.context?.templateBoardId ?? getPrimaryTemplateBoardId(myclass);
+    const hasTemplateBoard = params?.context?.templateBoardCount > 0;
     const handleClick = () => {
-      if (!templateBoardId) {
+      if (!hasTemplateBoard) {
         router.push({
           pathname: `/dashboard/myclasses/${myclass?.code}`,
-          query: { page: "projects" },
+          query: { page: "settings" },
         });
         return;
       }
@@ -505,26 +436,11 @@ export default function AssignmentTab({ assignments, myclass, user }) {
     const assignment = params?.data;
     const isPublished = assignment?.public || false;
     const isOwner = assignment?.author?.id === user?.id;
-    const isClassTeacherOrMentor =
-      myclass?.creator?.id === user?.id ||
-      (myclass?.mentors || []).some((m) => m?.id === user?.id);
+    const isClassTeacherOrMentor = classUserIsTeacherOrMentor(myclass, user?.id);
     const canManageAssignment = isOwner || isClassTeacherOrMentor;
     const router = useRouter();
 
     const items = [
-      ...(canManageAssignment
-        ? [
-            {
-              key: "edit",
-              label: t("assignment.edit"),
-              onClick: () =>
-                router.push({
-                  pathname: `/dashboard/myclasses/${myclass?.code}`,
-                  query: { page: "assignments", action: "edit", assignment: assignment?.code },
-                }),
-            },
-          ]
-        : []),
       {
         key: "preview",
         label: t("assignment.preview"),
@@ -578,8 +494,25 @@ export default function AssignmentTab({ assignments, myclass, user }) {
     ];
 
     return (
-      <DropdownMenu
-        triggerLabel={t("assignment.more", "More")}
+      <RowActionsMenu
+        ariaLabel={t("assignment.actions", {}, { default: "Actions" })}
+        editLabel={t("assignment.edit", {}, { default: "Edit" })}
+        onEdit={
+          canManageAssignment
+            ? () =>
+                router.push({
+                  pathname: `/dashboard/myclasses/${myclass?.code}`,
+                  query: { page: "assignments", action: "edit", assignment: assignment?.code },
+                })
+            : null
+        }
+        copyLabel={t("assignment.makeCopyAndEdit", {}, { default: "Make a copy and edit" })}
+        onCopy={() =>
+          router.push({
+            pathname: `/dashboard/myclasses/${myclass?.code}`,
+            query: { page: "assignments", action: "copy", assignment: assignment?.code },
+          })
+        }
         items={items}
       />
     );
@@ -604,14 +537,14 @@ export default function AssignmentTab({ assignments, myclass, user }) {
     },
     valueGetter: (params) => {
       const a = params?.data;
-      const templateBoardId = params?.context?.templateBoardId;
-      if (!templateBoardId) return "";
-      const templateCards = (a?.proposalCards || []).filter(
-        (c) => c?.section?.board?.id === templateBoardId
-      );
-      return templateCards.length > 0
-        ? templateCards.map((c) => `${c?.section?.title} > ${c?.title}`).join(", ")
-        : "";
+      const templateCards = getCardsOnClassTemplateBoards(a?.proposalCards, myclass);
+      const boardPrefix = (c) =>
+        params?.context?.showBoardTitles
+          ? `${getClassTemplateBoardTitle(myclass, c?.section?.board?.id)} > `
+          : "";
+      return templateCards
+        .map((c) => `${boardPrefix(c)}${c?.section?.title} > ${c?.title}`)
+        .join(", ");
     },
   };
 
@@ -702,7 +635,7 @@ export default function AssignmentTab({ assignments, myclass, user }) {
       cellRenderer: ActionsRenderer,
       suppressFilter: true,
       sortable: false,
-      width: 150,
+      width: 120,
       pinned: "right",
       cellStyle: { 
         whiteSpace: 'nowrap',
@@ -716,13 +649,7 @@ export default function AssignmentTab({ assignments, myclass, user }) {
 
   // Grid settings
   const pagination = true;
-  const paginationPageSize = 20;
   const paginationPageSizeSelector = [10, 20, 50, 100];
-
-  const autoSizeStrategy = {
-    type: "fitGridWidth",
-    defaultMinWidth: 100,
-  };
 
   if (!assignments || assignments.length === 0) {
     return null;
@@ -741,20 +668,16 @@ export default function AssignmentTab({ assignments, myclass, user }) {
           marginBottom: "16px",
         }}
       >
-        {/* <p style={{ margin: 0 }}>{t("assignment.filter")}</p> */}
         <LinkedCardsToggleButton
           type="button"
           $active={showLinkedToCardColumn}
           onClick={() => setShowLinkedToCardColumn((prev) => !prev)}
           style={{ gap: 12, marginRight: 0, paddingRight: 12 }}
         >
-          <span>{t("assignment.projectCard", "Project card")}</span>
-          <img
-            // src={showLinkedToCardColumn ? "/assets/icons/eye_open.svg" : "/assets/icons/eye_close.svg"}
-            src="/assets/icons/project_card_icon.svg"
-            alt=""
-            width={34}
-            height={18}
+          <span>{t("assignment.projectCard", "Link project card")}</span>
+          <ProjectCardIcon
+            width={24}
+            height={24}
             style={{ flexShrink: 0, opacity: showLinkedToCardColumn ? 1 : 0.8 }}
           />
         </LinkedCardsToggleButton>
@@ -770,147 +693,46 @@ export default function AssignmentTab({ assignments, myclass, user }) {
           </Button>
         </BulkActionsButtonWrapper>
         <span style={{ flexShrink: 0 }} aria-hidden>|</span>
-        <button
-          type="button"
+        <span className="MH-Type-Label-Base" style={{ flexShrink: 0, color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)" }}>
+          {t("assignment.filter", "Filter:")}
+        </span>
+        <Chip
+          label={t("assignment.published") || "Published"}
+          selected={selectedPublishedFilter === true}
           onClick={() => handlePublishedFilterToggle(true)}
-          style={{
-            ...styledChipPublished,
-            padding: selectedPublishedFilter === true ? "6px 8px 6px 12px" : "6px 12px",
-            backgroundColor: selectedPublishedFilter === true ? "#DEF8FB" : "#ffffff",
-            borderColor: selectedPublishedFilter === true ? "#625B71" : "#A1A1A1",
-          }}
-        >
-          <span>{t("assignment.published") || "Published"}</span>
-          {selectedPublishedFilter === true && (
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "18px",
-                height: "18px",
-                flexShrink: 0,
-                cursor: "pointer",
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePublishedFilterToggle(true);
-              }}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z"
-                  fill="#171717"
-                />
-              </svg>
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
+          onClose={
+            selectedPublishedFilter === true
+              ? () => handlePublishedFilterToggle(true)
+              : undefined
+          }
+        />
+        <Chip
+          label={t("assignment.unpublished") || "Unpublished"}
+          selected={selectedPublishedFilter === false}
           onClick={() => handlePublishedFilterToggle(false)}
-          style={{
-            ...styledChipUnpublished,
-            padding: selectedPublishedFilter === false ? "6px 8px 6px 12px" : "6px 12px",
-            backgroundColor: selectedPublishedFilter === false ? "#F3F3F3" : "#ffffff",
-            borderColor: selectedPublishedFilter === false ? "#625B71" : "#A1A1A1",
-          }}
-        >
-          <span>{t("assignment.unpublished") || "Unpublished"}</span>
-          {selectedPublishedFilter === false && (
-            <span
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "18px",
-                height: "18px",
-                flexShrink: 0,
-                cursor: "pointer",
-              }}
-              onClick={(e) => {
-                e.stopPropagation();
-                handlePublishedFilterToggle(false);
-              }}
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z"
-                  fill="#171717"
-                />
-              </svg>
-            </span>
-          )}
-        </button>
+          onClose={
+            selectedPublishedFilter === false
+              ? () => handlePublishedFilterToggle(false)
+              : undefined
+          }
+        />
         {linkedCardFilter != null && (
           <>
             <span style={{ flexShrink: 0 }} aria-hidden>|</span>
-            <button
-              type="button"
+            <Chip
+              label={t("assignment.removeCardColumnFilter", "Remove card/column filter")}
+              selected
               onClick={clearLinkedCardFilter}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: "8px",
-                height: "32px",
-                boxSizing: "border-box",
-                justifyContent: "center",
-                fontSize: "14px",
-                flexShrink: 0,
-                borderRadius: "8px",
-                padding: "6px 8px 6px 12px",
-                background: "#E4DFF6",
-                border: "1px solid #625B71",
-                color: "#625B71",
-                maxWidth: "100%",
-                wordBreak: "break-word",
-                cursor: "pointer",
-              }}
-            >
-              <span>{t("assignment.removeCardColumnFilter", "Remove card/column filter")}</span>
-              <span
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  width: "18px",
-                  height: "18px",
-                  flexShrink: 0,
-                }}
-              >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <path
-                    d="M19 6.41L17.59 5L12 10.59L6.41 5L5 6.41L10.59 12L5 17.59L6.41 19L12 13.41L17.59 19L19 17.59L13.41 12L19 6.41Z"
-                    fill="#171717"
-                  />
-                </svg>
-              </span>
-            </button>
+              onClose={clearLinkedCardFilter}
+            />
           </>
         )}
       </div>
 
-      <div style={{ width: "100%", height: "600px" }}>
-        <div className="ag-theme-quartz" style={{ height: "100%", width: "100%" }}>
+      <div style={{ width: "100%" }}>
+        <div className="ag-theme-quartz" style={{ width: "100%" }}>
           <AgGridReact
+            domLayout="autoHeight"
             ref={gridRef}
             rowData={filteredAssignments}
             columnDefs={columnDefs}
@@ -921,20 +743,21 @@ export default function AssignmentTab({ assignments, myclass, user }) {
               if (e.api) setSelectedAssignments(e.api.getSelectedRows());
             }}
             context={{
-              templateBoardId: getPrimaryTemplateBoardId(myclass),
+              templateBoardCount,
+              showBoardTitles,
               onTogglePublishStatus: handleOpenPublishConfirm,
               updatingStatusAssignmentId,
-              onLinkedCardFilterClick: (type, value) => setLinkedCardFilter({ type, value }),
+              onLinkedCardFilterClick: (type, value, boardId) =>
+                setLinkedCardFilter({ type, value, boardId }),
             }}
             pagination={pagination}
-            paginationPageSize={paginationPageSize}
             paginationPageSizeSelector={paginationPageSizeSelector}
-            autoSizeStrategy={autoSizeStrategy}
             defaultColDef={{
               resizable: true,
               sortable: true,
               filter: true,
             }}
+            {...tablePrefs}
           />
         </div>
       </div>

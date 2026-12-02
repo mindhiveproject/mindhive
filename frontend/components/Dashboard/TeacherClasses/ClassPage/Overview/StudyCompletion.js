@@ -3,6 +3,7 @@ import { useQuery } from "@apollo/client";
 import { useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 import { GET_STUDENTS_DATA } from "../../../../Queries/Classes";
+import JustOneSecondNotice from "../../../../DesignSystem/JustOneSecondNotice";
 
 // Mandatory CSS required by the Data Grid
 import "ag-grid-community/styles/ag-grid.css";
@@ -71,6 +72,23 @@ export default function StudyCompletionOverview({ myclass, user, query }) {
     ...studies.map((a) => ({ field: a?.id, headerName: a?.title })),
   ]);
 
+  if (loading && !data) {
+    return (
+      <div style={{ display: "flex", justifyContent: "center" }}>
+        <JustOneSecondNotice
+          message={{
+            h1: t("students.loadingStudyCompletionTitle", {}, {
+              default: "Loading study completion",
+            }),
+            p: t("students.loadingStudyCompletionBody", {}, {
+              default: "Fetching students and their study progress.",
+            }),
+          }}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="selector">
       <div className="head">
@@ -89,9 +107,13 @@ export default function StudyCompletionOverview({ myclass, user, query }) {
 
       <div
         className="ag-theme-quartz" // applying the Data Grid theme
-        style={{ height: 500 }} // the Data Grid will fill the size of the parent container
+        style={{ width: "100%" }}
       >
-        <AgGridReact rowData={studentsProcessed} columnDefs={colDefs} />
+        <AgGridReact
+          domLayout="autoHeight"
+          rowData={studentsProcessed}
+          columnDefs={colDefs}
+        />
       </div>
     </div>
   );

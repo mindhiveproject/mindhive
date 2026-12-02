@@ -36,12 +36,31 @@ export const REVIEW_OPPORTUNITY = gql`
       specificSkills
       proposalData
       extraDetails
+      requestsAppointment
+      sponsors {
+        id
+        firstName
+        lastName
+        username
+        email
+        publicMail
+      }
+      mentors {
+        id
+        firstName
+        lastName
+        username
+        email
+        publicMail
+      }
+      sponsorIsMentor
       mentor {
         id
         firstName
         lastName
         username
         email
+        publicMail
       }
       organization {
         id

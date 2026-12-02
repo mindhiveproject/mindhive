@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "电子邮件",
 		"forgotPassword": "忘记密码了吗？",
 		"login": "登录",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "密码",
 		"requestReset": "请求重置",
+		"reset": "",
+		"resetTitle": "",
 		"username": "用户名"
 	},
 	"cancel": "取消",
@@ -97,14 +101,56 @@
 		"science": "您可以将我的数据用于科学和/或教育目的"
 	},
 	"definitionForm": {
-		"fieldRequired": "",
+		"fieldRequired": "此字段为必填项。",
+		"file": {
+			"current": "",
+			"download": "",
+			"downloadVideo": "",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "浏览我们由 MindHive 项目中的高中生和合作科学家创建的一系列研究、任务和调查问卷。参与研究或预览任务和调查问卷。",
@@ -226,6 +272,14 @@
 		"title": "语言设置",
 		"updatePreferences": "更新偏好设置"
 	},
+	"loading": "加载中...",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "",
+		"uploading": ""
+	},
 	"members": {
 		"typeUsername": "输入用户名"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "任务和调查",
 		"teachers": "教师"
 	},
+	"opportunities": {
+		"close": "关闭",
+		"columns": {
+			"actions": "操作",
+			"name": "名称",
+			"status": "状态",
+			"visibility": ""
+		},
+		"delete": "删除",
+		"deleteConfirm": "",
+		"edit": "编辑",
+		"empty": "",
+		"loading": "加载中...",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "",
 		"next": "下一个",
 		"of": "共 {{pageCount}} 页",
 		"page": "页",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "继续下一个任务",
 		"thankYou": "感谢您参与本次任务！"
 	},
+	"remove": "移除",
 	"reviewed": {
 		"menuTitle": "已审核"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "节省",
 	"searchMembers": {
@@ -386,6 +469,7 @@
 		"level": "等级",
 		"myTags": "我的标签",
 		"noParentTag": "没有父标签",
+		"save": "",
 		"searchPlaceholder": "搜索标签",
 		"secondLevel": "二级",
 		"selectParentTag": "选择父标签",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "您以访客身份参与。您的公开可读 ID 是 {{id} }",
 		"startNextTask": "开始下一个任务"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

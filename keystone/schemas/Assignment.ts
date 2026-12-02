@@ -11,13 +11,22 @@ import {
 } from "@keystone-6/core/fields";
 import uniqid from "uniqid";
 
+import {
+  signedInWrites,
+  assignmentQueryFilter,
+  assignmentUpdateFilter,
+  authorFilter,
+} from "../access";
+import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
+
 export const Assignment = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
+    // Author, class staff, published to class students, templates; see access.ts.
+    operation: signedInWrites,
+    filter: {
+      query: assignmentQueryFilter,
+      update: assignmentUpdateFilter,
+      delete: authorFilter,
     },
   },
   fields: {
@@ -56,6 +65,8 @@ export const Assignment = list({
     classes: relationship({
       ref: "Class.assignments",
       many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
     }),
     homework: relationship({
       ref: "Homework.assignment",

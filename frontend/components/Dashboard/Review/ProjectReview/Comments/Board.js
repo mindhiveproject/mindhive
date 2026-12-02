@@ -5,7 +5,7 @@ import ReactStars from "react-rating-stars-component"; // https://www.npmjs.com/
 import { Icon } from "semantic-ui-react";
 
 import { useMutation } from "@apollo/client";
-import { EDIT_REVIEW } from "../../../../Mutations/Review";
+import { TOGGLE_REVIEW_UPVOTE } from "../../../../Mutations/Review";
 // import { STUDY_TO_REVIEW } from "../../../../Queries/Study";
 import { PROPOSAL_REVIEWS_QUERY } from "../../../../Queries/Proposal";
 
@@ -13,12 +13,9 @@ const StyledBoard = styled.div`
   display: grid;
   margin: 40px 0px;
   grid-gap: 30px;
-  font-family: Lato;
-  font-size: 14px;
+  font: var(--MH-Type-Body-Base);
   font-style: normal;
-  font-weight: 400;
-  line-height: 21px;
-  letter-spacing: 0em;
+  letter-spacing: 0;
 
   .section {
     display: grid;
@@ -87,11 +84,9 @@ const StyledBoard = styled.div`
     padding: 8px;
     border-radius: 4px;
     .title {
-      font-family: "Nunito";
+      font: var(--MH-Type-Label-Small);
       font-style: normal;
-      font-weight: 600;
-      font-size: 14px;
-      line-height: 24px;
+      letter-spacing: 0;
     }
   }
   .readyMoveForward {
@@ -112,18 +107,11 @@ const StyledBoard = styled.div`
 `;
 
 export default function Board({ projectId, sections, user }) {
-  const [editReview, { data }] = useMutation(EDIT_REVIEW, {});
+  const [editReview, { data }] = useMutation(TOGGLE_REVIEW_UPVOTE, {});
 
   const voteReview = async ({ id, votedBefore }) => {
     await editReview({
-      variables: {
-        id: id,
-        input: {
-          upvotedBy: votedBefore
-            ? { disconnect: { id: user?.id } }
-            : { connect: { id: user?.id } },
-        },
-      },
+      variables: { id: id, upvote: !votedBefore },
       refetchQueries: [
         { query: PROPOSAL_REVIEWS_QUERY, variables: { id: projectId } },
       ],

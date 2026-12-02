@@ -92,7 +92,7 @@
 		"addStartingPoint": "Добавить отправную точку",
 		"lockedMessage": "Это исследование отправлено и не может быть отредактировано. Чтобы внести изменения, попросите преподавателя отменить отправку исследования.",
 		"studyBuilderLocked": "Конструктор исследований заблокирован",
-		"undo": ""
+		"undo": "Отменить"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -130,6 +130,12 @@
 			"needsRevision": "Нужна доработка",
 			"notStarted": "Не начато"
 		}
+	},
+	"cardBuilder": {
+		"milestones": "",
+		"milestonesNone": "",
+		"milestonesPlaceholder": "",
+		"milestonesText": ""
 	},
 	"cardNavigation": {
 		"back": "назад",
@@ -277,6 +283,7 @@
 				"create": "Создать набор данных"
 			},
 			"dataSourceLabel": "Источник данных",
+			"errorUploadingFile": "Error uploading file:",
 			"errorCreatingDataset": "Ошибка при создании набора данных:",
 			"errorLoadingStudy": "Исследование ошибок загрузки:",
 			"loadingDataSources": "Загрузка источников данных…",
@@ -365,9 +372,13 @@
 				"sharedWithCount": "Общее: {{count}}"
 			},
 			"operations": {
+				"compute": "",
 				"computeNew": "Вычислите новую переменную",
+				"copy": "",
 				"copyExisting": "Скопировать существующую переменную",
+				"recode": "",
 				"recodeVariable": "Перекодировать переменную",
+				"reverse": "",
 				"reverseScore": "Обратный счет"
 			},
 			"readOnlyToolbarHint": "Откройте этот журнал из рабочей области, чтобы отредактировать или скопировать этот набор данных.",
@@ -403,6 +414,7 @@
 		},
 		"datasets": {
 			"addDataset": "Добавить набор данных",
+			"cancel": "",
 			"copyConfirm": {
 				"confirm": "Сохранить копию",
 				"message": "В результате ваших изменений будет создан новый набор данных, принадлежащий вам, и он будет связан с этим журналом. Вы можете выбрать, разрешат ли соавторы редактировать эту копию."
@@ -443,11 +455,13 @@
 			},
 			"originTooltip": "Как был создан этот набор данных.",
 			"renameDisabledNotOwner": "Переименовать этот набор данных может только его создатель.",
+			"saveChanges": "",
+			"saving": "",
 			"scopes": {
 				"classNetwork": "Сеть классов",
 				"empty": {
 					"classNetwork": "Для этого проекта или исследования не используются наборы данных из вашей университетской сети.",
-					"me": "",
+					"me": "Пока что вам недоступны никакие наборы данных.",
 					"myClass": "Пока нет наборов данных из ваших классов.",
 					"public": "Общедоступные наборы данных не найдены.",
 					"sharedWithMe": "Никакие наборы данных вам не были предоставлены.",
@@ -455,13 +469,13 @@
 				},
 				"intro": {
 					"classNetwork": "В рамках этого проекта или исследования используйте наборы данных из учебных групп, входящих в ваши учебные сети.",
-					"me": "",
+					"me": "Все доступные наборы данных — загруженные, предоставленные вам, из вашего класса, сети класса или общедоступные.",
 					"myClass": "Наборы данных, связанные с исследованиями или проектами в ваших классах.",
 					"public": "Наборы данных из общедоступных шаблонов журналов.",
 					"sharedWithMe": "Наборы данных, которыми с вами поделились другие участники в качестве соавторов.",
 					"uploaded": "Загруженные вами наборы данных."
 				},
-				"me": "",
+				"me": "Мне",
 				"myClass": "Мой класс",
 				"public": "Общественный",
 				"sharedWithMe": "Поделился со мной",
@@ -819,9 +833,11 @@
 			"addComponent": "Компонент",
 			"addComponentAria": "Добавьте компонент в это рабочее пространство",
 			"addJournal": "ЖУРНАЛ",
+			"addJournalAria": "",
 			"addJournalScratch": "Создайте дневник с нуля",
 			"addJournalTemplate": "Добавить шаблон журнала",
 			"addWorkspace": "Добавить рабочее пространство",
+			"addWorkspaceAria": "",
 			"addWorkspaceDropdown": "Рабочее пространство",
 			"addWorkspaceError": "Ошибка при добавлении рабочей области.",
 			"addWorkspaceLoading": "Добавляем…",
@@ -1137,6 +1153,10 @@
 			"working": "Работа в процессе"
 		}
 	},
+	"dataUpload": {
+		"chooseDataFile": "",
+		"useStudyData": ""
+	},
 	"dataUsage": {
 		"and": "и",
 		"educationLabel": "Да, но только для образовательных и общественных программ используйте",
@@ -1183,20 +1203,35 @@
 	"developA": "Разработать {{develop}}",
 	"developHeaderDescription": "Создавайте, редактируйте и управляйте своими исследованиями, задачами и опросами здесь.",
 	"developNew": "Разрабатывать новые",
+	"developNewMenu": {
+		"block": "",
+		"study": "",
+		"survey": "",
+		"task": "",
+		"visual": ""
+	},
 	"developProjects": {
 		"activeProjects": "Активные проекты",
 		"allProjects": "Все проекты",
 		"archivedProjects": "Архивные проекты",
 		"classFilterPlaceholder": "Выберите классы",
+		"empty": "",
 		"filterByClass": "Фильтр по классу",
 		"filterByStatus": "Фильтрация по статусу",
 		"unnamedClass": "Сорт"
 	},
+	"developSections": "",
 	"developStudies": {
 		"classFilterPlaceholder": "Выберите классы",
+		"empty": "",
 		"filterByClass": "Фильтр по классу",
 		"filterByStatus": "Фильтрация по статусу",
 		"unnamedClass": "Сорт"
+	},
+	"developTasks": {
+		"emptyBlock": "",
+		"emptySurvey": "",
+		"emptyTask": ""
 	},
 	"duplicateEditBlock": "Дублируйте и редактируйте существующий блок MindHive и его параметры.",
 	"duplicateEditSurvey": "Дублируйте и редактируйте существующий опрос MindHive и его параметры.",
@@ -1204,10 +1239,10 @@
 	"durationHelp": "Сколько времени примерно потребуется человеку, чтобы выполнить {{taskType}}?",
 	"engine": {
 		"copy": "КОПИЯ",
-		"cycleLinkPrevented": "",
-		"cycleLinkPreventedTitle": "",
+		"cycleLinkPrevented": "Такое соединение создаст замкнутый поток без конечного результата. Выберите другой путь, чтобы исследование могло завершиться.",
+		"cycleLinkPreventedTitle": "Круговое движение потока не допускается",
 		"save": "Сохранять",
-		"saveFailed": "",
+		"saveFailed": "Исследование не удалось сохранить: {{message}}. Пожалуйста, проверьте подключение и попробуйте снова.",
 		"studyLocked": "Исследование было заблокировано."
 	},
 	"externalDataWarning": "Данные не будут сохранены в базе данных MH.",
@@ -1285,9 +1320,48 @@
 		"status": "Статус"
 	},
 	"inner": {
+		"addMilestoneToBoard": "",
+		"addMilestoneToBoardAria": "",
+		"addMilestoneToBoardFailed": "",
 		"addSection": "Добавить раздел",
+		"addingMilestoneToBoard": "",
+		"associateCardsFailed": "",
+		"associateCardsPlaceholder": "",
+		"associateCardsSaving": "",
+		"associateCardsUnsavedLeave": "",
+		"associateCardsUnsavedSwitch": "",
+		"cancel": "",
+		"close": "",
+		"deleteItems": "",
+		"deleteItemsConfirmBody": "",
+		"deleteItemsConfirmCardsOnlyNote": "",
+		"deleteItemsConfirmMixedBody": "",
+		"deleteItemsConfirmSectionsBody": "",
+		"deleteItemsConfirmTitle": "",
+		"deleteItemsFailed": "",
+		"deleteMilestones": "",
+		"deleteMilestonesBody": "",
+		"deleteMilestonesCustomNote": "",
+		"deleteMilestonesDefaultNote": "",
+		"editAddedMilestone": "",
+		"firstSectionTitle": "",
+		"linkCardsToAddedMilestone": "",
+		"linkMilestoneToCards": "",
+		"milestoneAddedToBoard": "",
+		"milestonesNotOnBoard": "",
 		"newSection": "Новый раздел",
-		"sectionTitlePlaceholder": "Введите название раздела"
+		"removeItemsCardsHeading": "",
+		"removeItemsDelete": "",
+		"removeItemsDeleted": "",
+		"removeItemsMilestonesHeading": "",
+		"removeItemsMilestonesInSectionsNote": "",
+		"removeItemsRemovedFromBoard": "",
+		"removeMilestonesFromBoard": "",
+		"removeMilestonesFromBoardBody": "",
+		"save": "",
+		"sectionTitlePlaceholder": "Введите название раздела",
+		"selectItem": "",
+		"selectSection": ""
 	},
 	"interests": "Интересы",
 	"introductionVideo": "Вводное видео",
@@ -1309,6 +1383,8 @@
 		"comments": "Комментарии",
 		"commentsPlaceholder": "Оставьте свой комментарий здесь...",
 		"expandOriginalEntry": "Разверните, чтобы увидеть исходную запись.",
+		"originalEntry": "Ваша исходная запись",
+		"previousEntries": "Ваши предыдущие записи",
 		"forTeacherAndCollaborators": "Только для моего учителя и соавторов проекта",
 		"instructions": "Инструкции",
 		"lockedMessage": "Карточка в настоящее время редактируется",
@@ -1338,7 +1414,7 @@
 	},
 	"menu": {
 		"addBlock": "Добавить блок",
-		"settings": "",
+		"settings": "Настройки",
 		"studyFlow": "Ход обучения",
 		"studySettings": "Настройки исследования"
 	},
@@ -1360,6 +1436,7 @@
 	"myStudies": "Моя учеба",
 	"mySurveys": "Мои опросы",
 	"myTasks": "Мои задачи",
+	"myVisuals": "",
 	"navigation": {
 		"back": "назад",
 		"cloneSavePrompt": "Измените название исследования и нажмите кнопку «Сохранить».",
@@ -1376,31 +1453,35 @@
 	"newProject": {
 		"addCollaborators": "Добавить соавторов",
 		"alreadyAssociatedTitle": "У вас уже есть проект, связанный с этим классом",
-		"alreadyAssociatedTitleStudy": "",
+		"alreadyAssociatedTitleStudy": "У вас уже есть исследование, связанное с этим курсом.",
 		"alreadyAssociatedWarning": "Не продолжайте, если вы не знаете, что делаете.",
-		"alreadyAssociatedWarningStudy": "",
+		"alreadyAssociatedWarningStudy": "Не продолжайте, если не знаете, что делаете.",
 		"backToHome": "← Вернуться на главную",
 		"createProject": "Создать проект",
-		"createStudy": "",
+		"createStudy": "Создать исследование",
 		"giveNameAlert": "Дайте название вашему проекту",
-		"giveNameAlertStudy": "",
+		"giveNameAlertStudy": "Дайте своему исследованию название.",
 		"goBackHome": "Возвращайся домой",
 		"nameMessage": "Дайте название своему проекту. Это не название исследования, а название вашего рабочего пространства.",
-		"nameMessageStudy": "",
+		"nameMessageStudy": "Дайте своему кабинету название. Так вы назовёте своё рабочее место.",
 		"namePlaceholder": "Название моего проекта:",
-		"namePlaceholderStudy": "",
+		"namePlaceholderStudy": "Название моего исследования —",
 		"nameYourProject": "Назовите свой проект",
-		"nameYourStudy": "",
+		"nameYourStudy": "Назовите ваше исследование",
 		"noTemplatesSubtitle": "Чтобы начать проект, вам понадобится шаблон доски проекта. У вашего преподавателя может не быть шаблона доски проекта, связанного с этим курсом.",
 		"noTemplatesTitle": "В классе нет шаблонов проектных досок.",
+		"publicTemplateWarningBody": "",
+		"publicTemplateWarningTitle": "",
 		"selectClass": "Выберите класс",
-		"selectTemplate": "",
-		"selectTemplateAlert": "",
-		"selectTemplateHelp": "",
-		"templateClassLabel": "",
-		"templateOptionLabel": "",
+		"selectTemplate": "Выбрать шаблон",
+		"selectTemplateAlert": "Пожалуйста, выберите шаблон предложения.",
+		"selectTemplateHelp": "Выберите шаблон проектной доски, предоставленный вашим учителем, и скопируйте его.",
+		"selectTemplateHelpPublic": "",
+		"templateClassLabel": "Класс: {{className}}",
+		"templateOptionLabel": "{{templateName}} — {{className}}",
+		"templatePublicLabel": "",
 		"untitledProject": "Проект без названия",
-		"untitledStudy": ""
+		"untitledStudy": "Исследование без названия"
 	},
 	"notes": {
 		"noNotes": "Заметки пока не добавлены. Щёлкните правой кнопкой мыши, чтобы добавить заметки."
@@ -1492,6 +1573,10 @@
 	},
 	"participate": "Участвовать",
 	"participateAsGuest": "Принять участие в качестве гостя",
+	"partSettings": {
+		"closeWithoutSaving": "",
+		"saveAndClose": ""
+	},
 	"pleaseLogin": "Пожалуйста, сначала войдите в систему!",
 	"preview": {
 		"description": "Описание",
@@ -1523,6 +1608,8 @@
 		"selectExistingStudy": "Выбрать существующее исследование",
 		"selectStudyFirst": "Сначала выберите исследование",
 		"study": "Изучать:",
+		"studyNotLinkedToClassBody": "",
+		"studyNotLinkedToClassTitle": "",
 		"typeDeleteAlert": "Пожалуйста, введите DELETE, чтобы удалить ваш проект.",
 		"typeDeleteToConfirm": "Нажмите «DELETE» для подтверждения."
 	},
@@ -1547,6 +1634,7 @@
 		"delete": "Удалить",
 		"editingClassProjectTemplateSubtitle": "Определите, как вы хотите передавать изменения с этой доски проекта на копии ваших учеников.",
 		"editingClassProjectTemplateTitle": "Шаблон проекта для урока редактирования",
+		"editTitle": "",
 		"expandCollapseTemplateBanner": "Развернуть или свернуть раздел шаблона",
 		"makeTemplate": "Сделать эту доску проекта общедоступным шаблоном",
 		"name": "Название предложения",
@@ -1643,6 +1731,10 @@
 		"linkToProposal": "Ссылка на предложение",
 		"selectCard": "Выбрать карту"
 	},
+	"proposalTemplates": {
+		"create": "",
+		"myTemplates": ""
+	},
 	"resource": "Ресурс",
 	"resources": "Ресурсы",
 	"resourcesCards": {
@@ -1734,7 +1826,16 @@
 	},
 	"reviewProposal": {
 		"feedback": "Обратная связь",
-		"instruction": "После того, как вы отправите свое предложение или исследование, ваши отзывы появятся здесь."
+		"instruction": "После того, как вы отправите свое предложение или исследование, ваши отзывы появятся здесь.",
+		"needChecklist": "",
+		"needProjectBoard": "",
+		"step1": "",
+		"step2": "",
+		"submitProposal": "",
+		"submitProposalConfirm": "",
+		"submitStudyConfirm": "",
+		"submitStudyForFeedback": "",
+		"viewSubmission": ""
 	},
 	"reviewTabs": {
 		"howTab": "Как",
@@ -1886,14 +1987,19 @@
 	"section": {
 		"addCard": "Добавить карту",
 		"addCardBtn": "[ Нажмите, чтобы добавить карту ]",
+		"addCardMenu": {
+			"ariaLabel": "",
+			"milestone": "",
+			"project": ""
+		},
 		"card": "карта",
 		"cards": "карты",
 		"cardsCount": "{{count}} карта{{count == 1 ? '' : 's'}}",
 		"createCardModal": {
 			"alreadyAddedLabel": "{{label}} (уже добавлено)",
 			"alreadyAddedTooltip": "Этот контрольный пункт уже отмечен на доске.",
-			"buildFormSubtitle": "",
-			"buildFormTitle": "",
+			"buildFormSubtitle": "Ограничено этой доской шаблонов. Добавьте карточки и поля ниже, затем опубликуйте. Клоны учащихся унаследуют все, что вы опубликуете.",
+			"buildFormTitle": "Создайте форму отзыва: \"{{title}}\"",
 			"cancel": "Отмена",
 			"categories": {
 				"action": "Карта действий",
@@ -1912,10 +2018,11 @@
 				"selectSourcePlaceholder": "Выберите этап проверки"
 			},
 			"customPreview": "Создает пользовательский этап проверки со своей собственной меткой этапа.",
+			"defaultFormReadOnly": "",
 			"editForm": "Редактировать форму",
 			"editFormHint": "Редактирование форм доступно в других местах.",
-			"finishBuilding": "",
-			"finishDraftConfirm": "",
+			"finishBuilding": "Заканчивать",
+			"finishDraftConfirm": "Эта форма для проверки пока находится в черновике. Студенты не увидят её во время проверки, пока вы её не опубликуете. Всё равно закончите?",
 			"formTemplate": {
 				"blank": "Пустой бланк",
 				"defaultLabel": "{{label}}",
@@ -1928,25 +2035,27 @@
 			},
 			"newCheckpoint": "+ Новая карта действий",
 			"noPreview": "К этому типу карты не привязана форма отзыва.",
+			"noStudyQuestionnaire": "",
+			"openingEditor": "",
 			"previewLabel": "Предварительный просмотр формы отзыва",
 			"previewLoading": "Загрузка предварительного просмотра...",
 			"proposalPreview": "Добавляет обычную карточку предложения с полями для ввода информации для студентов.",
-			"publish": "",
-			"publishing": "",
+			"publish": "Публиковать…",
+			"publishing": "Издательский…",
 			"publishModal": {
-				"body": "",
-				"cancel": "",
-				"changelogLabel": "",
-				"changelogPlaceholder": "",
-				"confirm": "",
-				"confirmBusy": "",
-				"errorHeading": "",
-				"siblingWarning": "",
-				"title": ""
+				"body": "Рендерер немедленно начнет предоставлять эту версию в области видимости {{scope}} .",
+				"cancel": "Отмена",
+				"changelogLabel": "Что изменилось? (необязательно)",
+				"changelogPlaceholder": "Например, добавлено поле для номера IRB; изменен порядок карточек с описанием объема проекта.",
+				"confirm": "Подтвердить публикацию",
+				"confirmBusy": "Издательский…",
+				"errorHeading": "Опубликовать не удалось:",
+				"siblingWarning": "Внимание — текущая действующая версия v{{version}} будет автоматически заархивирована, поэтому для каждой области действия останется активной только одна опубликованная версия.",
+				"title": "Опубликовать \"{{title}}\" v{{version}}?"
 			},
 			"scratchPreview": "Создает черновой вариант формы проверки с одной пустой карточкой, связанной с этим шагом. Опубликует форму в разделе «Администрирование» до того, как она появится на этапе проверки.",
-			"statusDraft": "",
-			"statusPublished": "",
+			"statusDraft": "Черновик",
+			"statusPublished": "Опубликовано",
 			"steps": {
 				"cardType": "Тип карты",
 				"checkpoint": "Контрольно-пропускной пункт",
@@ -1969,6 +2078,7 @@
 			}
 		},
 		"deleteSectionConfirm": "Вы уверены, что хотите удалить этот раздел предложений? Все карточки в этом разделе также будут удалены. Это действие не может быть отменено.",
+		"editTitle": "",
 		"enterNewTitle": "Пожалуйста, введите название",
 		"newCard": "Новая карта",
 		"newCardPlaceholder": "Введите новое название карты",
@@ -1976,8 +2086,8 @@
 		"sectionTitlePlaceholder": "Введите название раздела"
 	},
 	"selector": {
-		"addBlockAria": "",
-		"addFavoriteAria": "",
+		"addBlockAria": "Добавить блок",
+		"addFavoriteAria": "Добавить в избранное",
 		"basicBlocks": {
 			"description": "Хотите добавить индивидуальные инструкции для участников или встроить ссылку и/или видео в процедуру исследования? Выберите и отредактируйте базовый блок.",
 			"title": "Базовые блоки"
@@ -1987,9 +2097,9 @@
 			"myFavorite": "Мой любимый",
 			"ownedByMe": "Принадлежит мне"
 		},
-		"infoAria": "",
-		"previewAria": "",
-		"removeFavoriteAria": "",
+		"infoAria": "Информация о блоках",
+		"previewAria": "Блок предварительного просмотра",
+		"removeFavoriteAria": "Удалить из Избранного",
 		"searchPlaceholder": "🔍 Поиск",
 		"studyDesign": {
 			"betweenSubjects": "Межсубъектный дизайн",
@@ -2000,8 +2110,8 @@
 		},
 		"surveys": {
 			"buildOwn": "Не можете найти инструменты для измерения одного из параметров вашего исследования? Создайте свой собственный с помощью конструктора опросов и помощи преподавателя:",
-			"buildOwnLine1": "",
-			"buildOwnLine2": "",
+			"buildOwnLine1": "Не можете найти инструмент для измерения одного из изучаемых вами параметров?",
+			"buildOwnLine2": "Создайте свой собственный опрос с помощью конструктора опросов и помощи преподавателя.",
 			"description": "Хотите измерить отношение, опыт или мнение участников с помощью самоотчётов? Выберите один из проверенных опросов.",
 			"title": "Опросы"
 		},
@@ -2011,9 +2121,9 @@
 		},
 		"templates": {
 			"description": "Не хотите начинать с нуля? Выберите и отредактируйте готовый дизайн исследования, используя один из шаблонов в этом банке.",
-			"openStudyAria": "",
+			"openStudyAria": "Открытое исследование",
 			"title": "Шаблоны",
-			"tryThisFlow": ""
+			"tryThisFlow": "Попробуйте этот поток"
 		}
 	},
 	"selectWhichToClone": "Выберите ниже, какой {{taskType}} вы хотите клонировать.",
@@ -2097,21 +2207,21 @@
 	"studyDescription": "Исследование — это исследовательский проект, в котором рассматривается исследовательский вопрос. Оно может состоять из нескольких задач и/или опросов.",
 	"studyFlow": {
 		"empty": {
-			"description": "",
-			"title": ""
+			"description": "Добавляйте блоки на холст и соединяйте их, чтобы отслеживать перемещения участников в ходе исследования.",
+			"title": "Схема исследования пока отсутствует."
 		},
 		"noTasks": {
-			"description": "",
-			"title": ""
+			"description": "Здесь вы можете добавить задания или опросы в свой рабочий процесс исследования и просмотреть их предварительно.",
+			"title": "В этом потоке нет задач."
 		},
 		"preview": {
-			"branch": "",
-			"collapseAria": "",
-			"defaultPath": "",
-			"expandAria": "",
-			"legend": "",
-			"probabilityAria": "",
-			"taskCount": ""
+			"branch": "Ветвь: {{name}}",
+			"collapseAria": "Свернуть путь {{name}}",
+			"defaultPath": "Путь по умолчанию",
+			"expandAria": "Развернуть путь {{name}}",
+			"legend": "Было смоделировано более 100 запусков с участием разных людей. Пути отсортированы по частоте их повторения.",
+			"probabilityAria": "{{frequency}} процентов смоделированных запусков",
+			"taskCount": "{{count}} задач"
 		}
 	},
 	"studyManager": {
@@ -2154,6 +2264,9 @@
 	},
 	"submit": "Представлять на рассмотрение",
 	"submitStudy": {
+		"goToStudyBuilder": "Перейти в Создатель исследований",
+		"createStudyFirst": "Создайте исследование, прежде чем отправлять его на сбор данных.",
+		"noStudyYet": "В вашем проекте пока нет исследования.",
 		"appearInFeedbackCenter": "Ваше исследование появится в Центре отзывов.",
 		"completeAllRequired": "Пожалуйста, заполните все требуемые карточки, прежде чем отправлять ваше предложение для получения обратной связи.",
 		"dataCollection": "Сбор данных",
@@ -2203,8 +2316,8 @@
 		"type": "Тип",
 		"variableName": "Имя переменной",
 		"variableNamePlaceholder": "напр. ответ_1 (используется для хранения ответа)",
-		"variableNameStoredAs": "",
-		"variableNameStoredAsFallback": "",
+		"variableNameStoredAs": "Сохранено как: {{keys}}",
+		"variableNameStoredAsFallback": "Сохраняется как: автоматически генерируется из заголовка, если поле оставлено пустым.",
 		"vas": "Визуальная шкала"
 	},
 	"surveyDescription": "В ходе опроса участникам задают вопросы о них самих, об их поведении или о том, что они чувствуют.",
@@ -2279,6 +2392,7 @@
 		"deactivate": "Деактивировать",
 		"description": "Добавьте в этот шаблон класса пользовательские этапы проверки. На каждом этапе создается карточка действия, которую учащиеся используют для отправки работы на проверку.",
 		"hasActionCard": "карточка действия связана",
+		"platformDefault": "",
 		"stepDescription": "Описание",
 		"stepTitle": "Название шага",
 		"title": "Этапы проверки"
@@ -2288,6 +2402,7 @@
 	"tiptap": {
 		"insertImageAria": "Вставить изображение",
 		"insertImagePrompt": "Введите URL изображения:",
+		"linkPrompt": "",
 		"mediaCancelEdit": "Отмена",
 		"mediaCanvaExportThumb": "Экспорт в PDF из Canva",
 		"mediaDelete": "Удалить",
@@ -2328,7 +2443,33 @@
 		"mediaUploading": "Загрузка...",
 		"mediaUploadNew": "Загрузить новое изображение",
 		"pasteImageNoMediaScope": "Вставка изображений здесь недоступна. Воспользуйтесь кнопкой «Изображение» и введите URL-адрес изображения.",
-		"pasteImageUploadFailed": "Не удалось загрузить вставленное изображение. Проверьте подключение к интернету и попробуйте снова."
+		"pasteImageUploadFailed": "Не удалось загрузить вставленное изображение. Проверьте подключение к интернету и попробуйте снова.",
+		"toolbar": {
+			"insertLink": "",
+			"redo": "",
+			"tableAddColumnAfter": "",
+			"tableAddColumnBefore": "",
+			"tableAddRowAfter": "",
+			"tableAddRowBefore": "",
+			"tableDeleteColumn": "",
+			"tableDeleteRow": "",
+			"tableDeleteTable": "",
+			"tableInsert": "",
+			"tableMergeCells": "",
+			"tableOptions": "",
+			"tableSplitCell": "",
+			"tableToggleHeaderCell": "",
+			"tableToggleHeaderColumn": "",
+			"tableToggleHeaderRow": "",
+			"toggleBlockquote": "",
+			"toggleBold": "",
+			"toggleBulletList": "",
+			"toggleHeading1": "",
+			"toggleItalic": "",
+			"toggleNumberedList": "",
+			"toggleUnderline": "",
+			"undo": ""
+		}
 	},
 	"title": "Конструктор исследований",
 	"titleText": "Название",
@@ -2353,38 +2494,38 @@
 		"addMore": "Добавить еще"
 	},
 	"version": {
-		"actionsFor": "",
-		"autoName": "",
-		"cancel": "",
-		"cannotDeleteCollectionVersion": "",
-		"cannotDeleteFavorite": "",
-		"cannotDeleteWithData": "",
-		"confirmChangeCollectionVersion": "",
+		"actionsFor": "Действия для {{versionName}}",
+		"autoName": "Версия {{number}}",
+		"cancel": "Отмена",
+		"cannotDeleteCollectionVersion": "Эта версия используется для сбора данных и не может быть удалена. Сначала выберите другую версию для сбора данных.",
+		"cannotDeleteFavorite": "Эта версия помечена как важная и не может быть удалена. Сначала снимите звездочку.",
+		"cannotDeleteWithData": "Эту версию нельзя удалить, поскольку на нее ссылаются {{count}} собранных записей.",
+		"confirmChangeCollectionVersion": "Сбор данных уже начался. Если вы измените версию сбора данных, все последующие записи будут помечены этой версией. Продолжить?",
 		"confirmDelete": "Вы уверены, что хотите удалить {{versionName}}?",
-		"confirmLoadUnsaved": "",
+		"confirmLoadUnsaved": "У вас есть несохраненные изменения на холсте. Они будут заменены этой версией. Сохраните исследование, если хотите сохранить изменения. Загрузить эту версию всё равно?",
 		"createdOn": "Создано",
-		"dataCollectionBadge": "",
-		"dataCollectionVersion": "",
+		"dataCollectionBadge": "Сбор данных",
+		"dataCollectionVersion": "Версия для сбора данных",
 		"delete": "Удалить",
 		"description": "Описание",
 		"enterVersionName": "Пожалуйста, введите название версии",
-		"headerNote": "",
-		"invalidDiagram": "",
+		"headerNote": "Каждый раз, когда вы сохраняете измененный дизайн исследования, он сохраняется здесь как версия.",
+		"invalidDiagram": "Не удалось загрузить диаграмму из этой версии.",
 		"load": "Нагрузка",
-		"loadedNote": "",
-		"loading": "",
-		"markAsImportant": "",
-		"missingDiagram": "",
+		"loadedNote": "{{versionName}} находится на холсте, но еще не сохранено. Сохраните исследование, чтобы сохранить его.",
+		"loading": "Загрузка версий...",
+		"markAsImportant": "Отметьте как важное",
+		"missingDiagram": "В этой версии отсутствуют сохраненные диаграммы для загрузки.",
 		"name": "Имя",
-		"noVersionSaved": "",
-		"onlyImportant": "",
-		"removeFromImportant": "",
-		"rename": "",
-		"renameVersion": "",
-		"save": "",
+		"noVersionSaved": "Пока ни одна версия не сохранена. Сохраните исследование, чтобы сохранить первую версию вашего проекта.",
+		"onlyImportant": "Только важно ({{count}})",
+		"removeFromImportant": "Удалить из важных версий",
+		"rename": "Переименовать",
+		"renameVersion": "Переименовать версию",
+		"save": "Сохранять",
 		"title": "Учебная версия",
-		"unknownVersion": "",
-		"useForDataCollection": ""
+		"unknownVersion": "Версия, которая больше недоступна",
+		"useForDataCollection": "Используется для сбора данных"
 	},
 	"videoNotSupported": "Видео не поддерживается",
 	"viewer": {
@@ -2414,5 +2555,21 @@
 		"visualAnalogueScale": "Визуальная аналоговая шкала"
 	},
 	"visualize": "Визуализируйте",
-	"whatWouldYouLikeToDevelop": "Что бы вы хотели развить?"
+	"visualsComingSoon": "",
+	"whatWouldYouLikeToDevelop": "Что бы вы хотели развить?",
+	"createFromJsPsych": "",
+	"createFromJsPsychDescription": "",
+	"jsPsych": {
+		"title": "",
+		"description": "",
+		"archive": "",
+		"refused": "",
+		"envelopeTitle": "",
+		"ruleEntry": "",
+		"ruleNoBundle": "",
+		"ruleParams": "",
+		"ruleAggregate": "",
+		"pluginsAvailable": "",
+		"pluginsExcluded": ""
+	}
 }

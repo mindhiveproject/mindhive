@@ -1,4 +1,4 @@
-import gql from "graphql-tag";
+import gql from 'graphql-tag';
 
 // get all public tasks
 export const ALL_PUBLIC_TASKS = gql`
@@ -8,6 +8,41 @@ export const ALL_PUBLIC_TASKS = gql`
       title
       i18nContent
       slug
+    }
+  }
+`;
+
+// every public task, light: for a class's task visibility (block list) picker
+export const PUBLIC_TASKS_FOR_CLASS_VISIBILITY = gql`
+  query PUBLIC_TASKS_FOR_CLASS_VISIBILITY {
+    tasks(where: { public: { equals: true } }, orderBy: { title: asc }) {
+      id
+      title
+      i18nContent
+      taskType
+    }
+  }
+`;
+
+// public tasks and surveys a student may pick on a project card, plus the
+// board's class block list (filtered out client side)
+export const STUDENT_SELECTABLE_TASKS = gql`
+  query STUDENT_SELECTABLE_TASKS($classId: ID!, $skipClass: Boolean!) {
+    tasks(
+      where: { public: { equals: true }, taskType: { in: [TASK, SURVEY] } }
+      orderBy: { title: asc }
+    ) {
+      id
+      title
+      i18nContent
+      taskType
+      slug
+    }
+    class(where: { id: $classId }) @skip(if: $skipClass) {
+      id
+      hiddenTasks {
+        id
+      }
     }
   }
 `;
@@ -22,8 +57,13 @@ export const PUBLIC_TASKS = gql`
       taskType
       slug
       image
+      public
+      featured
       description
       descriptionForParticipants
+      copiedFrom {
+        id
+      }
       author {
         id
       }
@@ -46,8 +86,14 @@ export const MY_TASKS = gql`
       i18nContent
       slug
       image
+      public
       description
       taskType
+      runtimeType
+      copiedFrom {
+        id
+        title
+      }
       author {
         id
       }
@@ -57,6 +103,7 @@ export const MY_TASKS = gql`
       }
       parameters
       settings
+      sharedByName
     }
   }
 `;
@@ -71,8 +118,12 @@ export const FAVORITE_TASKS = gql`
       taskType
       slug
       image
+      public
       description
       descriptionForParticipants
+      copiedFrom {
+        id
+      }
       author {
         id
       }
@@ -82,6 +133,7 @@ export const FAVORITE_TASKS = gql`
       }
       parameters
       settings
+      sharedByName
     }
   }
 `;
@@ -90,17 +142,14 @@ export const FAVORITE_TASKS = gql`
 export function buildFavoriteTasksWhere({
   userId,
   componentType,
-  search = "",
+  search = '',
 }) {
   const titleDescriptionOr =
-    process.env.NODE_ENV === "development"
-      ? [
-          { title: { contains: search } },
-          { description: { contains: search } },
-        ]
+    process.env.NODE_ENV === 'development'
+      ? [{ title: { contains: search } }, { description: { contains: search } }]
       : [
-          { title: { contains: search, mode: "insensitive" } },
-          { description: { contains: search, mode: "insensitive" } },
+          { title: { contains: search, mode: 'insensitive' } },
+          { description: { contains: search, mode: 'insensitive' } },
         ];
 
   return {
@@ -133,6 +182,12 @@ export const MY_TASK = gql`
   query MY_TASK($id: ID!) {
     task(where: { id: $id }) {
       id
+      copiedFrom {
+        id
+      }
+      author {
+        id
+      }
       title
       i18nContent
       slug
@@ -144,6 +199,20 @@ export const MY_TASK = gql`
       isExternal
       taskType
       link
+      runtimeType
+      jsPsychExperiment {
+        id
+        title
+        version
+        family
+        parameters
+        author {
+          id
+        }
+        collaborators {
+          id
+        }
+      }
       template {
         id
         title
@@ -182,6 +251,18 @@ export const TASK_TO_CLONE = gql`
       taskType
       parameters
       settings
+      runtimeType
+      visual {
+        id
+        title
+      }
+      jsPsychExperiment {
+        id
+        title
+        version
+        family
+        parameters
+      }
       template {
         id
         slug
@@ -212,12 +293,49 @@ export const TASK_TO_PARTICIPATE = gql`
       slug
       image
       description
+      descriptionForParticipants
+      isExternal
+      link
       parameters
+      aggregateVariables
+      runtimeType
+      author {
+        id
+      }
       template {
         id
         slug
         style
         scriptAddress
+        version
+        author {
+          id
+        }
+      }
+      visual {
+        id
+        version
+        privacy
+        published
+        author {
+          id
+        }
+      }
+      jsPsychExperiment {
+        id
+        version
+        privacy
+        published
+        entryPoint
+        manifest
+        parameters
+        archive {
+          filename
+          url
+        }
+        author {
+          id
+        }
       }
       taskType
       settings
@@ -230,6 +348,9 @@ export const TASK_TO_EDIT = gql`
   query TASK_TO_EDIT($id: ID!) {
     task(where: { id: $id }) {
       id
+      copiedFrom {
+        id
+      }
       title
       i18nContent
       slug
@@ -241,6 +362,34 @@ export const TASK_TO_EDIT = gql`
       link
       author {
         id
+      }
+      runtimeType
+      visual {
+        id
+        title
+        dataSources(orderBy: [{ order: asc }]) {
+          id
+          label
+          inputBindings
+          block {
+            id
+            title
+            requirementLabel
+          }
+        }
+      }
+      jsPsychExperiment {
+        id
+        title
+        version
+        family
+        parameters
+        author {
+          id
+        }
+        collaborators {
+          id
+        }
       }
       template {
         id
@@ -278,7 +427,7 @@ export const TASK_TO_EDIT = gql`
 
 // query all users that a user follows
 export const MY_FAVORITE_TASKS = gql`
-  query {
+  query MY_FAVORITE_TASKS {
     authenticatedItem {
       ... on Profile {
         id
@@ -289,6 +438,50 @@ export const MY_FAVORITE_TASKS = gql`
           i18nContent
         }
       }
+    }
+  }
+`;
+
+// who owns a task, and whether it is a study's copy of another task
+export const TASK_OWNERSHIP = gql`
+  query TASK_OWNERSHIP($id: ID!) {
+    task(where: { id: $id }) {
+      id
+      title
+      public
+      author {
+        id
+      }
+      collaborators {
+        id
+      }
+      copiedFrom {
+        id
+      }
+    }
+  }
+`;
+
+// For the Study Builder's "My versions" view: which of the user's studies
+// still reference each of their task copies (the diagram holds every block,
+// connected or not) and whether a copy already holds collected data.
+export const MY_TASK_VERSION_USAGE = gql`
+  query MY_TASK_VERSION_USAGE($userId: ID!, $taskIds: [ID!]!) {
+    studies(
+      where: {
+        OR: [
+          { author: { id: { equals: $userId } } }
+          { collaborators: { some: { id: { equals: $userId } } } }
+        ]
+      }
+    ) {
+      id
+      title
+      diagram
+    }
+    tasks(where: { id: { in: $taskIds } }) {
+      id
+      datasetsCount
     }
   }
 `;

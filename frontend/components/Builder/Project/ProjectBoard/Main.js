@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client";
-import { Sidebar } from "semantic-ui-react";
+import styled from "styled-components";
 import { useEffect, useState } from "react";
 
 import CardWrapper from "./Board/Card/Wrapper";
@@ -11,7 +11,27 @@ import { projectBoardTours } from "./tours";
 
 import { StyledProposal } from "../../../styles/StyledProposal";
 
-export default function ProjectBoard({ query, user, tab, toggleSidebar }) {
+const ProjectBoardShell = styled.div`
+  display: flex;
+  flex-direction: column;
+  grid-row: 1 / -1;
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+
+  .navigation {
+    flex-shrink: 0;
+  }
+
+  .projectsBoardEditorProposal {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
+`;
+
+export default function ProjectBoard({ query, user, tab }) {
   const proposalId = query?.selector;
   const cardId = query?.card;
 
@@ -118,7 +138,7 @@ export default function ProjectBoard({ query, user, tab, toggleSidebar }) {
   }
 
   return (
-    <Sidebar.Pushable>
+    <ProjectBoardShell>
       {proposalId && (
         <>
           <Navigation
@@ -126,9 +146,11 @@ export default function ProjectBoard({ query, user, tab, toggleSidebar }) {
             query={query}
             user={user}
             tab={tab}
-            toggleSidebar={toggleSidebar}
           />
-          <StyledProposal $cardFullView={isCardFullView}>
+          <StyledProposal
+            className="projectsBoardEditorProposal"
+            $cardFullView={isCardFullView}
+          >
             <ProposalPage
               user={user}
               proposalId={proposalId}
@@ -137,7 +159,7 @@ export default function ProjectBoard({ query, user, tab, toggleSidebar }) {
           </StyledProposal>
         </>
       )}
-    </Sidebar.Pushable>
+    </ProjectBoardShell>
   );
 }
 

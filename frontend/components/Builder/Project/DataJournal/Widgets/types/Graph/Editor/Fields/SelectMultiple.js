@@ -35,6 +35,7 @@ export default function SelectMultiple({
       (options || []).map((o) => ({
         value: String(o?.value ?? ""),
         label: o?.text ?? String(o?.value ?? ""),
+        group: o?.group,
       })),
     [options],
   );
@@ -61,6 +62,7 @@ export default function SelectMultiple({
   return (
     <FieldRow label={title}>
       <DropdownSelect
+        portal
         multiple
         ariaLabel={title}
         placeholder={placeholder}

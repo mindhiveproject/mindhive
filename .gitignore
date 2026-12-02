@@ -2,3 +2,22 @@
 CLAUDE.md
 .vscode/
 pydantic/.env
+.DS_Store
+
+# Claude Code local config
+.claude/*
+
+# ...but share the /ticket command with the team; everything else stays local.
+!.claude/commands/
+.claude/commands/*
+!.claude/commands/ticket.md
+
+# Working plans are local, not repo docs
+docs/*-plan.md
+
+ # Miscellaneous
+frontend/public/four in a row original codebase/*
+scripts/debug/*
+keystone/jspsych-archives/*
+scripts/deploy.sh
+docs/deployment.md

@@ -1,133 +1,112 @@
-import path from "path";
-import fs from "fs";
-import jsonfile from "jsonfile";
-import axios from "axios";
-import type { NextApiRequest, NextApiResponse } from "next";
-import { saveDataLimiter } from "../../lib/api/rateLimit";
-import { validatePathSegment, assertWithinBase } from "../../lib/api/paths";
-import { serverGraphqlUrl, SAVE_AGGREGATED_RESULTS } from "../../lib/api/graphql";
+import path from 'path';
+import type { NextApiRequest, NextApiResponse } from 'next';
+import { saveDataLimiter } from '../../lib/api/rateLimit';
+import { validatePathSegment, assertWithinBase } from '../../lib/api/paths';
+import { backendGraphql } from '../../lib/api/graphql';
+
+const {
+  labJsGraphqlFinalPayload,
+  stampLabJsMetadata,
+} = require('../../lib/runtime/labJsCompatibility');
+// Shared with /api/runtime/save, which sends the same INGEST_FINAL_MUTATION
+// and INGEST_COMPLETE_MUTATION for jsPsych and p5 runs.
+const {
+  ingestFinalAndComplete,
+  loadRunContext,
+  runDirectory,
+  writeRawResult,
+} = require('../../lib/runtime/runResultStore');
 
 export const config = {
   api: {
-    bodyParser: { sizeLimit: "50mb" },
+    bodyParser: { sizeLimit: '50mb' },
   },
 };
 
-export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  if (req.method !== "POST") {
-    res.setHeader("Allow", "POST");
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse
+) {
+  if (req.method !== 'POST') {
+    res.setHeader('Allow', 'POST');
     return res.status(405).end();
   }
   if (!saveDataLimiter(req, res)) return;
 
-  const { metadata, data } = req.body;
-  const { id, payload } = metadata;
+  const runToken =
+    typeof req.query.runToken === 'string' ? req.query.runToken : null;
+  if (!runToken) {
+    return res
+      .status(401)
+      .json({ error: 'A server-issued run token is required.' });
+  }
 
-  const year = req.query.y as string;
-  const month = req.query.m as string;
-  const day = req.query.d as string;
-
+  const { metadata = {}, data = [] } = req.body || {};
+  if (
+    !metadata ||
+    typeof metadata !== 'object' ||
+    Array.isArray(metadata) ||
+    !Array.isArray(data)
+  ) {
+    return res.status(400).json({ error: 'Invalid Lab.js result payload.' });
+  }
+  const { payload } = metadata;
   try {
-    validatePathSegment(year, "year");
-    validatePathSegment(month, "month");
-    validatePathSegment(day, "day");
-    validatePathSegment(id, "id");
-    validatePathSegment(payload, "payload");
-  } catch (e: any) {
-    return res.status(400).json({ error: e.message });
+    validatePathSegment(payload, 'payload');
+  } catch (error: any) {
+    return res.status(400).json({ error: error.message });
   }
 
-  const dirData = path.resolve(process.cwd(), "data");
-  const dir = path.resolve(dirData, year, month, day, id);
-
+  let runContext;
   try {
-    assertWithinBase(dir, dirData);
-  } catch (e) {
-    return res.status(400).json({ error: "Invalid path parameters." });
+    runContext = await loadRunContext(backendGraphql, runToken);
+  } catch {
+    return res
+      .status(401)
+      .json({ error: 'The run token is invalid or expired.' });
   }
 
-  await fs.promises.mkdir(dir, { recursive: true });
-
-  const filePath = path.join(dir, payload + ".json");
-
-  const enhancedMetadata = {
-    study: req.query.st === "undefined" ? null : req.query.st,
-    template: req.query.te === "undefined" ? null : req.query.te,
-    task: req.query.ta === "undefined" ? null : req.query.ta,
-    type: req.query.type === "guest" ? "GUEST" : "USER",
-    testVersion: req.query.v === "undefined" ? null : req.query.v,
-    publicId: req.query.upid === "undefined" ? null : req.query.upid,
-  };
-
-  // in case if a modified data file is uploaded, replace the existing file
-  if (payload === "modified") {
-    jsonfile.writeFile(
-      filePath,
-      {
-        ...req.body,
-        metadata: { ...req.body.metadata, ...enhancedMetadata },
-      },
-      (err) => {
-        if (err) console.error(err);
-      }
-    );
-  } else {
-    jsonfile.writeFile(
-      filePath,
-      {
-        ...req.body,
-        metadata: { ...req.body.metadata, ...enhancedMetadata },
-      },
-      { flag: "a", EOL: ",\n" } as any,
-      (err) => {
-        if (err) console.error(err);
-      }
-    );
-  }
-
-  // save aggregated data
-  if (payload === "full") {
-    const aggregated = (data as any[])
-      .filter((row) => row.aggregated)
-      .map((row) => row.aggregated)
-      .reduce((prev, current) => ({ ...prev, ...current }), {});
-
-    await axios({
-      method: "post",
-      url: serverGraphqlUrl,
-      headers: {
-        Accept: "application/json",
-        "Content-Type": "application/json",
-      },
-      data: JSON.stringify({
-        query: SAVE_AGGREGATED_RESULTS,
-        operationName: "createSummaryResult",
-        variables: {
-          input: {
-            metadataId: id,
-            data: aggregated,
-            study: req.query.st === "undefined" ? null : { connect: { id: req.query.st } },
-            template: req.query.te === "undefined" ? null : { connect: { id: req.query.te } },
-            task: req.query.ta === "undefined" ? null : { connect: { id: req.query.ta } },
-            user:
-              req.query.us === "undefined" || req.query.type === "guest"
-                ? null
-                : { connect: { id: req.query.us } },
-            guest:
-              req.query.us === "undefined" || req.query.type === "user"
-                ? null
-                : { connect: { id: req.query.us } },
-            type: req.query.type === "guest" ? "GUEST" : "USER",
-            testVersion: req.query.v === "undefined" ? null : req.query.v,
-          },
-        },
-      }),
+  let dir;
+  try {
+    dir = runDirectory({
+      dataRoot: path.resolve(process.cwd(), 'data'),
+      runContext,
+      validatePathSegment,
+      assertWithinBase,
     });
+  } catch {
+    return res.status(401).json({ error: 'The run token is invalid.' });
   }
 
-  res.status(200).json({
-    message: "The data was sent successfully",
+  const storedBody = {
+    ...req.body,
+    metadata: stampLabJsMetadata(runContext, metadata),
+  };
+  try {
+    await writeRawResult({ dir, payload, body: storedBody });
+  } catch {
+    return res
+      .status(500)
+      .json({ error: 'The raw result could not be stored.' });
+  }
+
+  if (payload === 'full') {
+    try {
+      await ingestFinalAndComplete(
+        backendGraphql,
+        runToken,
+        labJsGraphqlFinalPayload(data)
+      );
+    } catch (error: any) {
+      return res.status(409).json({
+        error: error.message || 'The final runtime result could not be stored.',
+      });
+    }
+  }
+
+  return res.status(200).json({
+    message: 'The data was sent successfully',
     status: 202,
-    statusText: "it worked",
+    statusText: 'it worked',
   });
 }

@@ -2,6 +2,8 @@
 	"about": "About",
 	"all": "All",
 	"blocks": "Blocks",
+	"copyParticipantIdAria": "Copy participant ID to clipboard",
+	"copyPublicIdAria": "Copy public readable ID to clipboard",
 	"createYourProfile": "Create your MindHive profile",
 	"editYourProfile": "Edit your MindHive profile",
 	"favoritePeople": "Favorite people",
@@ -9,10 +11,12 @@
 	"footer": {
 		"about": "About",
 		"audience": "MindHive was designed for students & teachers who seek authentic STEM research experience, and for neuroscientists & cognitive/social psychologists who seek to address their research questions outside of the lab.",
-		"copyright": "© 2025",
+		"copyright": "© 2026",
 		"description": "MindHive is a web-based citizen science platform that supports real-world brain and behavior research.",
 		"email": "info@mindhive.science",
+		"navLabel": "Footer",
 		"privacy": "Privacy Policy",
+		"teachers": "Teachers",
 		"terms": "Terms & Conditions",
 		"title": "MindHive"
 	},
@@ -22,6 +26,7 @@
 		"close": "Close",
 		"contentNotAvailable": "Content not available.",
 		"documentation": "Documentation",
+		"fileTicket": "File a ticket",
 		"fillRequestForm": "Fill a Request Form",
 		"fillSupportTicket": "Fill Support Ticket",
 		"generalPlatformGuide": "General Platform Guide",
@@ -131,6 +136,31 @@
 		"title": "Sponsor setup"
 	},
 	"surveys": "Surveys",
+	"taskBankEmpty": "No tasks or surveys to show here yet.",
+	"taskDescriptionsExport": {
+		"close": "Close",
+		"description": "Description",
+		"descriptionForParticipants": "Description for participants",
+		"download": "Download PDF",
+		"generatedOn": "Generated on {{date}}",
+		"inBrief": "In brief",
+		"index": "Index",
+		"intro": "Below you will find descriptions of the tasks and surveys available to you on MindHive. Click a title in the index to jump to it.",
+		"no": "No",
+		"title": "MindHive Task & Survey Descriptions",
+		"yes": "Yes"
+	},
+	"taskBankFilters": {
+		"searchPlaceholder": "Search tasks and surveys",
+		"typeLabel": "Filter by type"
+	},
+	"taskBankNoMatches": "No tasks or surveys match these filters.",
+	"taskBankPreview": {
+		"login": "Log in",
+		"message": "Log in or sign up to access the full repository of tasks and surveys.",
+		"signup": "Sign up",
+		"title": "You're viewing a selection of featured tasks and surveys"
+	},
 	"tasks": "Tasks",
 	"tasksAndSurveysDescriptions": "Tasks and Surveys descriptions",
 	"teachers": "Teachers",

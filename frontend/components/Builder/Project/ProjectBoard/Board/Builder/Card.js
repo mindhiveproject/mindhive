@@ -1,8 +1,8 @@
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../lib/safeHtml";
 import { Draggable } from "react-smooth-dnd";
 import useTranslation from "next-translate/useTranslation";
 
-import { Popup } from "semantic-ui-react";
+import Tooltip from "../../../../../DesignSystem/Tooltip";
 import { StyledProposalCard } from "../../../../../styles/StyledProposal";
 import { getRegularCardVariant } from "../../../../../Utils/cardVariants";
 
@@ -14,6 +14,7 @@ export default function Card({
   adminMode,
   openCard,
   onDeleteCard,
+  isPreview,
   settings,
   boardId,
   sectionSummary,
@@ -62,6 +63,11 @@ export default function Card({
       <StyledProposalCard
         variant={cardVariant.variant}
         onClick={() => {
+          // Teacher preview opens the card in place instead of navigating
+          if (isPreview) {
+            openCard?.(card);
+            return;
+          }
           router.push({
             pathname: `/builder/projects`,
             query: {
@@ -79,29 +85,25 @@ export default function Card({
             <div className="card-right-side">
               <div className="card-title">
                 <div>
-                  <div>{ReactHtmlParser(card.title)}</div>
+                  <div>{parseSafeHtml(card.title)}</div>
                 </div>
               </div>
             </div>
             {cardVariant.variant !== "NO_FEEDBACK" && (
-              <Popup
-                content={cardVariant.tooltipText || null}
-                trigger={
-                  <div className={`card-feedback-tag ${
-                    cardVariant.variant === "FEEDBACK_SUBMITTED"
-                      ? "feedback-submitted"
-                      : "feedback-non-submitted"
-                  }`}>
-                    <img src={getFeedbackIcon()} alt="feedback status" />
-                  </div>
-                }
-                disabled={!cardVariant.tooltipText}
-                size="small"
-              />
+              <Tooltip content={cardVariant.tooltipText || null}
+                disabled={!cardVariant.tooltipText}>
+                <div className={`card-feedback-tag ${
+                  cardVariant.variant === "FEEDBACK_SUBMITTED"
+                    ? "feedback-submitted"
+                    : "feedback-non-submitted"
+                }`}>
+                  <img src={getFeedbackIcon()} alt="feedback status" />
+                </div>
+              </Tooltip>
             )}
           </div>
         </div>
-        {settings?.allowAddingCards && (
+        {!isPreview && settings?.allowAddingCards && (
           <div className="deleteCardBtn">
             <img
               src="/assets/icons/proposal/delete.svg"

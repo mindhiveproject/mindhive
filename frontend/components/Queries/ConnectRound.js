@@ -121,6 +121,24 @@ export const GET_CONNECT_ROUND = gql`
         isRequired
         weight
       }
+      formDefinitions {
+        id
+        title
+        key
+        scope
+        version
+        createdBy {
+          id
+        }
+      }
+      studentAssessmentFormDefinition {
+        id
+        title
+        key
+        scope
+        status
+        version
+      }
       createdBy {
         id
         username
@@ -131,6 +149,7 @@ export const GET_CONNECT_ROUND = gql`
         firstName
         lastName
         email
+        publicMail
       }
       createdAt
       updatedAt
@@ -168,6 +187,19 @@ export const MY_REVIEW_QUEUE = gql`
             shortDescription
             status
             updatedAt
+            sponsors {
+              id
+              firstName
+              lastName
+              username
+            }
+            mentors {
+              id
+              firstName
+              lastName
+              username
+            }
+            sponsorIsMentor
             mentor {
               id
               firstName
@@ -206,7 +238,21 @@ export const NETWORK_OPPORTUNITIES_FOR_ROUND = gql`
       coverImageUrl
       coverImage {
         url
+        extension
       }
+      sponsors {
+        id
+        username
+        firstName
+        lastName
+      }
+      mentors {
+        id
+        username
+        firstName
+        lastName
+      }
+      sponsorIsMentor
       mentor {
         id
         username
@@ -219,6 +265,13 @@ export const NETWORK_OPPORTUNITIES_FOR_ROUND = gql`
       }
       createdAt
       updatedAt
+      proposalData
+      videoUrl
+      videoFile {
+        url
+        filename
+        filesize
+      }
       reviewNotes {
         id
         kind
@@ -228,6 +281,141 @@ export const NETWORK_OPPORTUNITIES_FOR_ROUND = gql`
         }
         readBy {
           id
+        }
+      }
+    }
+  }
+`;
+
+/** Student class Opportunities tab: rounds + selected opportunities for class networks. */
+export const CLASS_STUDENT_OPPORTUNITIES = gql`
+  query CLASS_STUDENT_OPPORTUNITIES($code: String!) {
+    class(where: { code: $code }) {
+      id
+      networks {
+        id
+        title
+        connectRounds(orderBy: { createdAt: desc }) {
+          id
+          title
+          status
+          openAt
+          closeAt
+          settings
+          opportunities {
+            id
+            title
+            shortDescription
+            projectCategory
+            projectCategoryOther
+            timeCommitment
+            availableFrom
+            availableTo
+            studentCapacity
+            coverImageUrl
+            coverImage {
+              id
+              url
+            }
+            sponsors {
+              id
+              username
+              firstName
+              lastName
+            }
+            mentors {
+              id
+              username
+              firstName
+              lastName
+            }
+            sponsorIsMentor
+            mentor {
+              id
+              username
+              firstName
+              lastName
+            }
+            organization {
+              id
+              name
+              logo {
+                url
+              }
+            }
+          }
+        }
+      }
+    }
+    authenticatedItem {
+      ... on Profile {
+        id
+        connectPreferences(
+          where: {
+            round: {
+              classNetwork: {
+                classes: { some: { code: { equals: $code } } }
+              }
+            }
+          }
+        ) {
+          id
+          status
+          submittedAt
+          round {
+            id
+          }
+          items {
+            id
+            opportunity {
+              id
+            }
+          }
+        }
+        connectMatches(
+          where: {
+            round: {
+              classNetwork: {
+                classes: { some: { code: { equals: $code } } }
+              }
+            }
+            status: { in: ["active", "completed", "proposed"] }
+          }
+        ) {
+          id
+          status
+          round {
+            id
+          }
+          students {
+            id
+            username
+            firstName
+            lastName
+          }
+          opportunity {
+            id
+            title
+            sponsors {
+              id
+              username
+              firstName
+              lastName
+            }
+            mentors {
+              id
+              username
+              firstName
+              lastName
+            }
+            sponsorIsMentor
+            mentor {
+              id
+              username
+              firstName
+              lastName
+            }
+          }
         }
       }
     }

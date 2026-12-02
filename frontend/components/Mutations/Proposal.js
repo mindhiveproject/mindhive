@@ -307,10 +307,38 @@ export const UPDATE_CARD_CONTENT = gql`
 `;
 
 // update card edit information
+// Saves only a card's settings and returns them, so the cached card follows.
+export const UPDATE_CARD_SETTINGS = gql`
+  mutation UPDATE_CARD_SETTINGS($id: ID!, $settings: JSON) {
+    updateProposalCard(where: { id: $id }, data: { settings: $settings }) {
+      id
+      settings
+    }
+  }
+`;
+
 export const UPDATE_CARD_EDIT = gql`
   mutation UPDATE_CARD_EDIT($id: ID!, $input: ProposalCardUpdateInput!) {
     updateProposalCard(where: { id: $id }, data: $input) {
       id
+    }
+  }
+`;
+
+// Saves the students' task & survey picks on a card and returns what the
+// list view shows, so the cached card updates without a refetch.
+export const UPDATE_CARD_STUDENT_TASKS = gql`
+  mutation UPDATE_CARD_STUDENT_TASKS($id: ID!, $input: ProposalCardUpdateInput!) {
+    updateProposalCard(where: { id: $id }, data: $input) {
+      id
+      settings
+      tasks {
+        id
+        title
+        slug
+        i18nContent
+        taskType
+      }
     }
   }
 `;
@@ -339,6 +367,13 @@ export const UPDATE_PROJECT_BOARD = gql`
   mutation UPDATE_PROJECT_BOARD($id: ID!, $input: ProposalBoardUpdateInput!) {
     updateProposalBoard(where: { id: $id }, data: $input) {
       id
+      # The server may change these with the update (see
+      # keystone/lib/mainProject.js): a board that changes class stops being
+      # a main project.
+      isMain
+      usedInClass {
+        id
+      }
       milestoneStatus
       submitProposalStatus
       submitProposalOpenForComments

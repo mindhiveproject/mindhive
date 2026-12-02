@@ -1,22 +1,60 @@
-import { UPDATE_PROPOSAL_BOARD } from "../../../../../Mutations/Proposal";
+import { UPDATE_PROJECT_BOARD, UPDATE_PROPOSAL_BOARD } from "../../../../../Mutations/Proposal";
 
 import { OVERVIEW_PROPOSAL_BOARD_QUERY } from "../../../../../Queries/Proposal";
 
-import { useMutation, useApolloClient } from "@apollo/client";
+import { useMutation, useApolloClient, useQuery } from "@apollo/client";
 
 import useForm from "../../../../../../lib/useForm";
-
-import { Icon, Radio } from "semantic-ui-react";
 
 import useTranslation from "next-translate/useTranslation";
 
 import exportPDF from "../PDF/exportPDF";
-import InfoTooltip from "../../../../../DesignSystem/InfoTooltip";
+
+import Button from "../../../../../DesignSystem/Button";
+import ToggleSwitch from "../../../../../DesignSystem/ToggleSwitch";
+import Chip from "../../../../../DesignSystem/Chip";
+import IconButton from "../../../../../DesignSystem/IconButton";
+import Tooltip from "../../../../../DesignSystem/Tooltip";
+import MainProjectChip from "./MainProjectChip";
+import { AddIcon, LinkIcon, LinkOffIcon, PencilIcon } from "../../../../../DesignSystem/Icons";
+import AddCollaboratorModal from "./AddCollaboratorModal";
+import {
+  BOARD_FOR_LINKS,
+  STUDY_BOARD_LINKS_REFETCH,
+} from "../../../../shared/StudyBoardLinks/queries";
+import {
+  canManagePeople,
+  facepilePeople,
+  peopleClassIds,
+} from "../../../../../../lib/studyBoardLinks";
 
 import { useRef, useState } from "react";
+import { useRouter } from "next/router";
 
-import AddCollaboratorModal from "./AddCollaboratorModal";
 import { isClassTemplateBoard } from "../../../../../Utils/proposalBoard";
+
+// Inlined so it inherits the Button label color via currentColor (the imported
+// SVG asset is hard-coded black and can't follow the text-button styling).
+const DownloadIcon = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path
+      d="M12 16L7 11L8.4 9.55L11 12.15V4H13V12.15L15.6 9.55L17 11L12 16ZM6 20C5.45 20 4.97917 19.8042 4.5875 19.4125C4.19583 19.0208 4 18.55 4 18V15H6V18H18V15H20V18C20 18.55 19.8042 19.0208 19.4125 19.4125C19.0208 19.8042 18.55 20 18 20H6Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const ListViewIcon = (
+  <svg width="18" height="18" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <path
+      d="M18.75 10.4166L17.2812 8.93748L10.4167 15.8021L7.71875 13.1146L6.25 14.5833L10.4167 18.75L18.75 10.4166ZM19.7917 4.16665H15.4375C15 2.95831 13.8542 2.08331 12.5 2.08331C11.1458 2.08331 10 2.95831 9.5625 4.16665H5.20833C5.0625 4.16665 4.92708 4.17706 4.79167 4.20831C4.38542 4.29165 4.02083 4.49998 3.73958 4.78123C3.55208 4.96873 3.39583 5.1979 3.29167 5.4479C3.1875 5.68748 3.125 5.95831 3.125 6.24998V20.8333C3.125 21.1146 3.1875 21.3958 3.29167 21.6458C3.39583 21.8958 3.55208 22.1146 3.73958 22.3125C4.02083 22.5937 4.38542 22.8021 4.79167 22.8854C4.92708 22.9062 5.0625 22.9166 5.20833 22.9166H19.7917C20.9375 22.9166 21.875 21.9791 21.875 20.8333V6.24998C21.875 5.10415 20.9375 4.16665 19.7917 4.16665ZM12.5 3.90623C12.9271 3.90623 13.2812 4.2604 13.2812 4.68748C13.2812 5.11456 12.9271 5.46873 12.5 5.46873C12.0729 5.46873 11.7188 5.11456 11.7188 4.68748C11.7188 4.2604 12.0729 3.90623 12.5 3.90623ZM19.7917 20.8333H5.20833V6.24998H19.7917V20.8333Z"
+      fill="currentColor"
+    />
+  </svg>
+);
+
+const NEUTRAL_LABEL_COLOR = "var(--MH-Theme-Neutrals-Black, #171717)";
+const STUDY_LINK_ICON = { width: 20, height: 20 };
 
 export default function ProposalHeader({
   user,
@@ -31,16 +69,33 @@ export default function ProposalHeader({
   selectedAssignedUsers = [],
 }) {
   const { t } = useTranslation("builder");
+  const router = useRouter();
   const client = useApolloClient();
   const titleInputRef = useRef(null);
-  const studyId = proposal?.study?.id;
   const isLinked = !!proposal?.study?.id;
-  const studyTitle = proposal?.study?.title || "";
-  const collaborators = proposal?.collaborators || [];
   const proposalId = proposal?.id;
-  const [showFullStudyName, setShowFullStudyName] = useState(false);
   const [isTitleEditing, setIsTitleEditing] = useState(false);
-  const [showCollaboratorModal, setShowCollaboratorModal] = useState(false);
+  const [showPeopleModal, setShowPeopleModal] = useState(false);
+
+  // The board's people, from the same query and helper as the builder's
+  // PeopleButton, so the chips follow edits made in the Links panel.
+  const { data: boardPeopleData } = useQuery(BOARD_FOR_LINKS, {
+    variables: { boardId: proposalId },
+    skip: !proposalId,
+  });
+  const linksBoard = boardPeopleData?.proposalBoard;
+  const boardPeople = facepilePeople({ board: linksBoard });
+  const canManageBoardPeople =
+    !!linksBoard && canManagePeople({ kind: "board", object: linksBoard, user });
+
+  // Same save as the Links panel's board collaborators.
+  const [updateBoardPeople] = useMutation(UPDATE_PROJECT_BOARD);
+  const saveBoardPeople = ({ connect, disconnect }) =>
+    updateBoardPeople({
+      variables: { id: proposalId, input: { collaborators: { connect, disconnect } } },
+      refetchQueries: [...STUDY_BOARD_LINKS_REFETCH, ...(refetchQueries || [])],
+      awaitRefetchQueries: true,
+    });
 
   // save and edit the study information
   const { inputs, handleChange, toggleBoolean, toggleSettingsBoolean } =
@@ -59,6 +114,28 @@ export default function ProposalHeader({
     ],
   });
 
+  // Saves the title when the field loses focus (Enter blurs; Escape cancels).
+  const titleCancelledRef = useRef(false);
+  const saveTitle = async () => {
+    const original = proposal?.title || "";
+    const next = (inputs.title || "").trim();
+    if (titleCancelledRef.current || !next || next === original) {
+      titleCancelledRef.current = false;
+      handleChange({ target: { name: "title", value: original } });
+      setIsTitleEditing(false);
+      return;
+    }
+    setIsTitleEditing(false);
+    try {
+      await updateProposal({
+        variables: { id: proposal?.id, ...inputs, title: next },
+      });
+    } catch (err) {
+      handleChange({ target: { name: "title", value: original } });
+      alert(err?.message);
+    }
+  };
+
   const handleEditIconClick = () => {
     if (proposalBuildMode && titleInputRef.current) {
       titleInputRef.current.focus();
@@ -75,20 +152,9 @@ export default function ProposalHeader({
         t,
         selectedStatuses,
         selectedReviewSteps,
-        selectedAssignedUsers
+        selectedAssignedUsers,
+        router.locale
       );
-    }
-  };
-
-  const handleAddCollaboratorClick = () => {
-    // Show modal if user has classes and proposal has a class
-    const userHasClasses = 
-      (user?.studentIn?.length > 0) ||
-      (user?.mentorIn?.length > 0) ||
-      (user?.teacherIn?.length > 0);
-    
-    if (userHasClasses) {
-      setShowCollaboratorModal(true);
     }
   };
 
@@ -107,88 +173,26 @@ export default function ProposalHeader({
             <div className="headerLeftSection">
               <div className="headerTitleRow">
                 {isTitleEditing ? (
-                  <button 
-                    className="headerEditIcon" 
-                    onMouseDown={(e) => {
-                      e.preventDefault();
-                      if (inputs.title !== proposal?.title) {
-                        updateProposal({
-                          variables: {
-                            id: proposal?.id,
-                            ...inputs,
-                          },
-                        }).then(() => {
-                          setIsTitleEditing(false);
-                        });
-                      } else {
-                        setIsTitleEditing(false);
-                      }
-                    }}
-                    aria-label="Save title"
-                    disabled={loading}
-                    style={{
-                      minWidth: "60px",
-                      padding: "0 12px",
-                      fontFamily: "Inter, sans-serif",
-                      letterSpacing: "0.15px",
-                    }}
-                  >
-                    {loading ? (
-                      <span style={{ fontSize: "14px", fontWeight: 600, color: "#171717" }}>{t("header.saving", "Saving")}</span>
-                    ) : (
-                      <span style={{ fontSize: "14px", fontWeight: 600, color: "#171717" }}>{t("header.save", "Save")}</span>
-                    )}
-                  </button>
-                ) : (
-                  <button 
-                    className="headerEditIcon" 
-                    onClick={handleEditIconClick}
-                    aria-label="Edit title"
-                  >
-                    <img 
-                        src="/assets/icons/pencil.svg"
-                        alt="Edit"
-                        className="headerEditIcon"
-                      />
-                  </button>
-                )}
-                {isTitleEditing ? (
                   <input
                     type="text"
                     name="title"
+                    aria-label={t("header.editTitle", {}, { default: "Edit title" })}
                     value={inputs.title || ""}
                     onChange={handleChange}
-                    onBlur={() => {
-                      setIsTitleEditing(false);
-                    }}
+                    onFocus={(e) => e.target.select()}
+                    onBlur={saveTitle}
                     onKeyDown={(e) => {
                       if (e.key === "Enter") {
                         e.preventDefault();
-                        if (inputs.title !== proposal?.title) {
-                          updateProposal({
-                            variables: {
-                              id: proposal?.id,
-                              ...inputs,
-                            },
-                          }).then(() => {
-                            setIsTitleEditing(false);
-                          });
-                        } else {
-                          setIsTitleEditing(false);
-                        }
+                        e.currentTarget.blur();
                       } else if (e.key === "Escape") {
-                        handleChange({ target: { name: "title", value: proposal?.title || "" } });
-                        setIsTitleEditing(false);
+                        titleCancelledRef.current = true;
+                        e.currentTarget.blur();
                       }
                     }}
-                    className="headerTitle"
-                    style={{ 
-                      fontFamily: "Inter, sans-serif",
+                    className="headerTitle MH-Type-Heading-Base"
+                    style={{
                       fontStyle: "normal",
-                      fontWeight: 600,
-                      fontSize: "36px",
-                      lineHeight: "44px",
-                      letterSpacing: "0.15px",
                       color: "#171717",
                       margin: 0,
                       flex: 1,
@@ -201,225 +205,133 @@ export default function ProposalHeader({
                   />
                 ) : (
                   <div className="headerTitleWrapper">
-                    <InfoTooltip
-                      content={inputs.title || proposal?.title || t("header.myProjectBoard", "My Project Board")}
+                    <Tooltip
+                      content={t("header.clickToRename", {}, {
+                        default: "Click to rename the project",
+                      })}
+                      side="bottom"
                       delayMs={650}
-                      wrapperStyle={{ width: "100%", minWidth: 0 }}
-                      tooltipStyle={{
-                        width: "400px",
-                        background: "#F7F9F8",
-                      }}
+                      maxWidth={400}
                     >
-                      <h1 className="headerTitle">
-                        {inputs.title || proposal?.title || t("header.myProjectBoard", "My Project Board")}
-                      </h1>
-                    </InfoTooltip>
+                      <div
+                        className="headerTitleEditable"
+                        role="button"
+                        tabIndex={0}
+                        aria-label={t("header.editTitle", {}, { default: "Edit title" })}
+                        onClick={handleEditIconClick}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            handleEditIconClick();
+                          }
+                        }}
+                      >
+                        <h1 className="headerTitle">
+                          {inputs.title || proposal?.title || t("header.myProjectBoard", "My Project Board")}
+                        </h1>
+                        <PencilIcon
+                          className="headerTitleEditIcon"
+                          aria-hidden="true"
+                          style={{ color: "#171717" }}
+                        />
+                      </div>
+                    </Tooltip>
                   </div>
                 )}
               </div>
               
               <div className="headerInfoRow">
-                <button 
-                  className={`studyLinkChip ${isLinked ? "list" : "board"}`}
-                  onClick={() => {
-                    setShowFullStudyName(!showFullStudyName);
-                  }}
-                  disabled={false}
+                <div className="headerViewControls">
+                  <ToggleSwitch
+                    checked={isPDF}
+                    onChange={(next) => {
+                      if (next) {
+                        setIsPDF(true);
+                      } else {
+                        handleSwitchToBoardView();
+                      }
+                    }}
+                    label={
+                      isPDF
+                        ? t("proposalPage.viewListShort", {}, { default: "List" })
+                        : t("proposalPage.viewBoardShort", {}, { default: "Board" })
+                    }
+                  />
+                  {isPDF && (
+                    <div className="headerDownloadTrigger">
+                      <Tooltip
+                        content={t("proposalPage.downloadTooltip", {}, { default: "Download content is based on the status and review step filters selected below." })}
+                        side="bottom"
+                      >
+                        <Button
+                          variant="subtle"
+                          onClick={handleDownload}
+                          leadingIcon={DownloadIcon}
+                          style={{ height: 32, paddingTop: 4, paddingBottom: 4 }}
+                        >
+                          {t("proposalPage.download", {}, { default: "Download" })}
+                        </Button>
+                      </Tooltip>
+                    </div>
+                  )}
+                </div>
+                <span className="headerInfoDivider" aria-hidden="true" />
+                <button
+                  type="button"
+                  className={isLinked ? "studyLinkChip linked" : "studyLinkChip board"}
+                  title={
+                    isLinked
+                      ? t("header.openStudyBuilder", {}, {
+                          default: "Open the Study builder",
+                        })
+                      : undefined
+                  }
+                  onClick={() => router.push({
+                    pathname: router.pathname,
+                    query: { ...router.query, tab: "builder" },
+                  })}
                 >
                   <div className="studyLinkChipContent">
-                    <img 
-                      src={isLinked ? "/assets/icons/link.svg" : "/assets/icons/unlink.svg"} 
-                      alt={isLinked ? "Link" : "Unlink"}
-                      className="studyLinkIcon"
-                    />
-                    <span className="studyLinkText">
-                      {isLinked 
-                        ? (showFullStudyName 
-                          ? studyTitle
-                          : t("header.linked", "Linked"))
-                        : t("header.unlinked", "Unlinked")
-                      }
+                    {isLinked ? (
+                      <LinkIcon aria-hidden="true" className="studyLinkIcon" style={STUDY_LINK_ICON} />
+                    ) : (
+                      <LinkOffIcon aria-hidden="true" className="studyLinkIcon" style={STUDY_LINK_ICON} />
+                    )}
+                    <span>
+                      {isLinked
+                        ? t("header.studyLinked", {}, { default: "Linked" })
+                        : t("header.unlinked", "Unlinked")}
                     </span>
                   </div>
                 </button>
-                
-                <div className="collaboratorArray">
-                  {collaborators.map((collab) => (
-                    <div key={collab?.id} className="collaboratorChip">
-                      <span >{collab?.username || ""}</span>
-                    </div>
-                  ))}
-                  {(() => {
-                    const userHasClasses = 
-                      (user?.studentIn?.length > 0) ||
-                      (user?.mentorIn?.length > 0) ||
-                      (user?.teacherIn?.length > 0);
-                    
-                    return userHasClasses ? (
-                      <button
-                        className="addCollaboratorButton"
-                        aria-label="Add collaborator"
-                        onClick={handleAddCollaboratorClick}
-                      >
-                        <img src="/assets/icons/plus.svg" alt="Add" />
-                      </button>
-                    ) : null;
-                  })()}
-                </div>
-              </div>
+                <MainProjectChip proposalId={proposal?.id} user={user} />
 
-              {/* View toggle and download row: underneath collaborators, left-aligned; toggle left, download right */}
-              <div className="viewToggleDownloadRow" style={{ display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "12px", width: "100%" }}>
-                <div className="viewToggleGroup">
-                  <button
-                    onClick={handleSwitchToBoardView}
-                    className={`viewToggleButton left ${!isPDF ? "active" : "inactive"}`}
-                  >
-                    <img src="/assets/icons/pencil.svg" alt="Edit" />
-                    <span>{t("proposalPage.viewBoard", "Board View")}</span>
-                  </button>
-                  <button
-                    onClick={() => setIsPDF(true)}
-                    className={`viewToggleButton right ${isPDF ? "active" : "inactive"}`}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
-                      <path d="M18.75 10.4166L17.2812 8.93748L10.4167 15.8021L7.71875 13.1146L6.25 14.5833L10.4167 18.75L18.75 10.4166ZM19.7917 4.16665H15.4375C15 2.95831 13.8542 2.08331 12.5 2.08331C11.1458 2.08331 10 2.95831 9.5625 4.16665H5.20833C5.0625 4.16665 4.92708 4.17706 4.79167 4.20831C4.38542 4.29165 4.02083 4.49998 3.73958 4.78123C3.55208 4.96873 3.39583 5.1979 3.29167 5.4479C3.1875 5.68748 3.125 5.95831 3.125 6.24998V20.8333C3.125 21.1146 3.1875 21.3958 3.29167 21.6458C3.39583 21.8958 3.55208 22.1146 3.73958 22.3125C4.02083 22.5937 4.38542 22.8021 4.79167 22.8854C4.92708 22.9062 5.0625 22.9166 5.20833 22.9166H19.7917C20.9375 22.9166 21.875 21.9791 21.875 20.8333V6.24998C21.875 5.10415 20.9375 4.16665 19.7917 4.16665ZM12.5 3.90623C12.9271 3.90623 13.2812 4.2604 13.2812 4.68748C13.2812 5.11456 12.9271 5.46873 12.5 5.46873C12.0729 5.46873 11.7188 5.11456 11.7188 4.68748C11.7188 4.2604 12.0729 3.90623 12.5 3.90623ZM19.7917 20.8333H5.20833V6.24998H19.7917V20.8333Z" fill="#336F8A"/>
-                    </svg>
-                    <span>{t("proposalPage.viewFlattenBoard", "List View")}</span>
-                  </button>
-                </div>
-                {isPDF ? (
-                  <InfoTooltip
-                    content={t("proposalPage.downloadTooltip", "Download content is based on the status and review step filters selected below.")}
-                    tooltipStyle={{
-                      // width: "250px",
-                      // background: "#FDF2D0",
-                      // borderRadius: "8px",
-                      // border: "none",
-                    }}
-                  >
-                    <div
-                      onClick={handleDownload}
-                      className="downloadButton"
-                      style={{
-                        position: "relative",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <img
-                        src="/assets/icons/download.svg"
-                        alt=""
-                        style={{ width: 18, height: 18 }}
-                      />
-                      <span className="downloadButtonText">
-                        {t("proposalPage.download", "Download")}
-                      </span>
-                    </div>
-                  </InfoTooltip>
-                ) : (
-                  <div
-                    className="downloadButton"
-                    style={{
-                      visibility: "hidden",
-                      cursor: "default",
-                    }}
-                  >
-                    <img
-                      src="/assets/icons/download.svg"
-                      alt=""
-                      style={{ width: 18, height: 18 }}
+                <span className="headerInfoDivider" aria-hidden="true" />
+                <div className="collaboratorArray">
+                  {boardPeople.map((person) => (
+                    <Chip
+                      key={person.id}
+                      variant="static"
+                      tone="neutral"
+                      label={person.username || ""}
+                      title={person.username || ""}
                     />
-                    <span className="downloadButtonText">
-                      {t("proposalPage.download", "Download")}
-                    </span>
-                  </div>
-                )}
+                  ))}
+                  {canManageBoardPeople && (
+                    <IconButton
+                      variant="text"
+                      icon={<AddIcon style={{ color: NEUTRAL_LABEL_COLOR, width: "18px", height: "18px" }} />}
+                      ariaLabel={t("header.addCollaborator", {}, { default: "Add collaborator" })}
+                      title={t("header.addCollaborator", {}, { default: "Add collaborator" })}
+                      onClick={() => setShowPeopleModal(true)}
+                    />
+                  )}
+                </div>
+
               </div>
             </div>
 
             <div className="headerRightSection">
-              {/* Commented out: download + toggle moved underneath collaborator array (toggle left, download right)
-              <div
-                onClick={handleDownload}
-                className="downloadButton"
-                style={{
-                  position: "relative",
-                  visibility: isPDF ? "visible" : "hidden",
-                  cursor: isPDF ? "pointer" : "default"
-                }}
-                onMouseEnter={(e) => {
-                  if (isPDF) {
-                    const tooltip = e.currentTarget.querySelector('.hover-tooltip');
-                    if (tooltip) {
-                      tooltip.style.opacity = "1";
-                      tooltip.style.transform = "translateY(0)";
-                    }
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (isPDF) {
-                    const tooltip = e.currentTarget.querySelector('.hover-tooltip');
-                    if (tooltip) {
-                      tooltip.style.opacity = "0";
-                      tooltip.style.transform = "translateY(-5px)";
-                    }
-                  }
-                }}
-              >
-                <span className="downloadButtonText">
-                  {t("proposalPage.download", "Download")}
-                </span>
-                <Icon name="download" />
-
-                {isPDF && (
-                  <div
-                    className="hover-tooltip"
-                    style={{
-                      position: "absolute",
-                      top: "100%",
-                      left: "0",
-                      right: "0",
-                      width: "250px",
-                      background: "#FDF2D0",
-                      color: "#625B71",
-                      marginTop: "8px",
-                      padding: "12px 16px",
-                      borderRadius: "8px",
-                      fontSize: "16px",
-                      fontFamily: "Inter, sans-serif",
-                      lineHeight: "20px",
-                      opacity: "0",
-                      transform: "translateY(-5px)",
-                      transition: "all 0.3s ease",
-                      pointerEvents: "none",
-                      zIndex: 1000,
-                      boxShadow: "0 4px 12px rgba(0, 0, 0, 0.10)",
-                    }}
-                  >
-                    <span>{t("proposalPage.downloadTooltip", "Download content is based on the status and review step filters selected below.")}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="viewToggleGroup">
-                <button
-                  onClick={handleSwitchToBoardView}
-                  className={`viewToggleButton left ${!isPDF ? "active" : "inactive"}`}
-                >
-                  <img src="/assets/icons/pencil.svg" alt="Edit" />
-                  <span>{t("proposalPage.viewBoard", "Board View")}</span>
-                </button>
-                <button
-                  onClick={() => setIsPDF(true)}
-                  className={`viewToggleButton right ${isPDF ? "active" : "inactive"}`}
-                >
-                  <svg width="18" height="18" viewBox="0 0 25 25" fill="none" xmlns="http://www.w3.org/2000/svg">
-                    <path d="M18.75 10.4166L17.2812 8.93748L10.4167 15.8021L7.71875 13.1146L6.25 14.5833L10.4167 18.75L18.75 10.4166ZM19.7917 4.16665H15.4375C15 2.95831 13.8542 2.08331 12.5 2.08331C11.1458 2.08331 10 2.95831 9.5625 4.16665H5.20833C5.0625 4.16665 4.92708 4.17706 4.79167 4.20831C4.38542 4.29165 4.02083 4.49998 3.73958 4.78123C3.55208 4.96873 3.39583 5.1979 3.29167 5.4479C3.1875 5.68748 3.125 5.95831 3.125 6.24998V20.8333C3.125 21.1146 3.1875 21.3958 3.29167 21.6458C3.39583 21.8958 3.55208 22.1146 3.73958 22.3125C4.02083 22.5937 4.38542 22.8021 4.79167 22.8854C4.92708 22.9062 5.0625 22.9166 5.20833 22.9166H19.7917C20.9375 22.9166 21.875 21.9791 21.875 20.8333V6.24998C21.875 5.10415 20.9375 4.16665 19.7917 4.16665ZM12.5 3.90623C12.9271 3.90623 13.2812 4.2604 13.2812 4.68748C13.2812 5.11456 12.9271 5.46873 12.5 5.46873C12.0729 5.46873 11.7188 5.11456 11.7188 4.68748C11.7188 4.2604 12.0729 3.90623 12.5 3.90623ZM19.7917 20.8333H5.20833V6.24998H19.7917V20.8333Z" fill="#336F8A"/>
-                  </svg>
-                  <span>{t("proposalPage.viewFlattenBoard", "List View")}</span>
-                </button>
-              </div>
-              */}
             </div>
           </div>
         )}
@@ -427,13 +339,12 @@ export default function ProposalHeader({
         {proposalBuildMode && (
           <div>
             <div className="headerTitleRow">
-              <button 
-                className="headerEditIcon" 
+              <IconButton
+                variant="text"
+                icon={<PencilIcon />}
                 onClick={handleEditIconClick}
-                aria-label="Edit title"
-              >
-                <Icon name="pencil" />
-              </button>
+                ariaLabel={t("header.editTitle", {}, { default: "Edit title" })}
+              />
               <label htmlFor="title" style={{ flex: 1 }}>
                 <input
                   ref={titleInputRef}
@@ -464,7 +375,7 @@ export default function ProposalHeader({
             </div>
 
             {isClassTemplateBoard(proposal) && (
-              <div style={{ marginBottom: "8px", fontSize: "14px", color: "#5D5763" }}>
+              <div className="MH-Type-Body-Base" style={{ marginBottom: "8px", color: "#5D5763" }}>
                 {t("header.classTemplateReadOnly", "Class template (used by class board)")}
               </div>
             )}
@@ -570,23 +481,31 @@ export default function ProposalHeader({
           inputs.settings !== proposal?.settings ||
           inputs.isSubmitted !== proposal?.isSubmitted) && (
           <div>
-            <button
-              className="secondaryBtn"
+            <Button
+              variant="filled"
               onClick={async () => {
                 const res = await updateProposal();
               }}
             >
-              {loading ? t("header.saving", "Saving") : t("header.save", "Save")}
-            </button>
+              {loading
+                ? t("header.saving", {}, { default: "Saving" })
+                : t("header.save", {}, { default: "Save" })}
+            </Button>
           </div>
         )}
       </div>
-      {showCollaboratorModal && (
+      {showPeopleModal && linksBoard && (
         <AddCollaboratorModal
-          proposal={proposal}
+          proposal={linksBoard}
           user={user}
-          onClose={() => setShowCollaboratorModal(false)}
-          refetchQueries={refetchQueries}
+          onClose={() => setShowPeopleModal(false)}
+          classIds={peopleClassIds({ kind: "board", object: linksBoard, user })}
+          title={t(
+            "studyBoardLinks.boardPeopleTitle",
+            { title: linksBoard.title || t("linkedBoard.untitledBoard", {}, { default: "Untitled project board" }) },
+            { default: "Collaborators of “{{title}}”" }
+          )}
+          saveCollaborators={saveBoardPeople}
         />
       )}
     </div>

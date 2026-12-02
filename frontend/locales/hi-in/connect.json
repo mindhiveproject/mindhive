@@ -239,6 +239,13 @@
 		"summaryChipAria": "",
 		"summaryDescription": "",
 		"summaryTitle": "",
+		"tabs": {
+			"admins": "",
+			"matching": "",
+			"organizations": "",
+			"overview": "",
+			"profiles": ""
+		},
 		"titleLabel": "",
 		"titlePlaceholder": "",
 		"titleRequired": "",
@@ -419,6 +426,40 @@
 	},
 	"introductionVideo": "परिचय वीडियो",
 	"locationFilter": "जगह",
+	"manageOrganization": {
+		"adminMode": "",
+		"backToList": "",
+		"browseCta": "",
+		"create": {
+			"cancel": "",
+			"createError": "",
+			"creating": "",
+			"helper": "",
+			"notSignedIn": "",
+			"submit": "",
+			"title": ""
+		},
+		"emptyDescription": "",
+		"emptyTitle": "",
+		"list": {
+			"description": "",
+			"emptyFiltered": "",
+			"loading": "",
+			"manageOrganization": "",
+			"pageTitle": "",
+			"searchLabel": "",
+			"searchPlaceholder": ""
+		},
+		"setupCta": "",
+		"tabs": {
+			"people": "",
+			"profile": ""
+		},
+		"tabsHint": "",
+		"unauthorizedDescription": "",
+		"unauthorizedTitle": "",
+		"viewPublic": ""
+	},
 	"matchesRound": {
 		"backLink": ""
 	},
@@ -488,12 +529,48 @@
 	},
 	"myOpportunitiesList": {
 		"capacity": "क्षमता {{count}}",
+		"columns": {
+			"visibility": ""
+		},
 		"delete": "मिटाना",
 		"deleteConfirm": "क्या इस अवसर को मिटाना संभव है? इसे बदला नहीं जा सकता।",
 		"edit": "संपादन करना",
 		"empty": "आपने अभी तक कोई अवसर नहीं बनाया है। छात्रों के लिए अपना पहला प्रोजेक्ट प्रकाशित करने के लिए 'नया अवसर' पर क्लिक करें।",
 		"emptyFiltered": "वर्तमान फ़िल्टरों से मेल खाने वाले कोई अवसर नहीं हैं।",
+		"flash": {
+			"dismiss": "",
+			"formSaved": ""
+		},
+		"held": {
+			"continueForm": "",
+			"followUp": "",
+			"formColumns": {
+				"action": "",
+				"form": "",
+				"status": ""
+			},
+			"formComplete": "",
+			"formCompleteSaved": "",
+			"formIncomplete": "",
+			"formIncompleteSaved": "",
+			"noFurtherQuestions": "",
+			"openForm": "",
+			"preSelected": "",
+			"roundFormsTitle": "",
+			"title": "",
+			"unknownNetwork": "",
+			"unknownRound": ""
+		},
 		"loading": "लोड हो रहा है...",
+		"modals": {
+			"chatTitle": "",
+			"chatTitleNamed": "",
+			"close": "",
+			"formTitleNamed": "",
+			"loadError": "",
+			"statusTitle": "",
+			"statusTitleNamed": ""
+		},
 		"networkCount": {
 			"many": "{{count}} नेटवर्क",
 			"one": "{{count}} नेटवर्क"
@@ -501,6 +578,9 @@
 		"networkFilterLabel": "नेटवर्क के आधार पर फ़िल्टर करें",
 		"networkFilterPlaceholder": "सभी नेटवर्क",
 		"newButton": "नया मौका",
+		"openChat": "",
+		"openChatUnread": "",
+		"openStatus": "",
 		"pageTitle": "मेरे अवसर",
 		"rating": {
 			"many": "{{average}} · {{count}} रेटिंग",
@@ -530,8 +610,49 @@
 		"statusChangeUseEditor": "",
 		"statusFilterLabel": "स्थिति के अनुसार फ़िल्टर करें",
 		"statusFilterPlaceholder": "सभी स्थितियाँ",
+		"stepper": {
+			"accepted": "",
+			"ariaLabel": "",
+			"awaitingMatching": "",
+			"draft": "",
+			"formFilled": "",
+			"formsProgress": "",
+			"inRevision": "",
+			"matched": "",
+			"matching": "",
+			"openOpportunity": "",
+			"preSelected": "",
+			"returnedWithComments": "",
+			"submitted": "",
+			"visible": "",
+			"visibleMany": "",
+			"visibleNone": "",
+			"visibleOne": "",
+			"waitingForms": ""
+		},
 		"teamOf": " {{size}}की टीम",
-		"unknownSponsor": "अज्ञात"
+		"unknownSponsor": "अज्ञात",
+		"unsubmit": {
+			"button": "",
+			"cancel": "",
+			"error": "",
+			"helper": "",
+			"helperHeld": "",
+			"successDraft": "",
+			"successRevision": "",
+			"title": "",
+			"toDraft": "",
+			"toRevision": "",
+			"working": ""
+		},
+		"visibility": {
+			"emptyHint": "",
+			"many": "",
+			"modalEmpty": "",
+			"modalTitle": "",
+			"none": "",
+			"one": ""
+		}
 	},
 	"myProfile": "",
 	"nav": {
@@ -541,6 +662,7 @@
 		"explorePublicNetwork": "",
 		"mainNavAriaLabel": "अनुभागों को जोड़ें",
 		"manageNetwork": "",
+		"manageOrganization": "",
 		"matches": "माचिस",
 		"matchingRounds": "मिलान दौर",
 		"myMatchedStudents": "मेरे चयनित छात्र",
@@ -560,6 +682,13 @@
 	"noUnofficialBio": "कोई अनौपचारिक बायो नहीं",
 	"noVideoPlaceholder": "कोई वीडियो प्लेसहोल्डर नहीं",
 	"officialBio": "आधिकारिक बायो",
+	"opportunities": {
+		"preview": {
+			"tabs": {
+				"peopleAndOrganization": ""
+			}
+		}
+	},
 	"opportunityEditor": {
 		"additionalNotes": "क्या आप कोई अतिरिक्त जानकारी उजागर करना चाहेंगे?",
 		"audiencePreferences": "दर्शकों की प्राथमिकताएँ",
@@ -580,6 +709,7 @@
 			"urbanInfrastructure": "शहरी अवसंरचना"
 		},
 		"categorizationOther": "अन्य श्रेणी",
+		"chatSaveFirst": "",
 		"classNetworksEmptyWarning": "",
 		"classNetworksHint": "",
 		"classNetworksNoMembership": "",
@@ -590,6 +720,7 @@
 		"coverImageHint": "हमारी क्लाउड बकेट में संग्रहीत फ़ाइल अपलोड करें या नीचे सीधे इमेज URL पेस्ट करें। यदि दोनों विकल्प सेट हैं, तो अपलोड की गई फ़ाइलों को प्राथमिकता दी जाएगी।",
 		"coverImageUrlHint": "या फिर एक यूआरएल पेस्ट करें (अपलोड के लिए अधिकतम {{maxMb}} एमबी):",
 		"create": "अवसर सृजित करें",
+		"createdFlash": "",
 		"customQuestions": {
 			"add": "प्रश्न जोड़ें",
 			"addPrompt": "एक प्रश्न जोड़ें",
@@ -629,6 +760,9 @@
 			"scopeDescriptionHint": "उस परियोजना के दायरे का वर्णन करें जिस पर आप कैपस्टोन प्रोजेक्ट टीम को ध्यान केंद्रित करने के लिए आमंत्रित करते हैं। (सर्वोत्तम कैपस्टोन प्रस्ताव महत्वपूर्ण होते हैं लेकिन अत्यावश्यक नहीं; शैक्षणिक समयसीमा और उपलब्ध संसाधनों के भीतर प्राप्त करने योग्य होते हैं; संबोधित की जाने वाली समस्या या मुद्दे की स्पष्ट परिभाषा प्रदान करते हैं; एक यथार्थवादी दायरा रखते हैं; और कैपस्टोन टीम द्वारा प्रदान किए जाने वाले मूर्त परिणामों को निर्दिष्ट करते हैं।) लगभग 500 शब्द।",
 			"title": "परियोजना गुंजाइश"
 		},
+		"flashDismiss": "",
+		"followUpIntro": "",
+		"followUpLastSaved": "",
 		"followUpQuestionnaire": {
 			"banner": "आपका चयन पूर्व-निर्धारित हो चुका है — कृपया नीचे दिए गए अनुवर्ती प्रश्नों को पूरा करें।",
 			"potentialActivities": "संभावित गतिविधियाँ",
@@ -638,14 +772,19 @@
 			"tbd": "आगे के प्रश्न यहां जोड़े जाएंगे।",
 			"title": "अनुवर्ती प्रश्नावली"
 		},
+		"followUpSaveMissing": "",
 		"groupFormat": "समूह प्रारूप",
 		"guidelinesAcknowledgedAt": "स्वीकृत {{date}}",
+		"guidelinesAcknowledgedNoDate": "",
 		"guidelinesAgree": "मैं इस कथन से सहमत हूं।",
+		"guidelinesAppointmentNo": "",
+		"guidelinesAppointmentYes": "",
 		"guidelinesDescription": "मैंने कैपस्टोन प्रस्ताव संबंधी सभी दिशानिर्देशों को पूरी तरह से पढ़ और समझ लिया है, जिसमें कैपस्टोन प्रायोजक से संबंधित सभी अक्सर पूछे जाने वाले प्रश्न और पारस्परिक अपेक्षा समझौते शामिल हैं, और मैं इनका पालन करने के लिए सहमत हूं।",
 		"guidelinesDocsAriaLabel": "कैपस्टोन प्रस्ताव दिशानिर्देश दस्तावेज़",
 		"guidelinesDocsPlaceholder": "खोलने के लिए दिशा-निर्देश चुनें",
 		"guidelinesFaqsChip": "कैपस्टोन प्रायोजक से संबंधित अक्सर पूछे जाने वाले प्रश्न",
 		"guidelinesMutualExpectationsChip": "पारस्परिक अपेक्षाओं का समझौता",
+		"guidelinesNotAcknowledged": "",
 		"guidelinesRequestAppointment": "मैं आगे की चर्चा के लिए एक अपॉइंटमेंट का अनुरोध करता/करती हूं।",
 		"guidelinesTitle": "प्रस्ताव संबंधी दिशा-निर्देशों की समझ",
 		"guidelinesWarning": "प्रकाशित करने से पहले दिशा-निर्देशों वाले चेकबॉक्स पर सही का निशान लगाएँ।",
@@ -663,6 +802,7 @@
 		"loading": "अवसर लोड हो रहा है…",
 		"mentorNotes": "मेंटर के नोट्स",
 		"mentorNotesDescription": "दैनिक मार्गदर्शक का नाम, पदनाम, संपर्क विवरण और उपलब्धता। यदि कोई मार्गदर्शक उपलब्ध नहीं है, तो कमियों का वर्णन करें ताकि CUSP सहायता प्रदान करने में आपकी मदद कर सके।",
+		"notFound": "",
 		"offeredInNetworks": "क्लास नेटवर्क में उपलब्ध",
 		"offeredInNetworksHint": "यह तय करें कि किन नेटवर्कों को यह अवसर दिखाई देगा।",
 		"overview": {
@@ -811,12 +951,14 @@
 			"preSelect": "प्रायोजक का पूर्व-चयन करें",
 			"preSelectConfirm": "क्या आपने इस प्रायोजक को पहले से चुन लिया है? उन्हें अनुवर्ती प्रश्नावली पूरी करने के लिए सूचित किया जाएगा।",
 			"preSelectSuccess": "प्रायोजक का चयन पहले ही कर लिया गया है और उन्हें सूचित कर दिया गया है।",
+			"proposalHeading": "",
 			"publish": "प्रकाशन का अवसर",
 			"publishConfirm": "क्या इस अवसर को प्रकाशित किया जाए ताकि छात्र इसे देख सकें?",
 			"publishSuccess": "अवसर प्रकाशित हो चुका है।",
 			"reviewButton": "समीक्षा",
 			"scopeIncomplete": "प्रकाशन से पहले प्रायोजक को परियोजना के दायरे को पूरा करना होगा।",
 			"sponsorLabel": "प्रायोजक",
+			"statusHeading": "",
 			"submittedLabel": "प्रस्तुत"
 		},
 		"reviewNotes": {
@@ -826,6 +968,7 @@
 			"unknownAuthor": ""
 		},
 		"save": "परिवर्तनों को सुरक्षित करें",
+		"savedFlash": "",
 		"saveDraft": "",
 		"saving": "सहेजा जा रहा है...",
 		"specialConsiderations": {
@@ -851,6 +994,7 @@
 		"status": "स्थिति",
 		"statusAdmin": "",
 		"statusAdminHint": "",
+		"statusNewHint": "",
 		"statusOptions": {
 			"accepted": "स्वीकृत (अंतिम कार्यक्षेत्र पूर्ण)",
 			"archived": "संग्रहीत",
@@ -863,6 +1007,19 @@
 		},
 		"studentCapacity": "छात्र क्षमता",
 		"submitForReview": "",
+		"submittedFlash": "",
+		"tabs": {
+			"additionalForms": "",
+			"additionalFormsAria": "",
+			"chat": "",
+			"complete": "",
+			"followUpCompleteAria": "",
+			"followUpFallback": "",
+			"incomplete": "",
+			"originalIntake": "",
+			"proposal": "",
+			"status": ""
+		},
 		"teamPreferences": "छात्रों को इस अवसर के लिए अपने पसंदीदा टीम साथियों को नामित करने की अनुमति दें।",
 		"teamSize": "टीम का आकार",
 		"teamSizeHint": "1 = एकल प्रस्तुति।",
@@ -1024,6 +1181,13 @@
 		"solo": "",
 		"teamOf": "",
 		"unknownMember": "",
+		"verification": {
+			"copyEmail": "",
+			"copyEmailAria": "",
+			"notVerified": "",
+			"notVerifiedTooltip": "",
+			"verified": ""
+		},
 		"website": ""
 	},
 	"organizationsList": {
@@ -1044,6 +1208,7 @@
 			"many": "{{count}} अवसर",
 			"one": "{{count}} अवसर"
 		},
+		"organizationButton": "संगठन",
 		"pageTitle": "",
 		"paginationInfo": "",
 		"paginationLabel": "",
@@ -1104,6 +1269,7 @@
 		"defaultCommunity": "माइंडहाइव समुदाय",
 		"defaultName": "माइंडहाइव सदस्य",
 		"defaultSummary": "प्रोफ़ाइल देखने के लिए क्लिक करें",
+		"profileButton": "प्रोफ़ाइल",
 		"viewProfile": " {{name}}की प्रोफ़ाइल देखें"
 	},
 	"profileType": {
@@ -1143,12 +1309,23 @@
 		"returnToSponsor": ""
 	},
 	"reviewThread": {
+		"appointment": {
+			"markScheduled": "",
+			"request": "",
+			"requestDefaultBody": "",
+			"requestExplanation": "",
+			"scheduledDefaultBody": "",
+			"scheduledExplanation": ""
+		},
 		"cancel": "",
 		"compose": {
 			"post": "",
 			"posting": "",
 			"postReply": "",
+			"returnInvite": "",
+			"sponsorLabel": "",
 			"sponsorPlaceholder": "",
+			"teacherLabel": "",
 			"teacherPlaceholder": ""
 		},
 		"delete": "",
@@ -1157,11 +1334,15 @@
 		"editAria": "",
 		"empty": "",
 		"errors": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"delete": "",
 			"post": "",
 			"save": ""
 		},
 		"kind": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"reviewerComment": "",
 			"sponsorReply": ""
 		},
@@ -1193,6 +1374,7 @@
 			"classNetworkAdmin": "",
 			"mentor": "मेंटर्स",
 			"scientist": "",
+			"sponsor": "",
 			"student": "छात्र",
 			"teacher": "शिक्षकों"
 		},

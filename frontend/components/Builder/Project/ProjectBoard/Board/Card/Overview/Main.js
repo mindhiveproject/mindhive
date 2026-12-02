@@ -1,7 +1,7 @@
 import { useQuery } from "@apollo/client";
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../../lib/safeHtml";
 import { GET_ALL_HOMEWORK_FOR_PROPOSAL_CARD } from "../../../../../../Queries/Homework";
-import { Dropdown } from "semantic-ui-react";
+import DropdownSelect from "../../../../../../DesignSystem/DropdownSelect";
 import { useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
@@ -44,7 +44,6 @@ export default function OverviewOfIndividualCards({
         query={query}
         user={user}
         tab={tab}
-        toggleSidebar={() => {}}
         proposalId={proposalId}
         cardId={cardId}
         saveBtnFunction={() => {}}
@@ -57,16 +56,18 @@ export default function OverviewOfIndividualCards({
             <div className="textBoard">
               <div className="cardHeader">{proposalCard?.title}</div>
               <div className="cardDescription">
-                {ReactHtmlParser(proposalCard?.description)}
+                {parseSafeHtml(proposalCard?.description)}
               </div>
 
-              <Dropdown
+              <DropdownSelect
+                value={homeworkId || ""}
+                onChange={(value) => setHomeworkId(value)}
+                options={studentFilterOptions.map((opt) => ({
+                  value: String(opt.value),
+                  label: opt.text,
+                }))}
                 placeholder={t("overviewCard.selectStudent", "Select student")}
-                fluid
-                selection
-                options={studentFilterOptions}
-                onChange={(event, data) => setHomeworkId(data?.value)}
-                value={homeworkId}
+                ariaLabel={t("overviewCard.selectStudent", "Select student")}
               />
 
               {homeworkId && <Homework homeworkId={homeworkId} />}

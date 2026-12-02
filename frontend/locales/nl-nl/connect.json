@@ -239,6 +239,13 @@
 		"summaryChipAria": "",
 		"summaryDescription": "",
 		"summaryTitle": "",
+		"tabs": {
+			"admins": "",
+			"matching": "",
+			"organizations": "",
+			"overview": "",
+			"profiles": ""
+		},
 		"titleLabel": "",
 		"titlePlaceholder": "",
 		"titleRequired": "",
@@ -419,6 +426,40 @@
 	},
 	"introductionVideo": "Introductievideo",
 	"locationFilter": "Plaats",
+	"manageOrganization": {
+		"adminMode": "",
+		"backToList": "",
+		"browseCta": "",
+		"create": {
+			"cancel": "",
+			"createError": "",
+			"creating": "",
+			"helper": "",
+			"notSignedIn": "",
+			"submit": "",
+			"title": ""
+		},
+		"emptyDescription": "",
+		"emptyTitle": "",
+		"list": {
+			"description": "",
+			"emptyFiltered": "",
+			"loading": "",
+			"manageOrganization": "",
+			"pageTitle": "",
+			"searchLabel": "",
+			"searchPlaceholder": ""
+		},
+		"setupCta": "",
+		"tabs": {
+			"people": "",
+			"profile": ""
+		},
+		"tabsHint": "",
+		"unauthorizedDescription": "",
+		"unauthorizedTitle": "",
+		"viewPublic": ""
+	},
 	"matchesRound": {
 		"backLink": ""
 	},
@@ -488,12 +529,48 @@
 	},
 	"myOpportunitiesList": {
 		"capacity": "Capaciteit {{count}}",
+		"columns": {
+			"visibility": ""
+		},
 		"delete": "Verwijderen",
 		"deleteConfirm": "Deze kans verwijderen? Dit kan niet ongedaan gemaakt worden.",
 		"edit": "Bewerking",
 		"empty": "Je hebt nog geen mogelijkheden gecreëerd. Klik op Nieuwe mogelijkheid om je eerste project voor studenten te publiceren.",
 		"emptyFiltered": "Er zijn geen vacatures die aan de huidige filters voldoen.",
+		"flash": {
+			"dismiss": "",
+			"formSaved": ""
+		},
+		"held": {
+			"continueForm": "",
+			"followUp": "",
+			"formColumns": {
+				"action": "",
+				"form": "",
+				"status": ""
+			},
+			"formComplete": "",
+			"formCompleteSaved": "",
+			"formIncomplete": "",
+			"formIncompleteSaved": "",
+			"noFurtherQuestions": "",
+			"openForm": "",
+			"preSelected": "",
+			"roundFormsTitle": "",
+			"title": "",
+			"unknownNetwork": "",
+			"unknownRound": ""
+		},
 		"loading": "Bezig met laden...",
+		"modals": {
+			"chatTitle": "",
+			"chatTitleNamed": "",
+			"close": "",
+			"formTitleNamed": "",
+			"loadError": "",
+			"statusTitle": "",
+			"statusTitleNamed": ""
+		},
 		"networkCount": {
 			"many": "{{count}} netwerken",
 			"one": "{{count}} netwerk"
@@ -501,6 +578,9 @@
 		"networkFilterLabel": "Filteren op netwerk",
 		"networkFilterPlaceholder": "Alle netwerken",
 		"newButton": "Nieuwe kans",
+		"openChat": "",
+		"openChatUnread": "",
+		"openStatus": "",
 		"pageTitle": "Mijn kansen",
 		"rating": {
 			"many": "{{average}} · {{count}} beoordelingen",
@@ -530,8 +610,49 @@
 		"statusChangeUseEditor": "",
 		"statusFilterLabel": "Filter op status",
 		"statusFilterPlaceholder": "Alle statussen",
+		"stepper": {
+			"accepted": "",
+			"ariaLabel": "",
+			"awaitingMatching": "",
+			"draft": "",
+			"formFilled": "",
+			"formsProgress": "",
+			"inRevision": "",
+			"matched": "",
+			"matching": "",
+			"openOpportunity": "",
+			"preSelected": "",
+			"returnedWithComments": "",
+			"submitted": "",
+			"visible": "",
+			"visibleMany": "",
+			"visibleNone": "",
+			"visibleOne": "",
+			"waitingForms": ""
+		},
 		"teamOf": "Team van {{size}}",
-		"unknownSponsor": "Onbekend"
+		"unknownSponsor": "Onbekend",
+		"unsubmit": {
+			"button": "",
+			"cancel": "",
+			"error": "",
+			"helper": "",
+			"helperHeld": "",
+			"successDraft": "",
+			"successRevision": "",
+			"title": "",
+			"toDraft": "",
+			"toRevision": "",
+			"working": ""
+		},
+		"visibility": {
+			"emptyHint": "",
+			"many": "",
+			"modalEmpty": "",
+			"modalTitle": "",
+			"none": "",
+			"one": ""
+		}
 	},
 	"myProfile": "",
 	"nav": {
@@ -541,6 +662,7 @@
 		"explorePublicNetwork": "",
 		"mainNavAriaLabel": "Verbind secties",
 		"manageNetwork": "",
+		"manageOrganization": "",
 		"matches": "Wedstrijden",
 		"matchingRounds": "Overeenkomende rondes",
 		"myMatchedStudents": "Mijn gekoppelde studenten",
@@ -560,6 +682,13 @@
 	"noUnofficialBio": "Geen onofficiële biografie",
 	"noVideoPlaceholder": "Geen video-plaatsaanduiding",
 	"officialBio": "Officiële biografie",
+	"opportunities": {
+		"preview": {
+			"tabs": {
+				"peopleAndOrganization": ""
+			}
+		}
+	},
 	"opportunityEditor": {
 		"additionalNotes": "Is er nog aanvullende informatie die u wilt benadrukken?",
 		"audiencePreferences": "Voorkeuren van het publiek",
@@ -580,6 +709,7 @@
 			"urbanInfrastructure": "Stedelijke infrastructuur"
 		},
 		"categorizationOther": "Overige categorie",
+		"chatSaveFirst": "",
 		"classNetworksEmptyWarning": "",
 		"classNetworksHint": "",
 		"classNetworksNoMembership": "",
@@ -590,6 +720,7 @@
 		"coverImageHint": "Upload een bestand (opgeslagen in onze cloudopslag) of plak hieronder een directe afbeeldings-URL. Geüploade bestanden krijgen voorrang als beide opties zijn ingesteld.",
 		"coverImageUrlHint": "Of plak een URL (max. {{maxMb}} MB voor uploads):",
 		"create": "Creëer kansen",
+		"createdFlash": "",
 		"customQuestions": {
 			"add": "Vraag toevoegen",
 			"addPrompt": "Voeg een vraag toe",
@@ -629,6 +760,9 @@
 			"scopeDescriptionHint": "Beschrijf de reikwijdte van het project waarop u een afstudeerprojectteam wilt laten focussen. (De beste afstudeerprojectvoorstellen zijn belangrijk maar niet urgent; haalbaar binnen de academische termijn en met de beschikbare middelen; geven een duidelijke definitie van het probleem of de kwestie die moet worden aangepakt; hebben een realistische reikwijdte; en specificeren concrete resultaten die het afstudeerprojectteam moet leveren.) Ongeveer 500 woorden.",
 			"title": "Projectomvang"
 		},
+		"flashDismiss": "",
+		"followUpIntro": "",
+		"followUpLastSaved": "",
 		"followUpQuestionnaire": {
 			"banner": "Je bent in de voorselectie opgenomen. Beantwoord de onderstaande vragen.",
 			"potentialActivities": "Mogelijke activiteiten",
@@ -638,14 +772,19 @@
 			"tbd": "Vervolgvragen worden hier toegevoegd.",
 			"title": "Vervolgvragenlijst"
 		},
+		"followUpSaveMissing": "",
 		"groupFormat": "Groepsindeling",
 		"guidelinesAcknowledgedAt": "Bevestigd {{date}}",
+		"guidelinesAcknowledgedNoDate": "",
 		"guidelinesAgree": "Ik ben het met deze stelling eens.",
+		"guidelinesAppointmentNo": "",
+		"guidelinesAppointmentYes": "",
 		"guidelinesDescription": "Ik heb de richtlijnen voor het Capstone-voorstel volledig gelezen en begrepen, inclusief alle veelgestelde vragen van de Capstone-sponsor en de overeenkomst over wederzijdse verwachtingen, en ik ga ermee akkoord deze na te leven.",
 		"guidelinesDocsAriaLabel": "Richtlijnen voor het afstudeerprojectvoorstel",
 		"guidelinesDocsPlaceholder": "Selecteer richtlijnen om te openen",
 		"guidelinesFaqsChip": "Veelgestelde vragen over Capstone-sponsors",
 		"guidelinesMutualExpectationsChip": "Overeenkomst inzake wederzijdse verwachtingen",
+		"guidelinesNotAcknowledged": "",
 		"guidelinesRequestAppointment": "Ik verzoek om een ​​afspraak om dit verder te bespreken.",
 		"guidelinesTitle": "Inzicht in de richtlijnen voor het indienen van voorstellen",
 		"guidelinesWarning": "Vink het vakje 'richtlijnen' aan voordat u publiceert.",
@@ -663,6 +802,7 @@
 		"loading": "Laadmogelijkheid…",
 		"mentorNotes": "Mentornotities",
 		"mentorNotesDescription": "Naam, functie, contactgegevens en beschikbaarheid van de dagelijkse mentor. Als er geen mentor beschikbaar is, beschrijf dan de hiaten, zodat CUSP kan helpen bij het vinden van ondersteuning.",
+		"notFound": "",
 		"offeredInNetworks": "Aangeboden in klassennetwerken",
 		"offeredInNetworksHint": "Kies welke netwerken deze kans zien.",
 		"overview": {
@@ -811,12 +951,14 @@
 			"preSelect": "Vooraf selecteren van een sponsor",
 			"preSelectConfirm": "Heeft u deze sponsor al geselecteerd? Dan ontvangt hij of zij een melding om de vervolgvragenlijst in te vullen.",
 			"preSelectSuccess": "De sponsor is vooraf geselecteerd en op de hoogte gesteld.",
+			"proposalHeading": "",
 			"publish": "Publicatiemogelijkheid",
 			"publishConfirm": "Zou u deze mogelijkheid moeten publiceren zodat studenten deze kunnen zien?",
 			"publishSuccess": "Vacature gepubliceerd.",
 			"reviewButton": "Beoordeling",
 			"scopeIncomplete": "De opdrachtgever moet de projectomvang volledig hebben vastgesteld voordat u kunt publiceren.",
 			"sponsorLabel": "Sponsor",
+			"statusHeading": "",
 			"submittedLabel": "Ingediend"
 		},
 		"reviewNotes": {
@@ -826,6 +968,7 @@
 			"unknownAuthor": ""
 		},
 		"save": "Wijzigingen opslaan",
+		"savedFlash": "",
 		"saveDraft": "",
 		"saving": "Besparing...",
 		"specialConsiderations": {
@@ -851,6 +994,7 @@
 		"status": "Toestand",
 		"statusAdmin": "",
 		"statusAdminHint": "",
+		"statusNewHint": "",
 		"statusOptions": {
 			"accepted": "Geaccepteerd (volledige eindopdracht)",
 			"archived": "Gearchiveerd",
@@ -863,6 +1007,19 @@
 		},
 		"studentCapacity": "Studentencapaciteit",
 		"submitForReview": "",
+		"submittedFlash": "",
+		"tabs": {
+			"additionalForms": "",
+			"additionalFormsAria": "",
+			"chat": "",
+			"complete": "",
+			"followUpCompleteAria": "",
+			"followUpFallback": "",
+			"incomplete": "",
+			"originalIntake": "",
+			"proposal": "",
+			"status": ""
+		},
 		"teamPreferences": "Geef studenten de mogelijkheid om hun voorkeursteamgenoten voor deze kans te nomineren.",
 		"teamSize": "Teamgrootte",
 		"teamSizeHint": "1 = solo plaatsing.",
@@ -1024,6 +1181,13 @@
 		"solo": "",
 		"teamOf": "",
 		"unknownMember": "",
+		"verification": {
+			"copyEmail": "",
+			"copyEmailAria": "",
+			"notVerified": "",
+			"notVerifiedTooltip": "",
+			"verified": ""
+		},
 		"website": ""
 	},
 	"organizationsList": {
@@ -1044,6 +1208,7 @@
 			"many": "{{count}} mogelijkheden",
 			"one": "{{count}} kans"
 		},
+		"organizationButton": "Organisatie",
 		"pageTitle": "",
 		"paginationInfo": "",
 		"paginationLabel": "",
@@ -1104,6 +1269,7 @@
 		"defaultCommunity": "MindHive-gemeenschap",
 		"defaultName": "MindHive-lid",
 		"defaultSummary": "Klik om het profiel te bekijken",
+		"profileButton": "Profiel",
 		"viewProfile": "Bekijk het profiel van {{name}}"
 	},
 	"profileType": {
@@ -1143,12 +1309,23 @@
 		"returnToSponsor": ""
 	},
 	"reviewThread": {
+		"appointment": {
+			"markScheduled": "",
+			"request": "",
+			"requestDefaultBody": "",
+			"requestExplanation": "",
+			"scheduledDefaultBody": "",
+			"scheduledExplanation": ""
+		},
 		"cancel": "",
 		"compose": {
 			"post": "",
 			"posting": "",
 			"postReply": "",
+			"returnInvite": "",
+			"sponsorLabel": "",
 			"sponsorPlaceholder": "",
+			"teacherLabel": "",
 			"teacherPlaceholder": ""
 		},
 		"delete": "",
@@ -1157,11 +1334,15 @@
 		"editAria": "",
 		"empty": "",
 		"errors": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"delete": "",
 			"post": "",
 			"save": ""
 		},
 		"kind": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"reviewerComment": "",
 			"sponsorReply": ""
 		},
@@ -1193,6 +1374,7 @@
 			"classNetworkAdmin": "",
 			"mentor": "Mentoren",
 			"scientist": "",
+			"sponsor": "",
 			"student": "studenten",
 			"teacher": "leraren"
 		},

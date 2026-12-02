@@ -239,6 +239,13 @@
 		"summaryChipAria": "",
 		"summaryDescription": "",
 		"summaryTitle": "",
+		"tabs": {
+			"admins": "",
+			"matching": "",
+			"organizations": "",
+			"overview": "",
+			"profiles": ""
+		},
 		"titleLabel": "",
 		"titlePlaceholder": "",
 		"titleRequired": "",
@@ -419,6 +426,40 @@
 	},
 	"introductionVideo": "Вводное видео",
 	"locationFilter": "Расположение",
+	"manageOrganization": {
+		"adminMode": "",
+		"backToList": "",
+		"browseCta": "",
+		"create": {
+			"cancel": "",
+			"createError": "",
+			"creating": "",
+			"helper": "",
+			"notSignedIn": "",
+			"submit": "",
+			"title": ""
+		},
+		"emptyDescription": "",
+		"emptyTitle": "",
+		"list": {
+			"description": "",
+			"emptyFiltered": "",
+			"loading": "",
+			"manageOrganization": "",
+			"pageTitle": "",
+			"searchLabel": "",
+			"searchPlaceholder": ""
+		},
+		"setupCta": "",
+		"tabs": {
+			"people": "",
+			"profile": ""
+		},
+		"tabsHint": "",
+		"unauthorizedDescription": "",
+		"unauthorizedTitle": "",
+		"viewPublic": ""
+	},
 	"matchesRound": {
 		"backLink": ""
 	},
@@ -488,12 +529,48 @@
 	},
 	"myOpportunitiesList": {
 		"capacity": "Емкость {{count}}",
+		"columns": {
+			"visibility": ""
+		},
 		"delete": "Удалить",
 		"deleteConfirm": "Упустить эту возможность? Этого уже не вернуть.",
 		"edit": "Редактировать",
 		"empty": "Вы еще не создали ни одной возможности. Нажмите «Новая возможность», чтобы опубликовать свой первый проект для студентов.",
 		"emptyFiltered": "В настоящее время ни одна вакансия не соответствует имеющимся фильтрам.",
+		"flash": {
+			"dismiss": "",
+			"formSaved": ""
+		},
+		"held": {
+			"continueForm": "",
+			"followUp": "",
+			"formColumns": {
+				"action": "",
+				"form": "",
+				"status": ""
+			},
+			"formComplete": "",
+			"formCompleteSaved": "",
+			"formIncomplete": "",
+			"formIncompleteSaved": "",
+			"noFurtherQuestions": "",
+			"openForm": "",
+			"preSelected": "",
+			"roundFormsTitle": "",
+			"title": "",
+			"unknownNetwork": "",
+			"unknownRound": ""
+		},
 		"loading": "Загрузка...",
+		"modals": {
+			"chatTitle": "",
+			"chatTitleNamed": "",
+			"close": "",
+			"formTitleNamed": "",
+			"loadError": "",
+			"statusTitle": "",
+			"statusTitleNamed": ""
+		},
 		"networkCount": {
 			"many": "{{count}} сети",
 			"one": "{{count}} сеть"
@@ -501,6 +578,9 @@
 		"networkFilterLabel": "Фильтр по сети",
 		"networkFilterPlaceholder": "Все сети",
 		"newButton": "Новая возможность",
+		"openChat": "",
+		"openChatUnread": "",
+		"openStatus": "",
 		"pageTitle": "Мои возможности",
 		"rating": {
 			"many": "{{average}} · {{count}} рейтингов",
@@ -530,8 +610,49 @@
 		"statusChangeUseEditor": "",
 		"statusFilterLabel": "Фильтрация по статусу",
 		"statusFilterPlaceholder": "Все статусы",
+		"stepper": {
+			"accepted": "",
+			"ariaLabel": "",
+			"awaitingMatching": "",
+			"draft": "",
+			"formFilled": "",
+			"formsProgress": "",
+			"inRevision": "",
+			"matched": "",
+			"matching": "",
+			"openOpportunity": "",
+			"preSelected": "",
+			"returnedWithComments": "",
+			"submitted": "",
+			"visible": "",
+			"visibleMany": "",
+			"visibleNone": "",
+			"visibleOne": "",
+			"waitingForms": ""
+		},
 		"teamOf": "Команда из {{size}}",
-		"unknownSponsor": "Неизвестный"
+		"unknownSponsor": "Неизвестный",
+		"unsubmit": {
+			"button": "",
+			"cancel": "",
+			"error": "",
+			"helper": "",
+			"helperHeld": "",
+			"successDraft": "",
+			"successRevision": "",
+			"title": "",
+			"toDraft": "",
+			"toRevision": "",
+			"working": ""
+		},
+		"visibility": {
+			"emptyHint": "",
+			"many": "",
+			"modalEmpty": "",
+			"modalTitle": "",
+			"none": "",
+			"one": ""
+		}
 	},
 	"myProfile": "",
 	"nav": {
@@ -541,6 +662,7 @@
 		"explorePublicNetwork": "",
 		"mainNavAriaLabel": "Соединяйте разделы",
 		"manageNetwork": "",
+		"manageOrganization": "",
 		"matches": "Матчи",
 		"matchingRounds": "Соответствующие раунды",
 		"myMatchedStudents": "Мои подобранные студенты",
@@ -560,6 +682,13 @@
 	"noUnofficialBio": "Нет неофициальной биографии",
 	"noVideoPlaceholder": "Нет видео-заполнителя",
 	"officialBio": "Официальная биография",
+	"opportunities": {
+		"preview": {
+			"tabs": {
+				"peopleAndOrganization": ""
+			}
+		}
+	},
 	"opportunityEditor": {
 		"additionalNotes": "Есть ли какая-либо дополнительная информация, которую вы хотели бы подчеркнуть?",
 		"audiencePreferences": "Предпочтения аудитории",
@@ -580,6 +709,7 @@
 			"urbanInfrastructure": "Городская инфраструктура"
 		},
 		"categorizationOther": "Другая категория",
+		"chatSaveFirst": "",
 		"classNetworksEmptyWarning": "",
 		"classNetworksHint": "",
 		"classNetworksNoMembership": "",
@@ -590,6 +720,7 @@
 		"coverImageHint": "Загрузите файл (хранящийся в нашем облачном хранилище) или вставьте прямую ссылку на изображение ниже. Если оба параметра заданы, приоритет будет отдаваться загруженным файлам.",
 		"coverImageUrlHint": "Или вставьте URL-адрес (максимальный размер для загрузки — {{maxMb}} МБ):",
 		"create": "Создать возможность",
+		"createdFlash": "",
 		"customQuestions": {
 			"add": "Добавить вопрос",
 			"addPrompt": "Добавить вопрос",
@@ -629,6 +760,9 @@
 			"scopeDescriptionHint": "Опишите масштаб проекта, на котором, по вашему мнению, должна сосредоточиться команда, работающая над выпускным проектом. (Лучшие предложения по выпускным проектам должны быть важными, но не срочными; выполнимыми в рамках академических сроков и с учетом имеющихся ресурсов; содержать четкое определение проблемы или вопроса, который необходимо решить; иметь реалистичный масштаб; и указывать конкретные результаты, которые должна предоставить команда.) Примерно 500 слов.",
 			"title": "Объем проекта"
 		},
+		"flashDismiss": "",
+		"followUpIntro": "",
+		"followUpLastSaved": "",
 		"followUpQuestionnaire": {
 			"banner": "Вы прошли предварительный отбор — пожалуйста, ответьте на следующие вопросы ниже.",
 			"potentialActivities": "Возможные виды деятельности",
@@ -638,14 +772,19 @@
 			"tbd": "Дополнительные вопросы будут добавлены здесь.",
 			"title": "Анкета для последующего наблюдения"
 		},
+		"followUpSaveMissing": "",
 		"groupFormat": "Групповой формат",
 		"guidelinesAcknowledgedAt": "Подтверждено {{date}}",
+		"guidelinesAcknowledgedNoDate": "",
 		"guidelinesAgree": "Я согласен с этим утверждением.",
+		"guidelinesAppointmentNo": "",
+		"guidelinesAppointmentYes": "",
 		"guidelinesDescription": "Я полностью ознакомился и понял руководящие принципы подготовки дипломной работы, включая все часто задаваемые вопросы для спонсоров дипломной работы и соглашение о взаимных ожиданиях, и согласен соблюдать их.",
 		"guidelinesDocsAriaLabel": "Руководящие документы для подготовки дипломной работы",
 		"guidelinesDocsPlaceholder": "Выберите правила, чтобы открыть",
 		"guidelinesFaqsChip": "Часто задаваемые вопросы спонсорам дипломных проектов",
 		"guidelinesMutualExpectationsChip": "Соглашение о взаимных ожиданиях",
+		"guidelinesNotAcknowledged": "",
 		"guidelinesRequestAppointment": "Я прошу о встрече для дальнейшего обсуждения.",
 		"guidelinesTitle": "Понимание руководящих принципов подачи заявок",
 		"guidelinesWarning": "Перед публикацией поставьте галочку в поле «Правила».",
@@ -663,6 +802,7 @@
 		"loading": "Возможность загрузки…",
 		"mentorNotes": "Заметки наставника",
 		"mentorNotesDescription": "Имя, должность, контактные данные и доступность наставника для повседневной работы. Если наставник недоступен, опишите пробелы в знаниях, и CUSP поможет найти поддержку.",
+		"notFound": "",
 		"offeredInNetworks": "Предлагается в рамках сетей класса",
 		"offeredInNetworksHint": "Выберите те сети, которые видят в этом возможность.",
 		"overview": {
@@ -811,12 +951,14 @@
 			"preSelect": "Предварительно выберите спонсора",
 			"preSelectConfirm": "Вы выбрали этого спонсора заранее? Ему будет отправлено уведомление с просьбой заполнить последующую анкету.",
 			"preSelectSuccess": "Спонсор предварительно выбран и уведомлен.",
+			"proposalHeading": "",
 			"publish": "Возможность публикации",
 			"publishConfirm": "Опубликовать эту возможность, чтобы студенты могли ее увидеть?",
 			"publishSuccess": "Возможность опубликована.",
 			"reviewButton": "Обзор",
 			"scopeIncomplete": "Для публикации результатов необходимо, чтобы спонсор завершил разработку проекта.",
 			"sponsorLabel": "Спонсор",
+			"statusHeading": "",
 			"submittedLabel": "Поданный"
 		},
 		"reviewNotes": {
@@ -826,6 +968,7 @@
 			"unknownAuthor": ""
 		},
 		"save": "Сохранить изменения",
+		"savedFlash": "",
 		"saveDraft": "",
 		"saving": "Сохранение...",
 		"specialConsiderations": {
@@ -851,6 +994,7 @@
 		"status": "Положение дел",
 		"statusAdmin": "",
 		"statusAdminHint": "",
+		"statusNewHint": "",
 		"statusOptions": {
 			"accepted": "Принято (полностью завершен окончательный объем работ)",
 			"archived": "В архиве",
@@ -863,6 +1007,19 @@
 		},
 		"studentCapacity": "Вместимость для студентов",
 		"submitForReview": "",
+		"submittedFlash": "",
+		"tabs": {
+			"additionalForms": "",
+			"additionalFormsAria": "",
+			"chat": "",
+			"complete": "",
+			"followUpCompleteAria": "",
+			"followUpFallback": "",
+			"incomplete": "",
+			"originalIntake": "",
+			"proposal": "",
+			"status": ""
+		},
 		"teamPreferences": "Предоставьте студентам возможность номинировать предпочтительных членов команды для участия в этой программе.",
 		"teamSize": "Размер команды",
 		"teamSizeHint": "1 = индивидуальное размещение.",
@@ -1024,6 +1181,13 @@
 		"solo": "",
 		"teamOf": "",
 		"unknownMember": "",
+		"verification": {
+			"copyEmail": "",
+			"copyEmailAria": "",
+			"notVerified": "",
+			"notVerifiedTooltip": "",
+			"verified": ""
+		},
 		"website": ""
 	},
 	"organizationsList": {
@@ -1044,6 +1208,7 @@
 			"many": "{{count}} возможностей",
 			"one": "{{count}} возможность"
 		},
+		"organizationButton": "Организация",
 		"pageTitle": "",
 		"paginationInfo": "",
 		"paginationLabel": "",
@@ -1104,6 +1269,7 @@
 		"defaultCommunity": "Сообщество Minhive",
 		"defaultName": "Участник MinhHive",
 		"defaultSummary": "Нажмите, чтобы просмотреть профиль",
+		"profileButton": "Профиль",
 		"viewProfile": "Просмотреть профиль {{name}}"
 	},
 	"profileType": {
@@ -1143,12 +1309,23 @@
 		"returnToSponsor": ""
 	},
 	"reviewThread": {
+		"appointment": {
+			"markScheduled": "",
+			"request": "",
+			"requestDefaultBody": "",
+			"requestExplanation": "",
+			"scheduledDefaultBody": "",
+			"scheduledExplanation": ""
+		},
 		"cancel": "",
 		"compose": {
 			"post": "",
 			"posting": "",
 			"postReply": "",
+			"returnInvite": "",
+			"sponsorLabel": "",
 			"sponsorPlaceholder": "",
+			"teacherLabel": "",
 			"teacherPlaceholder": ""
 		},
 		"delete": "",
@@ -1157,11 +1334,15 @@
 		"editAria": "",
 		"empty": "",
 		"errors": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"delete": "",
 			"post": "",
 			"save": ""
 		},
 		"kind": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"reviewerComment": "",
 			"sponsorReply": ""
 		},
@@ -1193,6 +1374,7 @@
 			"classNetworkAdmin": "",
 			"mentor": "Наставники",
 			"scientist": "",
+			"sponsor": "",
 			"student": "Студенты",
 			"teacher": "учителя"
 		},

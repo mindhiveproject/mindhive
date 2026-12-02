@@ -10,8 +10,8 @@ const ROOT_BASE_STYLE = {
   height: "30px",
   padding: "0 4px",
   borderRadius: "8px",
-  border: "1px solid var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  background: "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+  border: "1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  background: "var(--MH-Theme-Neutrals-White, #ffffff)",
   color: "var(--MH-Theme-Neutrals-Black, #171717)",
   boxSizing: "border-box",
   cursor: "pointer",
@@ -49,7 +49,7 @@ const DELETE_HOVER_STYLE = {
 };
 
 const PRESSED_STYLE = {
-  background: "var(--MH-Theme-Neutrals-Lighter, #F3F3F3)",
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
 };
 
 const DISABLED_STYLE = {
@@ -58,11 +58,27 @@ const DISABLED_STYLE = {
   cursor: "default",
 };
 
+const GHOST_DISABLED_STYLE = {
+  border: "none",
+  background: "transparent",
+  opacity: 0.2,
+  cursor: "default",
+};
+
+const ACTION_SELECTED_STYLE = {
+  background: "#D3E0E3",
+  border: "none",
+};
+
 const KIND_STYLES = {
   close: {},
   asset: {},
+  ghost: {
+    border: "none",
+    background: "transparent",
+  },
   delete: {
-    color: "var(--MH-Theme-Warning-Base, #B9261A)",
+    color: "var(--MH-Theme-Warning-Base, #b9261a)",
   },
 };
 
@@ -87,7 +103,7 @@ const LABEL_ICON_WRAPPER_STYLE = {
 
 const FOCUS_VISIBLE_STYLE = `
 .DesignSystem-CompactActionButton:focus-visible {
-  outline: 2px solid var(--MH-Theme-Primary-Dark, #336F8A);
+  outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
   outline-offset: 2px;
 }
 `;
@@ -159,7 +175,10 @@ export default function CompactActionButton({
   };
 
   if (disabled) {
-    buttonStyle = { ...buttonStyle, ...DISABLED_STYLE };
+    buttonStyle = {
+      ...buttonStyle,
+      ...(kind === "ghost" ? GHOST_DISABLED_STYLE : DISABLED_STYLE),
+    };
   } else if (pressed) {
     buttonStyle = { ...buttonStyle, ...PRESSED_STYLE };
   } else if (hovered) {
@@ -167,6 +186,8 @@ export default function CompactActionButton({
       kind === "delete"
         ? { ...buttonStyle, ...DELETE_HOVER_STYLE }
         : { ...buttonStyle, ...HOVER_STYLE };
+  } else if (selected) {
+    buttonStyle = { ...buttonStyle, ...ACTION_SELECTED_STYLE };
   }
 
   buttonStyle = { ...buttonStyle, ...style };

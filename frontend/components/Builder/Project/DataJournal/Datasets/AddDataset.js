@@ -8,15 +8,15 @@ import { CREATE_DATASOURCE } from "../../../../Mutations/Datasource";
 import { PROPOSAL_BOARD_SHARING } from "../../../../Queries/Proposal";
 import { STUDY_TO_JOIN } from "../../../../Queries/Study";
 import { useDataJournal } from "../Context/DataJournalContext";
+import { isTesterUser } from "../../../../../lib/dataJournalDatasources";
 
 export default function AddDataset({
   projectId,
   studyId,
   onCancel,
   onCreate,
-  refetchDatasources,
 }) {
-  const { selectedJournal, user } = useDataJournal();
+  const { user } = useDataJournal();
   const [datasetName, setDatasetName] = useState("");
   const [dataOrigin, setDataOrigin] = useState("");
   const [file, setFile] = useState(null);
@@ -38,19 +38,23 @@ export default function AddDataset({
   const [createDatasource, { loading, error }] = useMutation(
     CREATE_DATASOURCE,
     {
-      onCompleted: (data) => {
-        if (refetchDatasources) refetchDatasources();
-        if (onCreate) onCreate(data.createDatasource);
-        setDatasetName("");
-        setDataOrigin("");
-        setFile(null);
-        onCancel();
-      },
-      onError: (error) => {
-        console.error("Mutation error:", error);
+      // Created unattached; the attach step (AttachToJournalModal) links it.
+      refetchQueries: ["GET_DATASOURCES"],
+      awaitRefetchQueries: true,
+      onError: (mutationError) => {
+        console.error("Mutation error:", mutationError);
       },
     },
   );
+
+  const handleCreated = async (createdDatasource, createdDataOrigin) => {
+    setDatasetName("");
+    setDataOrigin("");
+    setFile(null);
+    if (onCreate) {
+      await onCreate(createdDatasource, createdDataOrigin);
+    }
+  };
 
   return (
     <DatasetForm
@@ -67,11 +71,12 @@ export default function AddDataset({
       studyLoading={studyLoading}
       studyError={studyError}
       projectBoardForSharing={boardSharingData?.proposalBoard}
-      selectedVizPartId={selectedJournal?.id}
       currentUserId={user?.id}
+      canSimulate={isTesterUser(user)}
       loading={loading}
       error={error}
       onCancel={onCancel}
+      onCreated={handleCreated}
     />
   );
 }

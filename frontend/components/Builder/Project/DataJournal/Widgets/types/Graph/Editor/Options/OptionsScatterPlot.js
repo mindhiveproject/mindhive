@@ -203,6 +203,7 @@ export default function OptionsScatterPlot({
 
       <div className="subsection">
         <DropdownSelect
+          portal
           ariaLabel={t(`${G}.common.marginalPlot`, {}, { default: "Marginal plot" })}
           value={marginalValue}
           onChange={(v) => onSelectorChange({ name: "marginalPlot", value: v })}

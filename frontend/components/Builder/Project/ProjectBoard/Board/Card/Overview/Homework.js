@@ -2,12 +2,13 @@ import { useEffect, useRef } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import { GET_HOMEWORK_BY_ID } from "../../../../../../Queries/Homework";
 
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../../lib/safeHtml";
 import useForm from "../../../../../../../lib/useForm";
 import { UPDATE_HOMEWORK } from "../../../../../../Mutations/Homework";
 
 import JoditEditor from "../../../../../../Jodit/Editor";
 import useTranslation from "next-translate/useTranslation";
+import Button from "../../../../../../DesignSystem/Button";
 
 export default function Homework({ homeworkId }) {
   const { t } = useTranslation("builder");
@@ -125,15 +126,16 @@ export default function Homework({ homeworkId }) {
         </select>
       </div>
       <div className="buttons">
-        <button
-          className="primary"
+        <Button
+          variant="filled"
+          type="button"
           onClick={() => onUpdateHomework()}
           disabled={updateLoading}
         >
           {updateLoading
-            ? t("homeworkCard.saving", "Saving ...")
-            : t("homeworkCard.save", "Save")}
-        </button>
+            ? t("homeworkCard.saving", {}, { default: "Saving ..." })
+            : t("homeworkCard.save", {}, { default: "Save" })}
+        </Button>
       </div>
     </>
   );

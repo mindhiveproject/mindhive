@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { useMemo } from "react";
 import { useQuery, useMutation } from "@apollo/client";
 import absoluteUrl from "next-absolute-url";
 import useTranslation from "next-translate/useTranslation";
@@ -7,39 +8,60 @@ import "ag-grid-community/styles/ag-grid.css";
 import "ag-grid-community/styles/ag-theme-quartz.css";
 import { AgGridReact } from "ag-grid-react";
 
-import { GET_CLASSES, GET_CLASS } from "../../../Queries/Classes";
+import {
+  GET_CLASSES,
+  GET_CLASS,
+  CLASS_DEIDENTIFICATION_NOTICES,
+  teacherClassesWhere,
+  teacherClassesRefetch,
+} from "../../../Queries/Classes";
 import {
   ASSIGN_STUDENT_TO_CLASS,
   REMOVE_STUDENT_FROM_CLASS,
 } from "../../../Mutations/Classes";
 import StudyCompletionOverview from "./Overview/StudyCompletion";
 import DropdownMenu from "../../../DesignSystem/DropdownMenu";
+import Button from "../../../DesignSystem/Button";
+import IconButton from "../../../DesignSystem/IconButton";
 import CopyButton from "../../../DesignSystem/CopyButton";
+import Chip from "../../../DesignSystem/Chip";
+import { getClassTemplateBoards } from "../../../../lib/classTemplateBoards";
+import { useClassTablePrefs } from "./useClassTablePrefs";
 
 export default function ClassStudents({ myclass, user, query }) {
   const { action } = query;
   const { origin } = absoluteUrl();
   const { t } = useTranslation("classes");
   const students = myclass?.students || [];
+  const tablePrefs = useClassTablePrefs(myclass?.id, "students", {
+    defaultPageSize: 20,
+  });
 
   const { data } = useQuery(GET_CLASSES, {
-    variables: {
-      input: {
-        OR: [
-          {
-            creator: {
-              id: { equals: user?.id },
-            },
-          },
-          {
-            mentors: {
-              some: { id: { equals: user?.id } },
-            },
-          },
-        ],
-      },
-    },
+    variables: { input: teacherClassesWhere(user?.id) },
   });
+
+  // Students warned that their identity will be removed unless they sign in
+  // (DOE data agreement). Only the class's teacher and co-teachers may ask;
+  // mentors skip the query.
+  const isClassTeacher =
+    !!user?.id &&
+    (myclass?.creator?.id === user.id ||
+      (myclass?.teachingTeam || []).some((member) => member?.id === user.id));
+  const { data: noticeData } = useQuery(CLASS_DEIDENTIFICATION_NOTICES, {
+    variables: { classId: myclass?.id },
+    skip: !isClassTeacher || !myclass?.id,
+  });
+  const removalDateById = useMemo(() => {
+    const map = new Map();
+    for (const notice of noticeData?.classDeidentificationNotices || []) {
+      if (notice?.id) map.set(notice.id, notice.date);
+    }
+    return map;
+  }, [noticeData]);
+  const formatDate = (date) =>
+    date ? new Date(`${date}T00:00:00`).toLocaleDateString() : "";
+  const earliestRemovalDate = [...removalDateById.values()].sort()[0];
 
   const classes = data?.classes || [];
   const otherClasses = classes.filter((cl) => cl?.id !== myclass?.id);
@@ -49,32 +71,69 @@ export default function ClassStudents({ myclass, user, query }) {
       classId: myclass?.id,
     },
     refetchQueries: [
-      {
-        query: GET_CLASSES,
-        variables: {
-          input: {
-            creator: { id: { equals: user?.id } },
-          },
-        },
-      },
+      teacherClassesRefetch(user?.id),
       { query: GET_CLASS, variables: { code: myclass?.code } },
     ],
   });
 
   const [assignStudentToClass] = useMutation(ASSIGN_STUDENT_TO_CLASS, {
     refetchQueries: [
-      {
-        query: GET_CLASSES,
-        variables: {
-          input: {
-            creator: { id: { equals: user?.id } },
-          },
-        },
-      },
+      teacherClassesRefetch(user?.id),
     ],
   });
 
   const studentSignupLink = `${origin}/signup/student?code=${myclass.code}`;
+
+  const classTemplateBoardsById = useMemo(() => {
+    const map = new Map();
+    for (const board of getClassTemplateBoards(myclass)) {
+      if (board?.id) map.set(board.id, board);
+    }
+    return map;
+  }, [myclass]);
+
+  // Main projects in this class → parent template boards (deduped by template id).
+  const getStudentMainProjectTemplates = (student) => {
+    // A student's projects: the ones they collaborate on and the ones they
+    // authored (an author is not always among the collaborators).
+    const projectsById = new Map(
+      [
+        ...(student?.collaboratorInProposal || []),
+        ...(student?.authorOfProposal || []),
+      ].map((project) => [project?.id, project])
+    );
+    const mainProjects = [...projectsById.values()].filter(
+      (project) =>
+        project?.usedInClass?.id === myclass?.id && project?.isMain
+    );
+
+    const byKey = new Map();
+    for (const project of mainProjects) {
+      const clonedFrom = project?.clonedFrom;
+      const templateId = clonedFrom?.id;
+      const isAssociatedWithClass = Boolean(
+        templateId && classTemplateBoardsById.has(templateId)
+      );
+
+      // Prefer the class template title when associated; otherwise the parent
+      // board title (or the project title when there is no parent).
+      const title = isAssociatedWithClass
+        ? classTemplateBoardsById.get(templateId)?.title || clonedFrom?.title
+        : clonedFrom?.title || project?.title;
+
+      const key = templateId || `project:${project?.id}`;
+      if (byKey.has(key)) continue;
+
+      byKey.set(key, {
+        id: key,
+        title: title || "",
+        isAssociatedWithClass,
+        hasParentTemplate: Boolean(templateId),
+      });
+    }
+
+    return [...byKey.values()];
+  };
 
   const getStudentActionItems = (student) => {
     const items = [
@@ -126,13 +185,30 @@ export default function ClassStudents({ myclass, user, query }) {
   const UsernameRenderer = (params) => {
     const student = params?.data;
     if (!student) return null;
+    const removalDate = removalDateById.get(student.id);
     return (
-      <Link
-        href={{ pathname: `/dashboard/students/${student?.publicId}` }}
-        style={{ color: "inherit", textDecoration: "none", fontWeight: 500 }}
+      <span
+        style={{ display: "inline-flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}
       >
-        {student.username}
-      </Link>
+        <Link
+          href={{ pathname: `/dashboard/students/${student?.publicId}` }}
+          className="MH-Type-Label-Base"
+          style={{ color: "inherit", textDecoration: "none" }}
+        >
+          {student.username}
+        </Link>
+        {removalDate && (
+          <Chip
+            variant="static"
+            tone="warning"
+            label={t(
+              "studentsTab.signInBy",
+              { date: formatDate(removalDate) },
+              { default: "Needs to sign in before {{date}}" }
+            )}
+          />
+        )}
+      </span>
     );
   };
 
@@ -141,9 +217,88 @@ export default function ClassStudents({ myclass, user, query }) {
     if (!student) return null;
     return (
       <DropdownMenu
-        triggerLabel={t("assignment.more", {}, { default: "More" })}
+        ariaLabel={t("assignment.action", {}, { default: "Action" })}
+        // Portal: AG Grid clips overflow and stacks each row separately, so an
+        // in-cell panel gets cut off and painted over by the rows below it.
+        portal
+        renderTrigger={({ onClick, open, ariaLabel, ariaControls }) => (
+          <IconButton
+            variant="neutral"
+            elevated={false}
+            icon={
+              <img
+                src="/assets/dataviz/three-dots.svg"
+                alt=""
+                width={16}
+                height={16}
+                aria-hidden
+              />
+            }
+            ariaLabel={ariaLabel}
+            title={ariaLabel}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-controls={ariaControls}
+            onClick={onClick}
+            style={{ width: 32, height: 32, padding: 4 }}
+          />
+        )}
         items={getStudentActionItems(student)}
       />
+    );
+  };
+
+  const TemplateBoardRenderer = (params) => {
+    const student = params?.data;
+    if (!student) return null;
+
+    const templates = getStudentMainProjectTemplates(student);
+    if (!templates.length) return "—";
+
+    return (
+      <span
+        style={{
+          display: "inline-flex",
+          flexWrap: "wrap",
+          gap: 4,
+          alignItems: "center",
+          maxWidth: "100%",
+        }}
+      >
+        {templates.map((item) => {
+          if (item.isAssociatedWithClass) {
+            return (
+              <Chip
+                key={item.id}
+                variant="static"
+                tone="neutral"
+                label={item.title}
+              />
+            );
+          }
+
+          const label = item.hasParentTemplate && item.title
+            ? t(
+                "studentsTab.templateNotInClass",
+                { title: item.title },
+                { default: "{{title}} (not in class)" }
+              )
+            : t(
+                "studentsTab.noTemplateNotInClass",
+                {},
+                { default: "Not linked to class template" }
+              );
+
+          return (
+            <Chip
+              key={item.id}
+              variant="static"
+              tone="warning"
+              label={label}
+            />
+          );
+        })}
+      </span>
     );
   };
 
@@ -166,12 +321,49 @@ export default function ClassStudents({ myclass, user, query }) {
       minWidth: 200,
     },
     {
+      colId: "templateBoard",
+      headerName: t("studentsTab.templateBoard", {}, {
+        default: "Template board",
+      }),
+      cellRenderer: TemplateBoardRenderer,
+      valueGetter: (params) => {
+        const templates = getStudentMainProjectTemplates(params?.data);
+        return templates
+          .map((item) => {
+            if (item.isAssociatedWithClass) return item.title;
+            if (item.hasParentTemplate && item.title) {
+              return t(
+                "studentsTab.templateNotInClass",
+                { title: item.title },
+                { default: "{{title}} (not in class)" }
+              );
+            }
+            return t(
+              "studentsTab.noTemplateNotInClass",
+              {},
+              { default: "Not linked to class template" }
+            );
+          })
+          .filter(Boolean)
+          .join(", ");
+      },
+      filter: "agTextColumnFilter",
+      sortable: true,
+      flex: 1,
+      minWidth: 180,
+      cellStyle: {
+        display: "flex",
+        alignItems: "center",
+        overflow: "visible",
+      },
+    },
+    {
       field: "actions",
-      headerName: t("assignment.actions", {}, { default: "Actions" }),
+      headerName: "",
       cellRenderer: ActionsRenderer,
       suppressFilter: true,
       sortable: false,
-      width: 150,
+      width: 72,
       pinned: "right",
       cellStyle: {
         display: "flex",
@@ -190,7 +382,7 @@ export default function ClassStudents({ myclass, user, query }) {
     <div className="classTabPage students">
       <section className="classTabSection">
         <div className="classTabSectionHeader">
-          <h3>{t("studentsTab.tab", {}, { default: "Students" })}</h3>
+          <h3>{t("studentsTab.tab", {}, { default: "Student roster" })}</h3>
           <p>{t("studentsTab.shareMessage")}</p>
         </div>
         <div className="classTabInformationBlock">
@@ -203,7 +395,7 @@ export default function ClassStudents({ myclass, user, query }) {
                 <div className="classTabInviteLink">
                   {origin}/signup/student/?code={myclass.code}
                 </div>
-                <CopyButton value={studentSignupLink} style={{ fontWeight: 500 }}>
+                <CopyButton value={studentSignupLink}>
                   {t("studentsTab.copy")}
                 </CopyButton>
               </div>
@@ -213,7 +405,7 @@ export default function ClassStudents({ myclass, user, query }) {
             <p className="classTabInviteLabel">{t("studentsTab.code")}</p>
             <div className="classTabCopyArea">
               <p className="classTabCodeValue">{myclass.code}</p>
-              <CopyButton value={myclass.code} style={{ fontWeight: 500 }}>
+              <CopyButton value={myclass.code}>
                 {t("studentsTab.copy")}
               </CopyButton>
             </div>
@@ -265,6 +457,21 @@ export default function ClassStudents({ myclass, user, query }) {
               }
             )}
           </p>
+          {removalDateById.size > 0 && (
+            <p role="status">
+              {t(
+                "studentsTab.identityRemovalNotice",
+                {
+                  count: removalDateById.size,
+                  date: formatDate(earliestRemovalDate),
+                },
+                {
+                  default:
+                    "{{count}} students marked below have not signed in for two years or close to it. On or after {{date}}, their names, email addresses and other personal details will be removed and they will leave the class, unless they sign in to MindHive before then.",
+                }
+              )}
+            </p>
+          )}
         </div>
         {students.length === 0 ? (
           <div className="classTabEmpty">
@@ -278,14 +485,14 @@ export default function ClassStudents({ myclass, user, query }) {
         ) : (
           <div className="classTabTable ag-theme-quartz">
             <AgGridReact
+              domLayout="autoHeight"
               rowData={students}
               columnDefs={columnDefs}
               getRowId={(params) => params.data?.id}
               pagination
-              paginationPageSize={20}
               paginationPageSizeSelector={[10, 20, 50, 100]}
-              autoSizeStrategy={{ type: "fitGridWidth", defaultMinWidth: 100 }}
               defaultColDef={{ resizable: true, sortable: true, filter: true }}
+              {...tablePrefs}
             />
           </div>
         )}

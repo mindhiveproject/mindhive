@@ -12,25 +12,46 @@ import {
   multiselect,
   file,
 } from "@keystone-6/core/fields";
-import { permissions, rules } from "../access";
-
-import uniqid from "uniqid";
 import {
-  uniqueNamesGenerator,
-  Config,
-  adjectives as baseAdjectives,
-  colors,
-  animals,
-} from "unique-names-generator";
+  permissions,
+  rules,
+  canViewParticipantData,
+  canViewContactEmail,
+} from "../access";
+import {
+  ensureTeacherPermission,
+  relationshipAssignedIds,
+  syncClassStaffAsRoundReviewers,
+} from "../lib/classStaff";
 
-const adjectives = baseAdjectives
-  .filter((w) => !["booby", "tasty"].includes(w))
-  .concat(["curious", "kind"]);
+import { newPublicId, newPublicReadableId } from "../lib/publicIds";
 
-const customConfig: Config = {
-  dictionaries: [adjectives, colors, animals],
-  separator: "-",
-  length: 3,
+// Read rules for private profile fields. Denied reads resolve to null.
+// Contact details for other users belong in publicMail, which any signed-in
+// user can read.
+// Email: private-profile readers plus the contacts that run the profile's
+// networks, organizations, opportunities and matching rounds (see access.ts).
+const contactEmailRead = {
+  read: ({ context, item }: any) => canViewContactEmail(context, item?.id),
+};
+const participantDataRead = {
+  read: ({ context, item }: any) => canViewParticipantData(context, item?.id),
+};
+const ownerOnlyRead = {
+  read: ({ session, item }: any) =>
+    !!session?.itemId &&
+    (String(item?.id) === String(session.itemId) ||
+      !!permissions.canManageUsers({ session })),
+};
+
+// Personal details and the public codes need an account, to read and to search
+// on. No signed-out page shows them; those pages show at most a username.
+const signedIn = ({ session }: any) => !!session?.itemId;
+const signedInRead = { access: { read: signedIn } };
+const signedInOnly = {
+  ...signedInRead,
+  isFilterable: signedIn,
+  isOrderable: signedIn,
 };
 
 export const Profile = list({
@@ -55,7 +76,10 @@ export const Profile = list({
       // is human and then create with sudo. Leaving this open let bots POST
       // straight to /api/graphql and skip the signup UI entirely.
       create: ({ session }) => permissions.canManageUsers({ session }),
-      update: () => true,
+      // Only the profile owner or a user admin. Changes to other people's
+      // class/project memberships go through the Class / ProposalBoard side
+      // or sudo custom mutations (e.g. joinClass).
+      update: rules.canManageUsers,
       delete: rules.canManageUsers,
     },
   },
@@ -63,32 +87,34 @@ export const Profile = list({
     username: text({ validation: { isRequired: true } }),
     publicId: text({
       isIndexed: "unique",
-      isFilterable: true,
+      isFilterable: signedIn,
+      isOrderable: signedIn,
       access: {
-        read: () => true,
+        read: signedIn,
         create: () => true,
         update: () => true,
       },
       hooks: {
         async resolveInput({ operation }) {
           if (operation === "create") {
-            return uniqid();
+            return newPublicId();
           }
         },
       },
     }),
     publicReadableId: text({
       isIndexed: "unique",
-      isFilterable: true,
+      isFilterable: signedIn,
+      isOrderable: signedIn,
       access: {
-        read: () => true,
+        read: signedIn,
         create: () => true,
         update: () => true,
       },
       hooks: {
         async resolveInput({ operation }) {
           if (operation === "create") {
-            return uniqueNamesGenerator(customConfig);
+            return newPublicReadableId();
           }
         },
       },
@@ -102,7 +128,7 @@ export const Profile = list({
       isIndexed: "unique",
       isFilterable: true,
       access: {
-        read: () => true,
+        ...contactEmailRead,
         create: () => true,
         update: rules.canManageUsers,
       },
@@ -119,28 +145,56 @@ export const Profile = list({
     permissions: relationship({
       ref: "Permission.assignedTo",
       many: true,
+      // Role grants are admin-only. Signup, joinClass and teaching-team hooks
+      // assign roles through sudo.
+      access: {
+        create: ({ session }) => permissions.canManageUsers({ session }),
+        update: ({ session }) => permissions.canManageUsers({ session }),
+      },
     }),
-    info: json(),
-    generalInfo: json(),
-    studiesInfo: json(),
-    consentsInfo: json(),
-    tasksInfo: json(),
+    info: json({ access: participantDataRead }),
+    generalInfo: json({ access: participantDataRead }),
+    studiesInfo: json({ access: participantDataRead }),
+    consentsInfo: json({ access: ownerOnlyRead }),
+    tasksInfo: json({ access: ownerOnlyRead }),
     isPublic: checkbox({ isFilterable: true }),
     password: password({
       validation: { isRequired: true },
       access: {
         read: () => true,
         create: () => true,
-        update: () => true,
+        update: rules.canManageUsers,
       },
     }),
-    facebook: text(),
-    twitter: text(),
-    instagram: text(),
-    publicMail: text(),
-    website: text(),
+    facebook: text(signedInOnly),
+    twitter: text(signedInOnly),
+    instagram: text(signedInOnly),
+    publicMail: text(signedInOnly),
+    website: text(signedInOnly),
     dateCreated: timestamp({
       defaultValue: { kind: "now" },
+    }),
+    // Retention: an account with no sign-in for two years is de-identified
+    // (DOE data agreement). lastSignInAt is written by the session strategy
+    // in auth.ts and deidentifiedAt by the de-identification job, both through
+    // Prisma, so neither can be set through the API.
+    lastSignInAt: timestamp({
+      isIndexed: true,
+      access: { ...ownerOnlyRead, create: () => false, update: () => false },
+    }),
+    deidentifiedAt: timestamp({
+      isIndexed: true,
+      access: { ...ownerOnlyRead, create: () => false, update: () => false },
+    }),
+    // When the 30-day warning before de-identification was emailed; cleared
+    // by the next sign-in (auth.ts), so a later silence warns again.
+    deidentificationWarnedAt: timestamp({
+      access: { ...ownerOnlyRead, create: () => false, update: () => false },
+    }),
+    // When the teachers of this account's classes were emailed about that
+    // warning (runDeidentification); cleared by the next sign-in, like it.
+    deidentificationTeachersNotifiedAt: timestamp({
+      access: { ...ownerOnlyRead, create: () => false, update: () => false },
     }),
     language: select({
       options: [
@@ -163,8 +217,35 @@ export const Profile = list({
       many: true,
     }),
     teacherIn: relationship({ ref: "Class.creator", many: true }),
-    mentorIn: relationship({ ref: "Class.mentors", many: true }),
-    studentIn: relationship({ ref: "Class.students", many: true }),
+    // Joining a teaching team grants the TEACHER role (see afterOperation), so
+    // it is not self-service here; class staff add co-teachers via Class.
+    teachingTeamIn: relationship({
+      ref: "Class.teachingTeam",
+      many: true,
+      access: {
+        create: ({ session }) => permissions.canManageUsers({ session }),
+        update: ({ session }) => permissions.canManageUsers({ session }),
+      },
+    }),
+    // Class membership decides who counts as class staff (mentors) and whose
+    // private data staff can see, so it is not self-service. Joining goes
+    // through joinClass / signup (sudo); staff manage rosters via Class.
+    mentorIn: relationship({
+      ref: "Class.mentors",
+      many: true,
+      access: {
+        create: ({ session }) => permissions.canManageUsers({ session }),
+        update: ({ session }) => permissions.canManageUsers({ session }),
+      },
+    }),
+    studentIn: relationship({
+      ref: "Class.students",
+      many: true,
+      access: {
+        create: ({ session }) => permissions.canManageUsers({ session }),
+        update: ({ session }) => permissions.canManageUsers({ session }),
+      },
+    }),
     classNetworksCreated: relationship({
       ref: "ClassNetwork.creator",
       many: true,
@@ -230,6 +311,22 @@ export const Profile = list({
     }),
     collaboratorInTask: relationship({
       ref: "Task.collaborators",
+      many: true,
+    }),
+    taskShareInvitesSent: relationship({
+      ref: "TaskShareInvite.sender",
+      many: true,
+    }),
+    taskShareInvitesReceived: relationship({
+      ref: "TaskShareInvite.recipients",
+      many: true,
+    }),
+    taskShareInvitesAccepted: relationship({
+      ref: "TaskShareInvite.acceptedBy",
+      many: true,
+    }),
+    taskShareInvitesDeclined: relationship({
+      ref: "TaskShareInvite.declinedBy",
       many: true,
     }),
     favoriteTasks: relationship({
@@ -336,8 +433,28 @@ export const Profile = list({
       ref: "Dataset.profile",
       many: true,
     }),
+    dataSourceRecords: relationship({
+      ref: "StudyDataSourceRecord.profile",
+      many: true,
+    }),
     summaryResults: relationship({
       ref: "SummaryResult.user",
+      many: true,
+    }),
+    datasetsAsAssetAuthor: relationship({
+      ref: "Dataset.assetAuthor",
+      many: true,
+    }),
+    datasetsAsTaskAuthor: relationship({
+      ref: "Dataset.taskAuthor",
+      many: true,
+    }),
+    summaryResultsAsAssetAuthor: relationship({
+      ref: "SummaryResult.assetAuthor",
+      many: true,
+    }),
+    summaryResultsAsTaskAuthor: relationship({
+      ref: "SummaryResult.taskAuthor",
       many: true,
     }),
     authoredSpecs: relationship({
@@ -352,6 +469,14 @@ export const Profile = list({
       ref: "Datasource.collaborators",
       many: true,
     }),
+    authoredVizParts: relationship({
+      ref: "VizPart.author",
+      many: true,
+    }),
+    collaboratorInVizParts: relationship({
+      ref: "VizPart.collaborators",
+      many: true,
+    }),
     profileType: select({
       options: [
         { label: "Individual", value: "individual" },
@@ -360,7 +485,7 @@ export const Profile = list({
       defaultValue: "individual",
     }),
     // CUSP Capstone sponsor fields — only shown to organization profiles.
-    department: text(),
+    department: text(signedInOnly),
     primaryDomain: select({
       options: [
         { label: "Academic Institution", value: "academic" },
@@ -370,10 +495,28 @@ export const Profile = list({
         { label: "Other", value: "other" },
       ],
     }),
-    timeCommitment: text(),
+    timeCommitment: text(signedInOnly),
     opportunitiesCreated: relationship({
       ref: "Opportunity.mentor",
       many: true,
+      ui: {
+        description:
+          "Legacy inverse (pre–sponsor/mentor split). Opportunities where this profile is the legacy mentor/creator.",
+      },
+    }),
+    opportunitiesSponsored: relationship({
+      ref: "Opportunity.sponsors",
+      many: true,
+      ui: {
+        description: "Opportunities where this profile is a sponsor (new model).",
+      },
+    }),
+    opportunitiesMentoring: relationship({
+      ref: "Opportunity.mentors",
+      many: true,
+      ui: {
+        description: "Opportunities where this profile is an assigned mentor.",
+      },
     }),
     opportunitiesReviewed: relationship({
       ref: "Opportunity.reviewedBy",
@@ -409,6 +552,10 @@ export const Profile = list({
     }),
     favoriteOpportunities: relationship({
       ref: "Opportunity.favoriteByProfiles",
+      many: true,
+    }),
+    favoriteClasses: relationship({
+      ref: "Class.favoriteBy",
       many: true,
     }),
     connectRoundsCreated: relationship({
@@ -455,7 +602,7 @@ export const Profile = list({
       many: true,
     }),
     connectMatches: relationship({
-      ref: "ConnectMatch.student",
+      ref: "ConnectMatch.students",
       many: true,
     }),
     connectMatchesCreated: relationship({
@@ -467,6 +614,7 @@ export const Profile = list({
       many: true,
     }),
     image: relationship({
+      ...signedInRead,
       ref: "ProfileImage.profile",
       ui: {
         displayMode: "cards",
@@ -475,9 +623,10 @@ export const Profile = list({
         inlineEdit: { fields: ["keystoneImage", "image", "altText"] },
       },
     }),
-    firstName: text(),
-    lastName: text(),
+    firstName: text(signedInOnly),
+    lastName: text(signedInOnly),
     pronouns: select({
+      ...signedInOnly,
       options: [
         { label: "she/her/hers", value: "she" },
         { label: "he/him/his", value: "he" },
@@ -485,19 +634,20 @@ export const Profile = list({
         { label: "Prefer not to say", value: "preferNotToSay" },
       ],
     }),
-    location: text(),
-    organization: text(),
-    tagline: text(),
-    passion: text(),
-    bio: text(),
-    bioInformal: text(),
-    occupation: text(),
-    education: json(), // a list of institutions and degrees
-    languages: json(), // a list of languages
-    introVideo: json(), // unused legacy field; superseded by introVideoFile (kept to avoid a migration)
-    introVideoFile: file({ storage: "profile_videos" }),
-    involvement: json(),
+    location: text(signedInOnly),
+    organization: text(signedInOnly),
+    tagline: text(signedInOnly),
+    passion: text(signedInOnly),
+    bio: text(signedInOnly),
+    bioInformal: text(signedInOnly),
+    occupation: text(signedInOnly),
+    education: json(signedInRead), // a list of institutions and degrees
+    languages: json(signedInRead), // a list of languages
+    introVideo: json(signedInRead), // unused legacy field; superseded by introVideoFile (kept to avoid a migration)
+    introVideoFile: file({ storage: "profile_videos", ...signedInRead }),
+    involvement: json(signedInRead),
     mentorPreferGrade: select({
+      ...signedInOnly,
       options: [
         { label: "Middle School", value: "middle" },
         { label: "9 - 10 Grade", value: "nine" },
@@ -506,6 +656,7 @@ export const Profile = list({
       ],
     }),
     mentorPreferGroup: select({
+      ...signedInOnly,
       options: [
         { label: "Individual", value: "individual" },
         { label: "Group", value: "group" },
@@ -513,6 +664,7 @@ export const Profile = list({
       ],
     }),
     mentorPreferClass: select({
+      ...signedInOnly,
       options: [
         { label: "Accelerated", value: "accelerated" },
         { label: "Non Accelerated", value: "nonAccelerated" },
@@ -524,11 +676,12 @@ export const Profile = list({
       ref: "Tag.profiles",
       many: true,
     }),
-    availableStartDate: calendarDay(),
-    availableEndDate: calendarDay(),
-    availableStartTime: text(),
-    availableEndTime: text(),
+    availableStartDate: calendarDay(signedInOnly),
+    availableEndDate: calendarDay(signedInOnly),
+    availableStartTime: text(signedInOnly),
+    availableEndTime: text(signedInOnly),
     availableDays: multiselect({
+      ...signedInRead,
       options: [
         { label: "Monday", value: "mon" },
         { label: "Tuesday", value: "tue" },
@@ -549,10 +702,43 @@ export const Profile = list({
       ref: "Log.user",
       many: true,
     }),
+    tickets: relationship({
+      ref: "Ticket.reporter",
+      many: true,
+    }),
+    ticketAnnotations: relationship({
+      ref: "TicketAnnotation.author",
+      many: true,
+    }),
+    assignedTickets: relationship({
+      ref: "Ticket.assignee",
+      many: true,
+    }),
     // YQ-related properties
     visuals: relationship({ ref: "Visual.author", many: true }),
+    jsPsychExperiments: relationship({
+      ref: "JsPsychExperiment.author",
+      many: true,
+    }),
+    collaboratorInJsPsychExperiment: relationship({
+      ref: "JsPsychExperiment.collaborators",
+      many: true,
+    }),
     collaboratorInVisual: relationship({ ref: "Visual.collaborators", many: true }),
+    viewerInVisual: relationship({ ref: "Visual.viewers", many: true }),
     liked: relationship({ ref: "Visual.likes", many: true }),
+    authoredDataSourceBlocks: relationship({
+      ref: "DataSourceBlock.author",
+      many: true,
+    }),
+    collaboratorInDataSourceBlock: relationship({
+      ref: "DataSourceBlock.collaborators",
+      many: true,
+    }),
+    favoriteDataSourceBlocks: relationship({
+      ref: "DataSourceBlock.favoritedBy",
+      many: true,
+    }),
     following: relationship({ ref: "Friendship.requester", many: true }),
     followers: relationship({ ref: "Friendship.recipient", many: true }),
     yqGenAI: relationship({ ref: "YQGenAI.author", many: true }),
@@ -561,5 +747,26 @@ export const Profile = list({
       ref: "Visual.isEditedBy",
       many: true,
     }),
+  },
+  hooks: {
+    async afterOperation({ operation, inputData, context, item }) {
+      if (operation !== "create" && operation !== "update") return;
+      const teachingTeamClasses = relationshipAssignedIds(
+        inputData?.teachingTeamIn
+      );
+      if (teachingTeamClasses.length > 0) {
+        const profileId = item?.id ? String(item.id) : "";
+        await ensureTeacherPermission(context, profileId);
+      }
+      const classIds = [
+        ...new Set([
+          ...teachingTeamClasses,
+          ...relationshipAssignedIds(inputData?.mentorIn),
+        ]),
+      ];
+      for (const classId of classIds) {
+        await syncClassStaffAsRoundReviewers(context, classId);
+      }
+    },
   },
 });

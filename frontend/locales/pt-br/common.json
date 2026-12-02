@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "E-mail",
 		"forgotPassword": "Esqueceu sua senha?",
 		"login": "Conecte-se",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "Senha",
 		"requestReset": "Solicitar redefinição",
+		"reset": "",
+		"resetTitle": "",
 		"username": "Nome de usuário"
 	},
 	"cancel": "Cancelar",
@@ -98,13 +102,55 @@
 	},
 	"definitionForm": {
 		"fieldRequired": "",
+		"file": {
+			"current": "",
+			"download": "",
+			"downloadVideo": "Baixar Vídeo",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "Navegue pela nossa coleção de estudos, tarefas e pesquisas criadas por alunos do ensino médio do programa MindHive e cientistas parceiros. Participe de estudos ou visualize tarefas e pesquisas.",
@@ -226,6 +272,14 @@
 		"title": "Configurações de idioma",
 		"updatePreferences": "Atualizar preferências"
 	},
+	"loading": "Carregando...",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "Enviar imagem",
+		"uploading": "Carregando..."
+	},
 	"members": {
 		"typeUsername": "Digite o nome de usuário"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "Tarefas e Pesquisas",
 		"teachers": "Professores"
 	},
+	"opportunities": {
+		"close": "Fechar",
+		"columns": {
+			"actions": "Ações",
+			"name": "Nome",
+			"status": "Status",
+			"visibility": ""
+		},
+		"delete": "Excluir",
+		"deleteConfirm": "",
+		"edit": "Editar",
+		"empty": "",
+		"loading": "Carregando...",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "",
 		"next": "Próximo",
 		"of": "de {{pageCount}}",
 		"page": "Página",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "Prossiga para a próxima tarefa",
 		"thankYou": "Obrigado por participar desta tarefa!"
 	},
+	"remove": "Remover",
 	"reviewed": {
 		"menuTitle": "Revisado"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "Salvar",
 	"searchMembers": {
@@ -386,6 +469,7 @@
 		"level": "Nível",
 		"myTags": "Minhas tags",
 		"noParentTag": "Nenhuma tag pai",
+		"save": "",
 		"searchPlaceholder": "Pesquisar por tags",
 		"secondLevel": "Segundo nível",
 		"selectParentTag": "Selecione a tag pai",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "Você participa como convidado. Seu ID público legível é {{id}}",
 		"startNextTask": "Comece a próxima tarefa"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

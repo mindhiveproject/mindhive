@@ -1,4 +1,5 @@
 import { Checkbox, Loader } from "semantic-ui-react";
+import useTranslation from "next-translate/useTranslation";
 
 import { useMutation } from "@apollo/client";
 
@@ -16,7 +17,11 @@ export default function ChangeDatasetStatus({
   participantId,
   dataset,
 }) {
+  const { t } = useTranslation("builder");
   const { isIncluded } = dataset;
+  // A block without summary data never counts, even when ticked
+  // (lib/runInclusion.js). Older loads without the field stay quiet.
+  const neverCounts = dataset?.hasSummary === false;
 
   const [changeStatus, { loading }] = useMutation(CHANGE_DATASET_STATUS, {
     variables: { token: dataset?.token, isIncluded: !isIncluded },
@@ -50,6 +55,17 @@ export default function ChangeDatasetStatus({
       ) : (
         <Checkbox checked={isIncluded} onClick={change} />
       )}
+      {neverCounts ? (
+        <div
+          className="MH-Type-Body-Small"
+          style={{ color: "#8A5A00", marginTop: "4px" }}
+        >
+          {t(
+            "dataset.noSummaryHint",
+            "No summary data: this block is not counted, even if ticked.",
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

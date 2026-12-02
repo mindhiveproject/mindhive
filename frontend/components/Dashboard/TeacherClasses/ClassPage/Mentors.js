@@ -13,11 +13,16 @@ import { EDIT_CLASS, REMOVE_MENTOR_FROM_CLASS } from "../../../Mutations/Classes
 import { GET_CLASS } from "../../../Queries/Classes";
 import DropdownMenu from "../../../DesignSystem/DropdownMenu";
 import Button from "../../../DesignSystem/Button";
+import IconButton from "../../../DesignSystem/IconButton";
 import CopyButton from "../../../DesignSystem/CopyButton";
+import { useClassTablePrefs } from "./useClassTablePrefs";
 
 export default function ClassMentors({ myclass, user }) {
   const { t } = useTranslation("classes");
   const { origin } = absoluteUrl();
+  const tablePrefs = useClassTablePrefs(myclass?.id, "mentors", {
+    defaultPageSize: 20,
+  });
 
   const [updateClass, { loading }] = useMutation(EDIT_CLASS, {
     variables: {
@@ -59,7 +64,8 @@ export default function ClassMentors({ myclass, user }) {
     return (
       <Link
         href={{ pathname: `/dashboard/mentors/${mentor?.publicId}` }}
-        style={{ color: "inherit", textDecoration: "none", fontWeight: 500 }}
+        className="MH-Type-Label-Base"
+        style={{ color: "inherit", textDecoration: "none" }}
       >
         {mentor?.username}
       </Link>
@@ -71,7 +77,32 @@ export default function ClassMentors({ myclass, user }) {
     if (!mentor) return null;
     return (
       <DropdownMenu
-        triggerLabel={t("assignment.more", {}, { default: "More" })}
+        ariaLabel={t("assignment.action", {}, { default: "Action" })}
+        // Portal: AG Grid clips overflow and stacks each row separately, so an
+        // in-cell panel gets cut off and painted over by the rows below it.
+        portal
+        renderTrigger={({ onClick, open, ariaLabel, ariaControls }) => (
+          <IconButton
+            variant="neutral"
+            elevated={false}
+            icon={
+              <img
+                src="/assets/dataviz/three-dots.svg"
+                alt=""
+                width={16}
+                height={16}
+                aria-hidden
+              />
+            }
+            ariaLabel={ariaLabel}
+            title={ariaLabel}
+            aria-expanded={open}
+            aria-haspopup="menu"
+            aria-controls={ariaControls}
+            onClick={onClick}
+            style={{ width: 32, height: 32, padding: 4 }}
+          />
+        )}
         items={[
           {
             key: "remove",
@@ -112,11 +143,11 @@ export default function ClassMentors({ myclass, user }) {
     },
     {
       field: "actions",
-      headerName: t("assignment.actions", {}, { default: "Actions" }),
+      headerName: "",
       cellRenderer: ActionsRenderer,
       suppressFilter: true,
       sortable: false,
-      width: 150,
+      width: 72,
       pinned: "right",
       cellStyle: {
         display: "flex",
@@ -128,7 +159,8 @@ export default function ClassMentors({ myclass, user }) {
   ];
 
   return (
-    <div className="classTabPage mentors">
+    // One "Mentors" section (invitation link + roster), shown in the Settings tab.
+    <div className="classTabPage mentors" id="mentors">
       <section className="classTabSection">
         <div className="classTabSectionHeader">
           <h3>{t("navigation.mentors", {}, { default: "Mentors" })}</h3>
@@ -146,7 +178,7 @@ export default function ClassMentors({ myclass, user }) {
                     {origin}/signup/mentor?code={myclass.code}&i=
                     {mentorInvitationCode}
                   </div>
-                  <CopyButton value={mentorSignupLink} style={{ fontWeight: 500 }}>
+                  <CopyButton value={mentorSignupLink}>
                     {t("mentors.copy")}
                   </CopyButton>
                 </div>
@@ -195,14 +227,14 @@ export default function ClassMentors({ myclass, user }) {
             </div>
           </div>
         </div>
-      </section>
 
-      <section className="classTabSection">
-        <div className="classTabSectionHeader">
-          <h3>
+        <div className="classTabSubsectionDivider" />
+
+        <div>
+          <h4 className="classTabSubsectionTitle">
             {t("mentors.roster", {}, { default: "Mentor roster" })}
-          </h3>
-          <p>
+          </h4>
+          <p className="classTabSubsectionDescription">
             {t(
               "mentors.rosterDescription",
               { count: mentors.length },
@@ -217,21 +249,21 @@ export default function ClassMentors({ myclass, user }) {
             <div>
               {t("mentors.noMentorsYet", {}, {
                 default:
-                  "No mentors have joined this class yet. Create an invitation link above.",
+                  "No mentors have joined this class yet. Create an invitation link above and share it.",
               })}
             </div>
           </div>
         ) : (
           <div className="classTabTable ag-theme-quartz">
             <AgGridReact
+              domLayout="autoHeight"
               rowData={mentors}
               columnDefs={columnDefs}
               getRowId={(params) => params.data?.id}
               pagination
-              paginationPageSize={20}
               paginationPageSizeSelector={[10, 20, 50, 100]}
-              autoSizeStrategy={{ type: "fitGridWidth", defaultMinWidth: 100 }}
               defaultColDef={{ resizable: true, sortable: true, filter: true }}
+              {...tablePrefs}
             />
           </div>
         )}

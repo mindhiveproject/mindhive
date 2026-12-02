@@ -15,7 +15,7 @@ export default function ManagementMain({ query, user }) {
   return (
     <StyledManagement>
       <div>
-        <h1>Management</h1>
+        <h1 className="MH-Type-Heading-Base">Management</h1>
         <div>
           <p>
             All classes, class networks, assignments, and block documentation on
@@ -107,6 +107,14 @@ export default function ManagementMain({ query, user }) {
               <Link href="/dashboard/admin-milestones">
                 <div className="menuTitle">
                   <p>Milestones</p>
+                </div>
+              </Link>
+            </div>
+
+            <div>
+              <Link href="/dashboard/admin-doe-data">
+                <div className="menuTitle">
+                  <p>DOE data</p>
                 </div>
               </Link>
             </div>

@@ -19,15 +19,6 @@ export const DataJournalProvider = ({ children, initialProps = {} }) => {
     initialProps.workspace || { id: null, layout: [], vizSections: [] },
   );
 
-  // Merged data from datasources
-  const [data, setData] = useState(initialProps.initData || []);
-
-  // Variables (columns) from data
-  const [variables, setVariables] = useState(initialProps.initVariables || []);
-
-  // Settings (e.g., filters)
-  const [settings, setSettings] = useState(initialProps.initSettings || {});
-
   // Pyodide instance
   const [pyodide, setPyodide] = useState(initialProps.pyodide || null);
 
@@ -52,12 +43,13 @@ export const DataJournalProvider = ({ children, initialProps = {} }) => {
   const [area, setArea] = useState("journals"); // e.g., 'journals' or 'datasets'
   /** Active dataset library tab when area === "datasets". */
   const [datasetScope, setDatasetScope] = useState("me");
+  /** True while a single dataset is open (view/edit) instead of the library list. */
+  const [datasetDetailOpen, setDatasetDetailOpen] = useState(false);
   /** Incremented when the user chooses the Datasets top-nav tab; Datasets/Main resets list vs detail state. */
   const [datasetsListNavNonce, setDatasetsListNavNonce] = useState(0);
   /** Incremented when Add dataset is clicked in top nav; Datasets/Main opens the add panel. */
   const [datasetsAddRequestNonce, setDatasetsAddRequestNonce] = useState(0);
   const [sidebarVisible, setSidebarVisible] = useState(true);
-  const [isAddComponentPanelOpen, setIsAddComponentPanelOpen] = useState(false);
   const [leftPanelMode, setLeftPanelMode] = useState("journal");
 
   // Additional states for user, projectId, studyId
@@ -73,7 +65,10 @@ export const DataJournalProvider = ({ children, initialProps = {} }) => {
   /** Journal datasource list (id + title) for per-component dataset pickers. */
   const [journalDatasources, setJournalDatasources] = useState([]);
 
-  /** Latest loaded slice per datasource id (from DatasourceDataLoader). */
+  /**
+   * Latest loaded slice per datasource id (from DatasourceDataLoader). Each
+   * component reads the slice of the dataset it names (useResolvedJournalSlice).
+   */
   const [sourceDataByDatasourceId, setSourceDataByDatasourceId] = useState({});
 
   /** Live canvas element + width for canva PDF export (registered by Grid.js). */
@@ -180,28 +175,18 @@ export const DataJournalProvider = ({ children, initialProps = {} }) => {
       setLeftPanelMode("editor");
       return;
     }
-    if (isAddComponentPanelOpen) {
-      setLeftPanelMode("addComponent");
-      return;
-    }
     setLeftPanelMode("journal");
-  }, [activeComponent, isAddComponentPanelOpen]);
+  }, [activeComponent]);
 
   // Provide value to children
   const value = {
     workspace,
     setWorkspace,
     updateWorkspace,
-    data,
-    setData,
-    variables,
-    setVariables,
     journalDatasources,
     setJournalDatasources,
     sourceDataByDatasourceId,
     setSourceDataByDatasourceId,
-    settings,
-    setSettings,
     pyodide,
     setPyodide,
     selectedJournal,
@@ -216,14 +201,14 @@ export const DataJournalProvider = ({ children, initialProps = {} }) => {
     setArea,
     datasetScope,
     setDatasetScope,
+    datasetDetailOpen,
+    setDatasetDetailOpen,
     datasetsListNavNonce,
     datasetsAddRequestNonce,
     navigateToDatasets,
     requestOpenAddDataset,
     sidebarVisible,
     setSidebarVisible,
-    isAddComponentPanelOpen,
-    setIsAddComponentPanelOpen,
     leftPanelMode,
     setLeftPanelMode,
     user,

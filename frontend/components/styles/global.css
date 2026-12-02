@@ -1,2 +1,23 @@
 @import url("https://fonts.googleapis.com/css2?family=Nunito:ital,wght@0,200..1000;1,200..1000&");
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap");
+
+/*
+ * Render text with grayscale antialiasing instead of macOS subpixel, which
+ * otherwise thickens strokes enough that Inter Semi Bold reads heavier in the
+ * browser than the same 600 weight does in Figma.
+ */
+body {
+  font-family: "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/*
+ * A Tooltip trigger shrink-wraps its content so the bubble points at the text.
+ * Triggers that are themselves a sized surface — a form control, a card, a nav
+ * row — opt back into filling their container.
+ */
+.DesignSystem-Tooltip-trigger--fill {
+  display: block;
+  width: 100%;
+}

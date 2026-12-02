@@ -115,7 +115,16 @@ export function getCollapsedReviewNotes(
 export const REVIEW_NOTE_KIND = {
   REVIEWER_COMMENT: "reviewer_comment",
   SPONSOR_REPLY: "sponsor_reply",
+  APPOINTMENT_REQUEST: "appointment_request",
+  APPOINTMENT_SCHEDULED: "appointment_scheduled",
 };
+
+export function isAppointmentReviewNoteKind(kind) {
+  return (
+    kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST ||
+    kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED
+  );
+}
 
 /**
  * Sponsor replies in a round that the viewer has not marked as read.
@@ -141,5 +150,51 @@ export function hasUnreadSponsorReply({
 } = {}) {
   return (
     getUnreadSponsorReplyNotes({ notes, roundId, viewerId }).length > 0
+  );
+}
+
+function isOtherPartyVisibleNote(note, viewerId) {
+  if (!note) return false;
+  if (note.kind === REVIEW_NOTE_KIND.SPONSOR_REPLY) return false;
+  if (note.author?.id && note.author.id === viewerId) return false;
+  // reviewer_comment, appointment actions from the other party, or legacy notes
+  return (
+    !note.kind ||
+    note.kind === REVIEW_NOTE_KIND.REVIEWER_COMMENT ||
+    note.kind === REVIEW_NOTE_KIND.APPOINTMENT_REQUEST ||
+    note.kind === REVIEW_NOTE_KIND.APPOINTMENT_SCHEDULED
+  );
+}
+
+/**
+ * Teacher / reviewer comments the viewer has not marked as read.
+ * Omit `roundId` to count across all rounds (opportunity-level list).
+ * @param {{ notes?: Array, roundId?: string|null, viewerId?: string|null }} args
+ */
+export function getUnreadReviewerCommentNotes({
+  notes = [],
+  roundId = null,
+  viewerId = null,
+} = {}) {
+  if (!viewerId) return [];
+  const scoped = roundId
+    ? filterNotesByRound(notes, roundId)
+    : Array.isArray(notes)
+      ? notes
+      : [];
+  return scoped.filter((note) => {
+    if (!isOtherPartyVisibleNote(note, viewerId)) return false;
+    const readers = note?.readBy || [];
+    return !readers.some((reader) => reader?.id === viewerId);
+  });
+}
+
+export function hasUnreadReviewerComment({
+  notes = [],
+  roundId = null,
+  viewerId = null,
+} = {}) {
+  return (
+    getUnreadReviewerCommentNotes({ notes, roundId, viewerId }).length > 0
   );
 }

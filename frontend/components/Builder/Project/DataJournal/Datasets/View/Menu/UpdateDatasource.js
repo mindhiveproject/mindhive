@@ -1,14 +1,18 @@
-import { useMutation } from "@apollo/client";
+import { useRef } from "react";
+import { useApolloClient, useMutation } from "@apollo/client";
 import { customAlphabet } from "nanoid";
 
 import {
   CREATE_DATASOURCE,
   UPDATE_DATASOURCE,
 } from "../../../../../../Mutations/Datasource";
+import { GET_DATASOURCE_COLLABORATOR_CANDIDATES } from "../../../../../../Queries/Datasource";
 
 const nanoid = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 7);
 
-async function postDataFile({ year, month, day, content }) {
+// `datasourceId` names the dataset being saved in place: the server lets only
+// its editors replace a file it already has (pages/api/journal-data.ts).
+async function postDataFile({ year, month, day, content, datasourceId }) {
   const metadata = {
     id: content.token,
     payload: "modified",
@@ -24,14 +28,20 @@ async function postDataFile({ year, month, day, content }) {
     data: content.data,
   };
 
-  const res = await fetch(`/api/save?y=${year}&m=${month}&d=${day}`, {
-    method: "POST",
-    body: JSON.stringify(dataFile),
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
+  const datasourceParam = datasourceId
+    ? `&datasource=${encodeURIComponent(datasourceId)}`
+    : "";
+  const res = await fetch(
+    `/api/journal-data?y=${year}&m=${month}&d=${day}${datasourceParam}`,
+    {
+      method: "POST",
+      body: JSON.stringify(dataFile),
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
     },
-  });
+  );
   return { res, metadata };
 }
 
@@ -43,6 +53,9 @@ function resolveSaveAddress(dataset) {
   const isTemplateData =
     dataset?.dataOrigin === "TEMPLATE" &&
     !dataset?.content?.isTemplateModified;
+  // A dataset cloned from a template journal still points at the template's
+  // files until its first save, which must go to a file of its own.
+  const usesSourceFiles = Boolean(dataset?.content?.filesFromSource);
 
   if (
     address &&
@@ -50,7 +63,8 @@ function resolveSaveAddress(dataset) {
     address?.month != null &&
     address?.day != null &&
     address?.token &&
-    !isTemplateData
+    !isTemplateData &&
+    !usesSourceFiles
   ) {
     return {
       year: address.year,
@@ -60,6 +74,11 @@ function resolveSaveAddress(dataset) {
     };
   }
 
+  return freshSaveAddress();
+}
+
+/** A new file address: today's date and a new token. */
+function freshSaveAddress() {
   const curDate = new Date();
   return {
     year: parseInt(curDate.getFullYear(), 10),
@@ -72,155 +91,251 @@ function resolveSaveAddress(dataset) {
 /**
  * Persists dataset changes: in-place when writeMode is `editable`,
  * or create a copy when `copyOnWrite` via {@link saveAsCopy}.
+ *
+ * Reads latest `dataset` / `content` from refs so debounced autosave
+ * does not persist a stale snapshot.
  */
 export function useDatasetSaveOrCopy({
   dataset,
   content,
   writeMode,
-  currentVizPartId,
   projectId,
   studyId,
   onSaved,
   onCopied,
   tAlerts,
 }) {
+  const client = useApolloClient();
   const [updateDatasource, { loading: updateLoading }] =
     useMutation(UPDATE_DATASOURCE);
   const [createDatasource, { loading: createLoading }] =
     useMutation(CREATE_DATASOURCE);
 
-  const saveInPlace = async () => {
-    const { year, month, day, token } = resolveSaveAddress(dataset);
+  const datasetRef = useRef(dataset);
+  datasetRef.current = dataset;
+  const contentRef = useRef(content);
+  contentRef.current = content;
+  const writeModeRef = useRef(writeMode);
+  writeModeRef.current = writeMode;
+  const onSavedRef = useRef(onSaved);
+  onSavedRef.current = onSaved;
+  const onCopiedRef = useRef(onCopied);
+  onCopiedRef.current = onCopied;
+  const tAlertsRef = useRef(tAlerts);
+  tAlertsRef.current = tAlerts;
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
+  const studyIdRef = useRef(studyId);
+  studyIdRef.current = studyId;
 
-    const { res, metadata } = await postDataFile({
-      year,
-      month,
-      day,
-      content: {
-        token,
-        variables: content?.modified?.variables,
-        settings: content?.modified?.settings,
-        data: content?.modified?.data,
-      },
+  const saveInPlace = async ({ quiet = false } = {}) => {
+    const currentDataset = datasetRef.current;
+    const currentContent = contentRef.current;
+    const alerts = tAlertsRef.current;
+
+    const fileContent = {
+      variables: currentContent?.modified?.variables,
+      settings: currentContent?.modified?.settings,
+      data: currentContent?.modified?.data,
+    };
+    let address = resolveSaveAddress(currentDataset);
+    let { res, metadata } = await postDataFile({
+      ...address,
+      datasourceId: currentDataset?.id,
+      content: { ...fileContent, token: address.token },
     });
+    // Refused: the file is shared with a dataset this editor may not change
+    // (an older template copy still reading its template's file). Save to a
+    // file of this dataset's own instead.
+    if (res?.status === 403) {
+      address = freshSaveAddress();
+      ({ res, metadata } = await postDataFile({
+        ...address,
+        content: { ...fileContent, token: address.token },
+      }));
+    }
+    const { year, month, day, token } = address;
 
     if (!res?.ok) {
       alert(
-        tAlerts?.error?.(res?.statusText) ??
-          `There was an error: ${res?.statusText}`
+        alerts?.error?.(res?.statusText) ??
+          `There was an error: ${res?.statusText}`,
       );
       return;
     }
 
-    const prevContent = dataset?.content || {};
+    const prevContent = currentDataset?.content || {};
+    const nextContent = {
+      ...prevContent,
+      filesFromSource: false,
+      isModified: true,
+      isTemplateModified: currentDataset?.dataOrigin === "TEMPLATE",
+      modified: {
+        address: { year, month, day, token },
+        metadata,
+      },
+    };
+
     await updateDatasource({
       variables: {
-        id: dataset?.id,
+        id: currentDataset?.id,
         data: {
-          content: {
-            ...prevContent,
-            isModified: true,
-            isTemplateModified: dataset?.dataOrigin === "TEMPLATE",
-            modified: {
-              address: { year, month, day, token },
-              metadata,
-            },
-          },
+          content: nextContent,
         },
       },
+      update(cache) {
+        if (!currentDataset?.id) return;
+        cache.modify({
+          id: cache.identify({
+            __typename: "Datasource",
+            id: currentDataset.id,
+          }),
+          fields: {
+            content() {
+              return nextContent;
+            },
+            updatedAt() {
+              return new Date().toISOString();
+            },
+          },
+        });
+      },
     });
-    if (typeof onSaved === "function") {
-      await onSaved();
+    // Quiet autosave: skip list refetch — local state is already correct and
+    // refetch/rehydrate remounts the grid. Callers still receive onSaved for
+    // explicit (non-quiet) saves.
+    if (!quiet && typeof onSavedRef.current === "function") {
+      await onSavedRef.current();
     }
-    alert(
-      tAlerts?.updated ??
-        "The data has been updated"
-    );
+    if (!quiet) {
+      alert(alerts?.updated ?? "The data has been updated");
+    }
   };
 
   /**
-   * Create a new datasource (copy) with uploaded modified file; connects to current journal part.
+   * Create a fresh dataset owned by the caller: a snapshot of what is on
+   * screen, written to a file of its own, connected to the current journal
+   * part. Nothing is shared with the source — not its files, not its
+   * collaborators. A study dataset becomes an uploaded one (frozen rows).
    */
-  const saveAsCopy = async ({
-    copyTitle,
-    collaboratorsCanEdit = true,
-  }) => {
+  const saveAsCopy = async ({ copyTitle, shareWithTeam = false }) => {
+    const currentDataset = datasetRef.current;
+    const currentContent = contentRef.current;
+    const alerts = tAlertsRef.current;
+
     const curDate = new Date();
     const year = parseInt(curDate.getFullYear(), 10);
     const month = parseInt(curDate.getMonth(), 10) + 1;
     const day = parseInt(curDate.getDate(), 10);
     const token = nanoid();
 
+    const sourceOrigin = currentDataset?.dataOrigin;
+    const copyOrigin = sourceOrigin === "SIMULATED" ? "SIMULATED" : "UPLOADED";
+    const isStudyLike =
+      sourceOrigin === "STUDY" || sourceOrigin === "TEMPLATE";
+    // Study columns are grouped by task components, which a snapshot no
+    // longer has: keep them all as plain columns, user columns as they are.
+    const variables = isStudyLike
+      ? (currentContent?.modified?.variables || []).map((v) =>
+          v?.type === "user" ? v : { ...v, type: "general" },
+        )
+      : currentContent?.modified?.variables;
+
     const { res, metadata } = await postDataFile({
       year,
       month,
       day,
       content: {
         token,
-        variables: content?.modified?.variables,
-        settings: content?.modified?.settings,
-        data: content?.modified?.data,
+        variables,
+        settings: currentContent?.modified?.settings,
+        data: currentContent?.modified?.data,
       },
     });
 
     if (!res?.ok) {
       alert(
-        tAlerts?.error?.(res?.statusText) ??
-          `There was an error: ${res?.statusText}`
+        alerts?.error?.(res?.statusText) ??
+          `There was an error: ${res?.statusText}`,
       );
       return;
     }
 
-    const prevContent = dataset?.content || {};
-    const collaboratorIds = (dataset?.collaborators || [])
-      .map((c) => c?.id)
-      .filter(Boolean);
-
+    const address = { year, month, day, token };
     const createInput = {
       title: copyTitle,
-      dataOrigin: dataset?.dataOrigin,
-      settings: dataset?.settings ?? undefined,
-      collaboratorsCanEdit,
+      description: currentDataset?.description ?? undefined,
+      dataOrigin: copyOrigin,
+      settings: currentDataset?.settings ?? undefined,
+      // Private to its maker whatever study or board it sits in: the team
+      // rule is off and no collaborators are added (keystone Datasource).
+      sharedWithTeam: false,
+      // listed under "Me", not "Uploaded"
+      isCopy: true,
+      // Only the copy's own file: the reader takes uploaded.address, later
+      // saves take modified.address, and both point here.
       content: {
-        ...prevContent,
         isModified: true,
-        isTemplateModified: dataset?.dataOrigin === "TEMPLATE",
-        modified: {
-          address: { year, month, day, token },
-          metadata,
-        },
+        uploaded: { address },
+        modified: { address, metadata },
       },
-      ...(collaboratorIds.length > 0 && {
-        collaborators: {
-          connect: collaboratorIds.map((id) => ({ id })),
-        },
+      ...(projectIdRef.current && {
+        project: { connect: { id: projectIdRef.current } },
       }),
-      ...(currentVizPartId && {
-        journal: { connect: [{ id: currentVizPartId }] },
+      ...(studyIdRef.current && {
+        study: { connect: { id: studyIdRef.current } },
       }),
-      ...(projectId && { project: { connect: { id: projectId } } }),
-      ...(studyId && { study: { connect: { id: studyId } } }),
     };
 
     const { data: createData } = await createDatasource({
       variables: { data: createInput },
     });
     const newId = createData?.createDatasource?.id;
-    if (typeof onSaved === "function") {
-      await onSaved();
+    // Sharing with the team, if asked, puts the study's and board's people on
+    // the copy's collaborator list — the same list its author edits later.
+    if (newId && shareWithTeam) {
+      try {
+        const { data: candidatesData } = await client.query({
+          query: GET_DATASOURCE_COLLABORATOR_CANDIDATES,
+          variables: { id: newId },
+          fetchPolicy: "network-only",
+        });
+        const people = candidatesData?.datasourceCollaboratorCandidates || [];
+        if (people.length) {
+          await updateDatasource({
+            variables: {
+              id: newId,
+              data: {
+                collaborators: { connect: people.map((p) => ({ id: p.id })) },
+              },
+            },
+          });
+        }
+      } catch (err) {
+        // the copy exists and stays private; say so rather than fail silently
+        alert(
+          alerts?.shareError?.(err?.message) ??
+            `Your copy was made, but your team could not be added: ${err?.message || ""}`,
+        );
+      }
     }
-    if (newId && typeof onCopied === "function") {
-      await onCopied(newId);
+    if (typeof onSavedRef.current === "function") {
+      await onSavedRef.current();
+    }
+    if (newId && typeof onCopiedRef.current === "function") {
+      // The caller opens the copy and offers to add it to a journal.
+      await onCopiedRef.current(newId, copyTitle);
+      return;
     }
     alert(
-      tAlerts?.copySuccess ??
-        "We made a copy you own. You're now editing the copy."
+      alerts?.copySuccess ??
+        "We made a copy you own. You're now editing the copy.",
     );
   };
 
   const save = async () => {
-    if (writeMode === "readOnly") return;
-    if (writeMode === "copyOnWrite") return;
+    if (writeModeRef.current === "readOnly") return;
+    if (writeModeRef.current === "copyOnWrite") return;
     await saveInPlace();
   };
 
@@ -238,7 +353,6 @@ export function useDatasetSave({ dataset, content, onSaved }) {
     dataset,
     content,
     writeMode: "editable",
-    currentVizPartId: null,
     projectId: null,
     studyId: null,
     onSaved,

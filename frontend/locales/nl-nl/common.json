@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "E-mail",
 		"forgotPassword": "Wachtwoord vergeten?",
 		"login": "Login",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "Wachtwoord",
 		"requestReset": "Verzoek om reset",
+		"reset": "",
+		"resetTitle": "",
 		"username": "Gebruikersnaam"
 	},
 	"cancel": "Annuleren",
@@ -97,14 +101,56 @@
 		"science": "U mag mijn gegevens gebruiken voor wetenschappelijke en/of educatieve doeleinden"
 	},
 	"definitionForm": {
-		"fieldRequired": "",
+		"fieldRequired": "Dit veld is verplicht.",
+		"file": {
+			"current": "",
+			"download": "",
+			"downloadVideo": "Video downloaden",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "Blader door onze collectie studies, opdrachten en enquêtes, gemaakt door middelbare scholieren in het MindHive-programma en partnerwetenschappers. Neem deel aan studies of bekijk een voorbeeld van opdrachten en enquêtes.",
@@ -226,6 +272,14 @@
 		"title": "Taalinstellingen",
 		"updatePreferences": "Voorkeuren bijwerken"
 	},
+	"loading": "Laden...",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "Afbeelding uploaden",
+		"uploading": "Bezig met uploaden..."
+	},
 	"members": {
 		"typeUsername": "Typ gebruikersnaam"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "Taken en enquêtes",
 		"teachers": "Leraren"
 	},
+	"opportunities": {
+		"close": "Sluiten",
+		"columns": {
+			"actions": "Acties",
+			"name": "Naam",
+			"status": "Status",
+			"visibility": "Zichtbaarheid"
+		},
+		"delete": "Verwijderen",
+		"deleteConfirm": "",
+		"edit": "Bewerken",
+		"empty": "",
+		"loading": "Laden...",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "Paginering",
 		"next": "Volgende",
 		"of": "van {{pageCount}}",
 		"page": "Pagina",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "Ga door naar de volgende taak",
 		"thankYou": "Bedankt voor uw deelname aan deze taak!"
 	},
+	"remove": "Verwijderen",
 	"reviewed": {
 		"menuTitle": "Beoordeeld"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "Redden",
 	"searchMembers": {
@@ -386,6 +469,7 @@
 		"level": "Niveau",
 		"myTags": "Mijn tags",
 		"noParentTag": "Geen bovenliggende tag",
+		"save": "",
 		"searchPlaceholder": "Zoeken naar tags",
 		"secondLevel": "Tweede niveau",
 		"selectParentTag": "Selecteer bovenliggende tag",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "Je neemt deel als gast. Je openbare, leesbare ID is {{id}}",
 		"startNextTask": "Start de volgende taak"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

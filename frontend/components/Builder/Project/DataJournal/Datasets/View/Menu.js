@@ -5,17 +5,16 @@ import {
   useRef,
   useState,
 } from "react";
-import { Accordion, Icon } from "semantic-ui-react";
+import { Accordion } from "semantic-ui-react";
 import { saveAs } from "file-saver";
 import moment from "moment";
-import { jsonToCSV } from "react-papaparse";
+import csvWithPlainNumbers from "../../../../../../lib/csvWithPlainNumbers";
 import useTranslation from "next-translate/useTranslation";
 
-import InfoTooltip from "../../../../../DesignSystem/InfoTooltip";
-import Chips from "../../../../../DesignSystem/Chip";
+import Tooltip from "../../../../../DesignSystem/Tooltip";
+import Button from "../../../../../DesignSystem/Button";
 import AddColumnModal from "./Menu/AddColumnModal";
 import Variable from "./Menu/Variable";
-import { useDatasetSaveOrCopy } from "./Menu/UpdateDatasource";
 import DeleteConfirmModal from "../../Helpers/DeleteConfirmModal";
 import { getLastUpdatedDate } from "../../../../../../lib/dataJournalTimestamps";
 
@@ -103,21 +102,25 @@ function TaskAccordionItem({
               ) : null}
             </div>
           </div>
-          <Chips
-            label={isOpen ? collapseLabel : expandLabel}
-            selected={isOpen}
-            shape="square"
-            style={{ fontSize: "12px" }}
-            ariaLabel={chipAria}
-            leading={
-              isOpen ? (
-                <img src="/assets/icons/collapse.svg" alt="collapse" style={{opacity: 0.75, width: 16, height: 16}}/>
-              ) : (
-                <img src="/assets/icons/expand.svg" alt="expand" style={{opacity: 0.75, width: 16, height: 16}}/>
-              )
+          <Button
+            variant="text"
+            className="MH-Type-Label-Small"
+            aria-label={chipAria}
+            aria-expanded={isOpen}
+            tabIndex={-1}
+            style={{ height: 32, paddingLeft: 12, paddingRight: 12, gap: 4, color: "var(--mh-color-text-500)" }}
+            leadingIcon={
+              <img
+                src={isOpen ? "/assets/icons/collapse.svg" : "/assets/icons/expand.svg"}
+                alt=""
+                aria-hidden="true"
+                width={16}
+                height={16}
+              />
             }
-       
-          />
+          >
+            {isOpen ? collapseLabel : expandLabel}
+          </Button>
         </div>
       </Accordion.Title>
       <Accordion.Content active={isOpen}>
@@ -143,22 +146,23 @@ export default function Menu({
   dataset,
   data,
   variables,
-  settings,
   components,
   updateDataset,
   onVariableChange,
-  onSaved,
-  onCopied,
   writeMode,
-  currentVizPartId,
-  projectId,
-  studyId,
+  canCopy = false,
+  onRequestCopy,
+  copyModalOpen,
+  onCopyModalClose,
+  onConfirmCopy,
+  shareWithTeamOnCopy,
+  onShareWithTeamOnCopyChange,
+  copyTitle = "",
+  onCopyTitleChange,
+  saving,
 }) {
   const { t } = useTranslation("builder");
   const [isAddColumnOpen, setIsAddColumnOpen] = useState(false);
-  const [copyModalOpen, setCopyModalOpen] = useState(false);
-  const [collaboratorsCanEditOnCopy, setCollaboratorsCanEditOnCopy] =
-    useState(true);
   const [activeIndex, setActiveIndex] = useState([]);
   const [variableSearch, setVariableSearch] = useState("");
 
@@ -210,6 +214,17 @@ export default function Menu({
     (components || []).length > 0 &&
     tasksWithVariables.length > 0;
 
+  // Task columns with no task to group them under (a task since removed from
+  // the study, or a dataset that lost its task list) are still listed.
+  const ungroupedTaskVariables = useMemo(() => {
+    const testIds = new Set(
+      tasksWithVariables.map((task) => task?.testId).filter(Boolean),
+    );
+    return variables.filter(
+      (column) => column.type === "task" && !testIds.has(column.testId),
+    );
+  }, [variables, tasksWithVariables]);
+
   useEffect(() => {
     setActiveIndex(tasksWithVariables.map((_, index) => index));
   }, [dataset?.id, tasksWithVariables.length]);
@@ -248,66 +263,10 @@ export default function Menu({
         key={column.field || `${keyPrefix}-${index}`}
         column={column}
         onVariableChange={onVariableChange}
+        variables={variables}
         allowRename={canMutateStructure}
       />
     ));
-  };
-
-  const tAlerts = {
-    updated: t("dataJournal.datasetMenu.alerts.updated", {}, {
-      default: "The data has been updated",
-    }),
-    copySuccess: t("dataJournal.datasets.copyOnSave.successAlert", {}, {
-      default:
-        "We made a copy you own. You're now editing the copy.",
-    }),
-    error: (statusText) =>
-      t(
-        "dataJournal.datasetMenu.alerts.saveError",
-        { statusText: statusText || "" },
-        { default: "There was an error: {{statusText}}" },
-      ),
-  };
-
-  const { save, saveAsCopy, saving } = useDatasetSaveOrCopy({
-    dataset,
-    content: { modified: { data, variables, settings } },
-    writeMode,
-    currentVizPartId,
-    projectId,
-    studyId,
-    onSaved,
-    onCopied,
-    tAlerts,
-  });
-
-  const openCopyModal = () => {
-    setCollaboratorsCanEditOnCopy(dataset?.collaboratorsCanEdit !== false);
-    setCopyModalOpen(true);
-  };
-
-  const handleConfirmCopy = async () => {
-    const prefix = t("dataJournal.datasets.copyTitlePrefix", {}, {
-      default: "Copy of ",
-    });
-    const baseTitle =
-      dataset?.title ||
-      t("dataJournal.datasetMenu.header.untitledDataset", {}, {
-        default: "Untitled dataset",
-      });
-    await saveAsCopy({
-      copyTitle: `${prefix}${baseTitle}`,
-      collaboratorsCanEdit: collaboratorsCanEditOnCopy,
-    });
-    setCopyModalOpen(false);
-  };
-
-  const handleSaveClick = () => {
-    if (writeMode === "copyOnWrite") {
-      openCopyModal();
-      return;
-    }
-    save();
   };
 
   const handleClick = (e, titleProps) => {
@@ -356,7 +315,7 @@ export default function Menu({
         });
         return visibleRow;
       });
-      const csv = jsonToCSV({ fields: visibleColumns, data: visibleData });
+      const csv = csvWithPlainNumbers({ fields: visibleColumns, data: visibleData });
       const blob = new Blob([csv], {
         type: "text/csv",
       });
@@ -398,28 +357,12 @@ export default function Menu({
           .join(", ")
       : "";
 
-  const saveLabel =
-    writeMode === "copyOnWrite"
-      ? t("dataJournal.datasetMenu.actions.saveAsCopy", {}, {
-          default: "Save as copy…",
-        })
-      : t("dataJournal.datasetMenu.actions.save", {}, { default: "Save" });
-
-  const savingLabel =
-    writeMode === "copyOnWrite"
-      ? t("dataJournal.datasetMenu.actions.copying", {}, {
-          default: "Copying…",
-        })
-      : t("dataJournal.datasetMenu.actions.saving", {}, {
-          default: "Saving…",
-        });
-
   const readOnlyToolbarHint = t(
     "dataJournal.datasetMenu.readOnlyToolbarHint",
     {},
     {
       default:
-        "Open this journal from a workspace to edit or copy this dataset.",
+        "Sign in to make your own copy of this dataset and edit it.",
     },
   );
 
@@ -428,38 +371,67 @@ export default function Menu({
       <DeleteConfirmModal
         open={copyModalOpen}
         title=""
-        message={t("dataJournal.datasets.copyConfirm.message", {}, {
-          default:
-            "A new dataset you own will be created with your changes and linked to this journal. Journal collaborators can be given access below.",
-        })}
+        message={
+          t("dataJournal.datasets.copyConfirm.unattachedMessage", {}, {
+            default:
+              "A copy of this dataset, including any changes you made, will be created. It is yours alone unless you share it with your team below. Next, you can add it to a journal.",
+          })
+        }
         confirmLabel={t("dataJournal.datasets.copyConfirm.confirm", {}, {
           default: "Save copy",
         })}
         confirmPrimary
         loading={saving}
-        onClose={() => setCopyModalOpen(false)}
-        onConfirm={handleConfirmCopy}
+        onClose={onCopyModalClose}
+        onConfirm={onConfirmCopy}
         extraContent={
+          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <label
+            className="MH-Type-Label-Base"
+            style={{ display: "flex", flexDirection: "column", gap: 6 }}
+          >
+            <span>
+              {t("dataJournal.datasets.copyConfirm.nameLabel", {}, {
+                default: "Name of your copy",
+              })}
+            </span>
+            <input
+              className="MH-Type-Body-Base"
+              type="text"
+              value={copyTitle}
+              onChange={(e) => onCopyTitleChange?.(e.target.value)}
+              style={{
+                width: "100%",
+                padding: "8px 10px",
+                borderRadius: "6px",
+                border: "1px solid #cbd5e0",
+              }}
+            />
+          </label>
+          <label
+            className="MH-Type-Label-Base"
             style={{
               display: "flex",
               alignItems: "flex-start",
               gap: 8,
-              fontSize: 13,
               cursor: "pointer",
             }}
           >
             <input
               type="checkbox"
-              checked={collaboratorsCanEditOnCopy}
-              onChange={(e) => setCollaboratorsCanEditOnCopy(e.target.checked)}
+              checked={shareWithTeamOnCopy}
+              onChange={(e) =>
+                onShareWithTeamOnCopyChange(e.target.checked)
+              }
             />
             <span>
-              {t("dataJournal.datasets.sharing.allowEditingLabel", {}, {
-                default: "Allow journal collaborators to edit this copy",
+              {t("dataJournal.datasets.sharing.shareWithTeamOnCopyLabel", {}, {
+                default:
+                  "Add the people working on this study and board as collaborators",
               })}
             </span>
           </label>
+          </div>
         }
       />
 
@@ -474,21 +446,6 @@ export default function Menu({
         <h3 className="header-title" title={datasetTitle}>
           {datasetTitle}
         </h3>
-        {writeMode !== "readOnly" ? (
-          <button
-            type="button"
-            className="primaryAction saveAction"
-            onClick={handleSaveClick}
-            disabled={saving}
-          >
-            <img
-              src="/assets/icons/visualize/save.svg"
-              alt=""
-              aria-hidden="true"
-            />
-            <span>{saving ? savingLabel : saveLabel}</span>
-          </button>
-        ) : null}
         <div className="metaStrip">
           <span>{dataOriginLabel}</span>
           <span aria-hidden="true">·</span>
@@ -496,7 +453,7 @@ export default function Menu({
           {collabCount > 0 ? (
             <>
               <span aria-hidden="true">·</span>
-              <InfoTooltip content={sharedWithTooltip} position="topLeft" portal>
+              <Tooltip content={sharedWithTooltip} side="top">
                 <span style={{ cursor: "default" }}>
                   {t(
                     "dataJournal.datasetMenu.meta.sharedWithCount",
@@ -504,7 +461,7 @@ export default function Menu({
                     { default: "Shared: {{count}}" },
                   )}
                 </span>
-              </InfoTooltip>
+              </Tooltip>
             </>
           ) : null}
         </div>
@@ -529,7 +486,7 @@ export default function Menu({
             </span>
           </button>
         ) : (
-          <InfoTooltip content={readOnlyToolbarHint} position="topLeft" portal>
+          <Tooltip content={readOnlyToolbarHint} side="top">
             <span style={{ display: "inline-flex" }}>
               <button
                 type="button"
@@ -549,7 +506,7 @@ export default function Menu({
                 </span>
               </button>
             </span>
-          </InfoTooltip>
+          </Tooltip>
         )}
         <AddColumnModal
           open={isAddColumnOpen}
@@ -558,6 +515,19 @@ export default function Menu({
           variables={variables}
           updateDataset={updateDataset}
         />
+        {canCopy ? (
+          <button
+            type="button"
+            className="toolbarChip"
+            onClick={onRequestCopy}
+          >
+            <span>
+              {t("dataJournal.datasetMenu.actions.makeCopy", {}, {
+                default: "Make a copy",
+              })}
+            </span>
+          </button>
+        ) : null}
         <button
           type="button"
           className="toolbarChip"
@@ -666,6 +636,23 @@ export default function Menu({
               />
             ))}
           </Accordion>
+        </div>
+      ) : null}
+
+      {ungroupedTaskVariables.length > 0 ? (
+        <div className="variables-section">
+          <div className="section-header">
+            {showTaskAccordion
+              ? t("dataJournal.datasetMenu.sections.otherTaskVariables", {}, {
+                  default: "Other task variables",
+                })
+              : t("dataJournal.datasetMenu.sections.taskVariables", {}, {
+                  default: "Task Variables",
+                })}
+          </div>
+          <div className="variables">
+            {renderFilteredVariableRows(ungroupedTaskVariables, "task-var")}
+          </div>
         </div>
       ) : null}
 

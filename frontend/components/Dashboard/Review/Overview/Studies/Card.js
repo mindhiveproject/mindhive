@@ -5,8 +5,14 @@ export default function Card({ study }) {
   const { t } = useTranslation("builder");
   const imageURL = getStudyImageUrl(study);
 
+  // Supervised studies collect once submitted; self-managed ones once
+  // labelled so (lib/studyLifecycle.js).
+  const collecting =
+    study?.dataCollectionStatus === "SUBMITTED" ||
+    study?.status === "COLLECTING_DATA";
+
   let status;
-  switch (study?.status) {
+  switch (collecting ? "COLLECTING_DATA" : study?.status) {
     case "SUBMITTED_AS_PROPOSAL":
       status = t("review.proposalTag");
       break;
@@ -29,15 +35,14 @@ export default function Card({ study }) {
     return title.substr(0, lastSpaceIndex) + "...";
   };
 
-  // Count participants with at least one dataset in COLLECTING_DATA status
-  const activeParticipantsCount = [
-    ...(study?.participants || []),
-    ...(study?.guests || []),
-  ].filter((participant) =>
-    participant?.datasets?.some(
-      (dataset) => dataset?.studyStatus === "COLLECTING_DATA"
-    )
-  ).length;
+  // Real participants: people (accounts and guests) who finished at least one
+  // block while the study was collecting data and are not on its team. Counted on the server
+  // like the teacher dashboard (keystone/lib/classDashboard.js).
+  const activeParticipantsCount = study?.participation?.real || 0;
+  // Test participants (the study team, or anyone before collection started).
+  // The server sends this only to the class's teachers, teaching team and
+  // mentors (and admins); students never get it.
+  const testParticipantsCount = study?.participation?.test;
 
   const reviewCount = study?.reviews?.filter((r) => r?.stage === study?.status).length;
 
@@ -45,20 +50,24 @@ export default function Card({ study }) {
     <div className="card">
       <div className="headline">
         {study?.featured && <div className="p12">{t("review.featuredProject")}</div>}
-        {study?.status !== "COLLECTING_DATA" && (
+        {!collecting && (
           <div className="p12">
             {typeof reviewCount === "undefined" || reviewCount < 1
               ? t("review.reviewUnder")
               : t("review.reviewOverOne", { count: reviewCount })}
           </div>
         )}
-        {study?.status === "COLLECTING_DATA" && (
+        {collecting && (
           <div className="p12">
-            {activeParticipantsCount === 0
+            {study?.participationNotCounted
+              ? t("review.participantsNotCounted")
+              : activeParticipantsCount === 0
               ? t("review.participantUnder")
               : activeParticipantsCount === 1
               ? t("review.participantOverOne", { count: activeParticipantsCount })
               : t("review.participantOverOnePlural", { count: activeParticipantsCount })}
+            {typeof testParticipantsCount === "number" &&
+              ` · ${t("review.testParticipants", { count: testParticipantsCount })}`}
           </div>
         )}
       </div>
@@ -74,17 +83,17 @@ export default function Card({ study }) {
       </div>
       <div className="lowPanel">
         <div>
-          {study?.status === "COLLECTING_DATA" &&
+          {collecting &&
             study?.dataCollectionOpenForParticipation && (
               <div className="tag peerreview">{status}</div>
             )}
-          {study?.status === "COLLECTING_DATA" &&
+          {collecting &&
             !study?.dataCollectionOpenForParticipation && (
               <div className="tag closed">{t("review.closedForParticipation")}</div>
             )}
         </div>
         <div className="options">
-          {study?.status === "COLLECTING_DATA" &&
+          {collecting &&
             study?.dataCollectionOpenForParticipation && (
               <div className="option">
                 <img src="/assets/icons/review/participate.svg" />

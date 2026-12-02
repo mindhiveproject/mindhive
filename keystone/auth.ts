@@ -24,6 +24,17 @@ import { permissionsList } from "./schemas/fields";
 // see https://keystonejs.com/docs/apis/session for the session docs
 import { statelessSessions } from "@keystone-6/core/session";
 
+/** Enabled by default for backward compatibility when the setting is absent. */
+function classNotifiesTeachersOfStudentPasswordReset(
+  settings: unknown
+): boolean {
+  if (!settings || typeof settings !== "object") return true;
+  return (
+    (settings as Record<string, unknown>).notifyTeachersOfStudentPasswordReset !==
+    false
+  );
+}
+
 // Helper function to find teacher emails for a student
 async function findTeacherEmailsForStudent(
   studentEmail: string,
@@ -33,14 +44,15 @@ async function findTeacherEmailsForStudent(
   const normalizedEmail = studentEmail?.toLowerCase().trim();
   console.log(`[Password Reset] Checking student status for a user.`);
 
-  if (!context || !context.query) {
+  if (!context || !context.sudo) {
     console.log(`[Password Reset] WARNING: No context available. Cannot check student status.`);
     return [];
   }
 
   try {
-    // Find the student profile using context.query (for reading data)
-    const profile = await context.query.Profile.findOne({
+    // Find the student profile with sudo: the reset request is anonymous and
+    // teacher emails are not readable by anonymous callers.
+    const profile = await context.sudo().query.Profile.findOne({
       where: { email: normalizedEmail },
       query: `
         id
@@ -49,7 +61,12 @@ async function findTeacherEmailsForStudent(
         }
         studentIn {
           id
+          settings
           creator {
+            id
+            email
+          }
+          teachingTeam {
             id
             email
           }
@@ -83,14 +100,26 @@ async function findTeacherEmailsForStudent(
 
     console.log(`[Password Reset] Student is enrolled in ${profile.studentIn.length} class(es).`);
 
-    // Collect all unique teacher emails from the student's classes
+    // Collect unique teacher emails only from classes that still notify teachers
     const teacherEmails = new Set<string>();
     for (const classItem of profile.studentIn) {
+      if (!classNotifiesTeachersOfStudentPasswordReset(classItem.settings)) {
+        console.log(
+          `[Password Reset] Class ${classItem.id} has teacher password-reset emails disabled. Skipping.`
+        );
+        continue;
+      }
+
       if (classItem.creator?.email) {
         teacherEmails.add(classItem.creator.email);
         console.log(`[Password Reset] Found a teacher for class ${classItem.id}.`);
       } else {
         console.log(`[Password Reset] WARNING: Class ${classItem.id} has no creator email.`);
+      }
+      for (const member of classItem.teachingTeam || []) {
+        if (member?.email) {
+          teacherEmails.add(member.email);
+        }
       }
     }
 
@@ -175,7 +204,7 @@ const { withAuth } = createAuth({
 const sessionMaxAge = 60 * 60 * 24 * 30;
 
 // you can find out more at https://keystonejs.com/docs/apis/session#session-api
-const session = statelessSessions({
+const baseSession = statelessSessions({
   maxAge: sessionMaxAge,
   secret: sessionSecret!,
   // Issue #16: explicit cookie security flags.
@@ -191,5 +220,34 @@ const session = statelessSessions({
       ? process.env.SESSION_COOKIE_DOMAIN || ".mindhive.science"
       : undefined,
 });
+
+// Records when each account last signed in, for the two-year de-identification
+// rule, and clears any warning sent before it. Every sign-in starts a session
+// here: password sign-in, and Google sign-in, which ends in the same password
+// sign-in. Sessions last 30 days and are not renewed, so an active account
+// signs in at least monthly. A failed write is logged and never blocks the
+// sign-in.
+const session: typeof baseSession = {
+  ...baseSession,
+  async start(args) {
+    const token = await baseSession.start(args);
+    const data = args.data as { listKey?: string; itemId?: string } | undefined;
+    if (token && data?.listKey === "Profile" && data.itemId) {
+      try {
+        await args.context.prisma.profile.update({
+          where: { id: String(data.itemId) },
+          data: {
+            lastSignInAt: new Date(),
+            deidentificationWarnedAt: null,
+            deidentificationTeachersNotifiedAt: null,
+          },
+        });
+      } catch (error: any) {
+        console.error(`[lastSignInAt] sign-in not recorded: ${error?.message}`);
+      }
+    }
+    return token;
+  },
+};
 
 export { withAuth, session };

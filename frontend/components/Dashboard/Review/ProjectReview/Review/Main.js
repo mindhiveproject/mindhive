@@ -9,12 +9,13 @@ export default function QuestionsMain({
   reviewContent,
   status,
   handleItemChange,
+  hiddenTaskIds,
 }) {
   const { t } = useTranslation("builder");
   return (
     <div className="panelRight">
       <div className="reviewQuestions">
-        <h1>
+        <h1 style={{ marginBottom: "24px" }}>
           {status === "SUBMITTED_AS_PROPOSAL" || status === "PEER_REVIEW"
             ? t("reviewTabs.proposalFeedback")
             : t("reviewDetail.studyFeedback")}
@@ -35,6 +36,7 @@ export default function QuestionsMain({
               stage={status}
               item={item}
               handleItemChange={handleItemChange}
+              hiddenTaskIds={hiddenTaskIds}
               answer={
                 item?.responseType === "dualTextarea"
                   ? item?.answer || { subA: "", subB: "" }

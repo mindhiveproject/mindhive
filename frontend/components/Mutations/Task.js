@@ -1,4 +1,4 @@
-import gql from "graphql-tag";
+import gql from 'graphql-tag';
 
 // create new task
 export const CREATE_TASK = gql`
@@ -6,7 +6,10 @@ export const CREATE_TASK = gql`
     $title: String!
     $description: String
     $descriptionForParticipants: String
-    $templateId: ID
+    $runtimeType: TaskRuntimeTypeType
+    $templateRelation: TemplateRelateToOneForCreateInput
+    $visualRelation: VisualRelateToOneForCreateInput
+    $jsPsychExperimentRelation: JsPsychExperimentRelateToOneForCreateInput
     $taskType: TaskTaskTypeType
     $isExternal: Boolean
     $link: String
@@ -17,7 +20,10 @@ export const CREATE_TASK = gql`
   ) {
     createTask(
       data: {
-        template: { connect: { id: $templateId } }
+        runtimeType: $runtimeType
+        template: $templateRelation
+        visual: $visualRelation
+        jsPsychExperiment: $jsPsychExperimentRelation
         title: $title
         description: $description
         descriptionForParticipants: $descriptionForParticipants
@@ -108,6 +114,25 @@ export const UPDATE_TASK_I18N = gql`
       id
       title
       i18nContent
+    }
+  }
+`;
+
+// the signed-in user's own copy of a task, for a study block
+export const COPY_TASK_FOR_STUDY = gql`
+  mutation COPY_TASK_FOR_STUDY($id: ID!) {
+    copyTaskForStudy(id: $id) {
+      id
+      title
+    }
+  }
+`;
+
+// Removes one of the user's unused task copies ("My versions" in the builder).
+export const DELETE_TASK = gql`
+  mutation DELETE_TASK($id: ID!) {
+    deleteTask(where: { id: $id }) {
+      id
     }
   }
 `;

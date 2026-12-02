@@ -3,8 +3,10 @@ import { useEffect, useState } from "react";
 import { Message, Icon, Table } from "semantic-ui-react";
 import useTranslation from "next-translate/useTranslation";
 import { DATAFRAME_SAFETY_PYTHON } from "../_shared/pyodideDataframeSafety";
+import { JSON_SAFE_RESULT_PYTHON } from "../_shared/pyodideResultSafety";
+import DataNotice from "../_shared/DataNotice";
 import { selectorListForPyodide, selectorValueForPyodide } from "../../../Helpers/selectorValueForPyodide";
-import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask } from "../../../Helpers/pyodideWorkspaceRegistration";
+import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask, countSliceRows } from "../../../Helpers/pyodideWorkspaceRegistration";
 import useResolvedJournalSlice from "../../../Hooks/useResolvedJournalSlice";
 
 export default function Render({ code, pyodide, sectionId, content }) {
@@ -14,6 +16,7 @@ export default function Render({ code, pyodide, sectionId, content }) {
   const [isRunning, setIsRunning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
+  const [noRows, setNoRows] = useState(false);
   const summaryType = content?.type;
 
   const getStatisticsEmptyStateImageSrc = (type) => {
@@ -28,6 +31,7 @@ export default function Render({ code, pyodide, sectionId, content }) {
 
   useEffect(() => {
     async function executeSummary() {
+      setNoRows(false);
       if (
         !pyodide ||
         !code?.trim() ||
@@ -81,6 +85,14 @@ groupVariable = "${escapePy(groupVarResolved)}"
 dataType = "${escapePy(valueMode)}"
 `;
 
+      if (countSliceRows(slice) === 0) {
+        setResult(null);
+        setError(null);
+        setNoRows(true);
+        setIsRunning(false);
+        return;
+      }
+
       setIsRunning(true);
       setError(null);
       setResult(null);
@@ -96,6 +108,7 @@ import json
 import numpy as np
 import pandas as pd
 ${DATAFRAME_SAFETY_PYTHON}
+${JSON_SAFE_RESULT_PYTHON}
 
 def to_native(obj):
     if isinstance(obj, (np.bool_, np.integer, np.floating)):
@@ -130,7 +143,7 @@ ${
             "message": "Code did not produce a 'result' dictionary"
         })
 
-${funcName}()
+_mh_json_safe(${funcName}())
 `.trim();
 
         const returned = await enqueueJsWorkspaceTask(async () => {
@@ -176,6 +189,21 @@ ${funcName}()
         <Icon name="circle notched" loading />
         <Message.Content>Computing summary...</Message.Content>
       </Message>
+    );
+  }
+
+  if (noRows) {
+    return (
+      <DataNotice
+        message={t(
+          "dataJournal.dataNotice.noRows",
+          {},
+          {
+            default:
+              "This dataset has no rows to analyze. Check the dataset's filters, or wait until data has been collected.",
+          },
+        )}
+      />
     );
   }
 
@@ -225,7 +253,7 @@ ${funcName}()
             marginBottom: "1rem",
           }}
         >
-          <div style={{ fontWeight: 600, fontSize: "16px", textAlign: "left" }}>
+          <div className="MH-Type-Title-Base" style={{ textAlign: "left" }}>
             {t(
               "dataJournal.statistics.emptyState.title",
               {},
@@ -288,6 +316,31 @@ ${funcName}()
     );
   }
 
+  if (!result.columns?.length) {
+    return (
+      <DataNotice
+        message={t(
+          "dataJournal.dataNotice.summaryNoValues",
+          {},
+          {
+            default:
+              "None of the selected columns has values to summarize. Check that they contain numbers (for a quantitative summary) and that the dataset's filters keep some rows.",
+          },
+        )}
+      />
+    );
+  }
+
+  const needsTwoValuesHint = (
+    <span style={{ color: "#718096", fontSize: "0.9em", marginLeft: "0.4rem" }}>
+      {t(
+        "dataJournal.dataNotice.sdNeedsTwoValues",
+        {},
+        { default: "(needs at least 2 values)" },
+      )}
+    </span>
+  );
+
   // ── Success rendering: nice summary tables ────────────────────────────────
   return (
     <div
@@ -295,7 +348,6 @@ ${funcName}()
         padding: "1.5rem",
         maxWidth: "900px",
         margin: "0 auto",
-        fontFamily: "system-ui, sans-serif",
       }}
     >
       <h3
@@ -381,7 +433,10 @@ ${funcName}()
                     <Table.Cell collapsing style={{ fontWeight: "bold" }}>
                       Std. Dev.
                     </Table.Cell>
-                    <Table.Cell>{col.std?.toFixed(3) ?? "—"}</Table.Cell>
+                    <Table.Cell>
+                      {col.std?.toFixed(3) ?? "—"}
+                      {col.n_valid < 2 && needsTwoValuesHint}
+                    </Table.Cell>
                   </Table.Row>
                   <Table.Row>
                     <Table.Cell collapsing style={{ fontWeight: "bold" }}>
@@ -444,7 +499,10 @@ ${funcName}()
                     <Table.Cell>{g.group}</Table.Cell>
                     <Table.Cell>{g.n}</Table.Cell>
                     <Table.Cell>{g.mean?.toFixed(3) ?? "—"}</Table.Cell>
-                    <Table.Cell>{g.std?.toFixed(3) ?? "—"}</Table.Cell>
+                    <Table.Cell>
+                      {g.std?.toFixed(3) ?? "—"}
+                      {g.n < 2 && needsTwoValuesHint}
+                    </Table.Cell>
                   </Table.Row>
                 ))}
               </Table.Body>

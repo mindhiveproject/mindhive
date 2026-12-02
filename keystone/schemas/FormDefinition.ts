@@ -6,9 +6,9 @@ import {
   select,
   integer,
 } from "@keystone-6/core/fields";
-import { permissions, rules, isSignedIn } from "../access";
+import { rules, isSignedIn } from "../access";
 
-// The four consumer surfaces admin-defined forms drive today. Purely
+// The consumer surfaces admin-defined forms drive today. Purely
 // UX-facing: `surface` is a filter / grouping / picker aid in the admin
 // UI. The load-bearing identifier is still `key`, which the resolver
 // and validator use. When adding a fifth surface, extend this list AND
@@ -18,6 +18,8 @@ export const SURFACE_OPTIONS = [
   { label: "Organization profile", value: "profile_organization" },
   { label: "Opportunity", value: "opportunity" },
   { label: "Feedback (review)", value: "feedback" },
+  { label: "Student assessment", value: "student_assessment" },
+  { label: "Consent sections", value: "consent" },
 ] as const;
 
 const SURFACE_VALUES = new Set(SURFACE_OPTIONS.map((o) => o.value));
@@ -34,6 +36,9 @@ export function inferSurfaceFromKey(
   if (key === "profile_organization") return "profile_organization";
   if (key === "opportunity") return "opportunity";
   if (key.startsWith("review_")) return "feedback";
+  if (key.startsWith("student_assessment")) return "student_assessment";
+  // consent_adult / consent_parent / consent_minor
+  if (key.startsWith("consent_")) return "consent";
   return null;
 }
 
@@ -41,8 +46,8 @@ export function inferSurfaceFromKey(
 //
 // One row per (key, scope, version). Multiple versions can coexist; the
 // renderer always picks the most-specific *published* row at lookup
-// time (project_board > class_network > organization > global). Old
-// published versions remain readable as `archived` so historical
+// time (project_board > class > class_network > organization > global).
+// Old published versions remain readable as `archived` so historical
 // submissions can still be matched against the form they were filled
 // on if needed.
 export const FormDefinition = list({
@@ -51,12 +56,13 @@ export const FormDefinition = list({
       // Read is open — the renderer needs to load definitions for any
       // signed-in user filling out a form.
       query: () => true,
-      create: ({ session }) =>
-        !!session &&
-        (permissions.canManageUsers({ session }) ||
-          permissions.canManageForms({ session })),
+      // Signed-in create; item.create inspects scope + linked board/class.
+      create: isSignedIn,
       update: isSignedIn,
       delete: isSignedIn,
+    },
+    item: {
+      create: rules.formDefinitionCreate,
     },
     filter: {
       update: rules.formDefinitionMutate,
@@ -79,6 +85,7 @@ export const FormDefinition = list({
         { label: "Global", value: "global" },
         { label: "Organization", value: "organization" },
         { label: "Class Network", value: "class_network" },
+        { label: "Class", value: "class" },
         { label: "Project Board", value: "project_board" },
       ],
       defaultValue: "global",
@@ -86,6 +93,9 @@ export const FormDefinition = list({
     }),
     organization: relationship({ ref: "Organization" }),
     classNetwork: relationship({ ref: "ClassNetwork" }),
+    // Set when scope=class. Teacher-authored matching-round questionnaires
+    // scoped to a single class.
+    class: relationship({ ref: "Class.formDefinitions" }),
     // Set when scope=project_board. Used by templates + student boards
     // to have per-board custom review forms without polluting global.
     proposalBoard: relationship({ ref: "ProposalBoard" }),
@@ -113,6 +123,14 @@ export const FormDefinition = list({
     }),
     milestones: relationship({
       ref: "Milestone.formDefinition",
+      many: true,
+    }),
+    connectRounds: relationship({
+      ref: "ConnectRound.formDefinitions",
+      many: true,
+    }),
+  studentAssessmentRounds: relationship({
+      ref: "ConnectRound.studentAssessmentFormDefinition",
       many: true,
     }),
     createdBy: relationship({

@@ -92,7 +92,7 @@
 		"addStartingPoint": "Startpunt toevoegen",
 		"lockedMessage": "Deze studie is ingediend en kan niet worden bewerkt. Om wijzigingen aan te brengen, kunt u uw docent vragen de studie ongedaan te maken.",
 		"studyBuilderLocked": "Studiebouwer vergrendeld",
-		"undo": ""
+		"undo": "Ongedaan maken"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -130,6 +130,12 @@
 			"needsRevision": "Moet worden herzien",
 			"notStarted": "Niet gestart"
 		}
+	},
+	"cardBuilder": {
+		"milestones": "",
+		"milestonesNone": "",
+		"milestonesPlaceholder": "",
+		"milestonesText": ""
 	},
 	"cardNavigation": {
 		"back": "rug",
@@ -277,6 +283,7 @@
 				"create": "Gegevensset maken"
 			},
 			"dataSourceLabel": "Databron",
+			"errorUploadingFile": "Error uploading file:",
 			"errorCreatingDataset": "Fout bij het maken van de dataset:",
 			"errorLoadingStudy": "Fout bij het laden van gegevens: onderzoek",
 			"loadingDataSources": "Gegevensbronnen laden…",
@@ -365,9 +372,13 @@
 				"sharedWithCount": "Gedeeld: {{count}}"
 			},
 			"operations": {
+				"compute": "",
 				"computeNew": "Bereken een nieuwe variabele",
+				"copy": "",
 				"copyExisting": "Kopieer bestaande variabele",
+				"recode": "",
 				"recodeVariable": "Een variabele hercoderen",
+				"reverse": "",
 				"reverseScore": "Omgekeerde score"
 			},
 			"readOnlyToolbarHint": "Open dit logboek vanuit een werkruimte om deze dataset te bewerken of te kopiëren.",
@@ -403,6 +414,7 @@
 		},
 		"datasets": {
 			"addDataset": "Voeg dataset toe",
+			"cancel": "",
 			"copyConfirm": {
 				"confirm": "Kopie opslaan",
 				"message": "Er wordt een nieuwe dataset van u aangemaakt met uw wijzigingen, die aan dit tijdschrift wordt gekoppeld. U kunt kiezen of medewerkers de kopie mogen bewerken."
@@ -443,11 +455,13 @@
 			},
 			"originTooltip": "Hoe deze dataset is gemaakt.",
 			"renameDisabledNotOwner": "Alleen de maker van deze dataset kan deze hernoemen.",
+			"saveChanges": "",
+			"saving": "",
 			"scopes": {
 				"classNetwork": "Klassennetwerk",
 				"empty": {
 					"classNetwork": "Voor dit project of onderzoek zijn geen datasets uit het netwerk van je klas toegestaan.",
-					"me": "",
+					"me": "Er zijn nog geen datasets voor u beschikbaar.",
 					"myClass": "Er zijn nog geen datasets van je lessen beschikbaar.",
 					"public": "Geen openbare datasets gevonden.",
 					"sharedWithMe": "Er zijn geen datasets met u gedeeld.",
@@ -455,13 +469,13 @@
 				},
 				"intro": {
 					"classNetwork": "Datasets voor dit project of onderzoek zijn afkomstig uit de lessen in uw klassennetwerk.",
-					"me": "",
+					"me": "Alle datasets die je kunt zien: geüpload, met je gedeeld, afkomstig van je klas, het klasnetwerk of openbaar.",
 					"myClass": "Datasets die gekoppeld zijn aan studies of projecten in je lessen.",
 					"public": "Datasets afkomstig van openbare tijdschriftsjablonen.",
 					"sharedWithMe": "Datasets die anderen met je hebben gedeeld als samenwerkingspartner.",
 					"uploaded": "Datasets die u hebt geüpload."
 				},
-				"me": "",
+				"me": "Mij",
 				"myClass": "Mijn klas",
 				"public": "Openbaar",
 				"sharedWithMe": "Gedeeld met mij",
@@ -819,9 +833,11 @@
 			"addComponent": "Onderdeel",
 			"addComponentAria": "Voeg een component toe aan deze werkruimte.",
 			"addJournal": "Logboek",
+			"addJournalAria": "",
 			"addJournalScratch": "Maak een dagboek helemaal zelf.",
 			"addJournalTemplate": "Voeg een dagboeksjabloon toe",
 			"addWorkspace": "Werkruimte toevoegen",
+			"addWorkspaceAria": "",
 			"addWorkspaceDropdown": "Werkruimte",
 			"addWorkspaceError": "Fout bij het toevoegen van de werkruimte",
 			"addWorkspaceLoading": "Toevoegen...",
@@ -1137,6 +1153,10 @@
 			"working": "Werk in uitvoering"
 		}
 	},
+	"dataUpload": {
+		"chooseDataFile": "",
+		"useStudyData": ""
+	},
 	"dataUsage": {
 		"and": "En",
 		"educationLabel": "Ja, maar alleen voor educatieve en gemeenschapsprogramma's.",
@@ -1183,20 +1203,35 @@
 	"developA": "Ontwikkel een {{develop}}",
 	"developHeaderDescription": "Hier kunt u uw onderzoeken, taken en enquêtes maken, bewerken en beheren.",
 	"developNew": "Ontwikkel nieuwe",
+	"developNewMenu": {
+		"block": "",
+		"study": "",
+		"survey": "",
+		"task": "",
+		"visual": ""
+	},
 	"developProjects": {
 		"activeProjects": "Actieve projecten",
 		"allProjects": "Alle projecten",
 		"archivedProjects": "Gearchiveerde projecten",
 		"classFilterPlaceholder": "Selecteer klassen",
+		"empty": "",
 		"filterByClass": "Filteren op klasse",
 		"filterByStatus": "Filter op status",
 		"unnamedClass": "Klas"
 	},
+	"developSections": "",
 	"developStudies": {
 		"classFilterPlaceholder": "Selecteer klassen",
+		"empty": "",
 		"filterByClass": "Filteren op klasse",
 		"filterByStatus": "Filter op status",
 		"unnamedClass": "Klas"
+	},
+	"developTasks": {
+		"emptyBlock": "",
+		"emptySurvey": "",
+		"emptyTask": ""
 	},
 	"duplicateEditBlock": "Dupliceer en bewerk een bestaand MindHive-blok en de bijbehorende parameters.",
 	"duplicateEditSurvey": "Dupliceer en bewerk een bestaande MindHive-enquête en de bijbehorende parameters.",
@@ -1204,10 +1239,10 @@
 	"durationHelp": "Hoelang duurt het ongeveer voordat iemand {{taskType}} heeft voltooid?",
 	"engine": {
 		"copy": "KOPIËREN",
-		"cycleLinkPrevented": "",
-		"cycleLinkPreventedTitle": "",
+		"cycleLinkPrevented": "Deze verbinding zou een cirkelredenering zonder geldig einde creëren. Kies een andere route zodat het onderzoek kan worden afgerond.",
+		"cycleLinkPreventedTitle": "Circulatie niet toegestaan",
 		"save": "Redden",
-		"saveFailed": "",
+		"saveFailed": "De studie kon niet worden opgeslagen: {{message}}. Controleer uw verbinding en probeer het opnieuw.",
 		"studyLocked": "De studie is afgesloten"
 	},
 	"externalDataWarning": "De gegevens worden niet opgeslagen in de MH-database",
@@ -1285,9 +1320,48 @@
 		"status": "Status"
 	},
 	"inner": {
+		"addMilestoneToBoard": "",
+		"addMilestoneToBoardAria": "",
+		"addMilestoneToBoardFailed": "",
 		"addSection": "Sectie toevoegen",
+		"addingMilestoneToBoard": "",
+		"associateCardsFailed": "",
+		"associateCardsPlaceholder": "",
+		"associateCardsSaving": "",
+		"associateCardsUnsavedLeave": "",
+		"associateCardsUnsavedSwitch": "",
+		"cancel": "",
+		"close": "",
+		"deleteItems": "",
+		"deleteItemsConfirmBody": "",
+		"deleteItemsConfirmCardsOnlyNote": "",
+		"deleteItemsConfirmMixedBody": "",
+		"deleteItemsConfirmSectionsBody": "",
+		"deleteItemsConfirmTitle": "",
+		"deleteItemsFailed": "",
+		"deleteMilestones": "",
+		"deleteMilestonesBody": "",
+		"deleteMilestonesCustomNote": "",
+		"deleteMilestonesDefaultNote": "",
+		"editAddedMilestone": "",
+		"firstSectionTitle": "",
+		"linkCardsToAddedMilestone": "",
+		"linkMilestoneToCards": "",
+		"milestoneAddedToBoard": "",
+		"milestonesNotOnBoard": "",
 		"newSection": "Nieuwe sectie",
-		"sectionTitlePlaceholder": "Voer sectietitel in"
+		"removeItemsCardsHeading": "",
+		"removeItemsDelete": "",
+		"removeItemsDeleted": "",
+		"removeItemsMilestonesHeading": "",
+		"removeItemsMilestonesInSectionsNote": "",
+		"removeItemsRemovedFromBoard": "",
+		"removeMilestonesFromBoard": "",
+		"removeMilestonesFromBoardBody": "",
+		"save": "",
+		"sectionTitlePlaceholder": "Voer sectietitel in",
+		"selectItem": "",
+		"selectSection": ""
 	},
 	"interests": "Interesses",
 	"introductionVideo": "Introductievideo",
@@ -1309,6 +1383,8 @@
 		"comments": "Reacties",
 		"commentsPlaceholder": "Voeg hier uw commentaar toe...",
 		"expandOriginalEntry": "Uitvouwen om je oorspronkelijke invoer te bekijken",
+		"originalEntry": "Je oorspronkelijke invoer",
+		"previousEntries": "Je eerdere invoer",
 		"forTeacherAndCollaborators": "Alleen voor mijn docent en projectmedewerkers",
 		"instructions": "Instructies",
 		"lockedMessage": "De kaart wordt momenteel bewerkt door",
@@ -1338,7 +1414,7 @@
 	},
 	"menu": {
 		"addBlock": "Voeg een blok toe",
-		"settings": "",
+		"settings": "Instellingen",
 		"studyFlow": "Studiestroom",
 		"studySettings": "Studie-instellingen"
 	},
@@ -1360,6 +1436,7 @@
 	"myStudies": "Mijn studies",
 	"mySurveys": "Mijn enquêtes",
 	"myTasks": "Mijn taken",
+	"myVisuals": "",
 	"navigation": {
 		"back": "rug",
 		"cloneSavePrompt": "Wijzig de naam van de studie en klik op de knop 'Opslaan'.",
@@ -1376,31 +1453,35 @@
 	"newProject": {
 		"addCollaborators": "Medewerkers toevoegen",
 		"alreadyAssociatedTitle": "Er is al een project aan deze klasse gekoppeld",
-		"alreadyAssociatedTitleStudy": "",
+		"alreadyAssociatedTitleStudy": "Je hebt al een studie die bij deze cursus hoort.",
 		"alreadyAssociatedWarning": "Ga niet verder tenzij u weet wat u doet.",
-		"alreadyAssociatedWarningStudy": "",
+		"alreadyAssociatedWarningStudy": "Ga niet verder tenzij u weet wat u doet.",
 		"backToHome": "← Terug naar home",
 		"createProject": "Project maken",
-		"createStudy": "",
+		"createStudy": "Maak een studie aan",
 		"giveNameAlert": "Geef uw project een naam",
-		"giveNameAlertStudy": "",
+		"giveNameAlertStudy": "Geef je onderzoek een naam",
 		"goBackHome": "Ga terug naar huis",
 		"nameMessage": "Geef je project een naam. Dit is niet de titel van de studie, maar de naam die je aan je werkruimte wilt geven.",
-		"nameMessageStudy": "",
+		"nameMessageStudy": "Geef je studiekamer een naam. Zo wil je je werkplek noemen.",
 		"namePlaceholder": "De naam van mijn project is",
-		"namePlaceholderStudy": "",
+		"namePlaceholderStudy": "De naam van mijn onderzoek is",
 		"nameYourProject": "Geef uw project een naam",
-		"nameYourStudy": "",
+		"nameYourStudy": "Geef je onderzoek een naam.",
 		"noTemplatesSubtitle": "Om een ​​project te starten, heb je een projectbordsjabloon nodig. Het is mogelijk dat je docent geen projectbordsjabloon aan deze les heeft gekoppeld.",
 		"noTemplatesTitle": "Er zijn geen projectbordsjablonen in de klas",
+		"publicTemplateWarningBody": "",
+		"publicTemplateWarningTitle": "",
 		"selectClass": "Selecteer de klas",
-		"selectTemplate": "",
-		"selectTemplateAlert": "",
-		"selectTemplateHelp": "",
-		"templateClassLabel": "",
-		"templateOptionLabel": "",
+		"selectTemplate": "Selecteer Sjabloon",
+		"selectTemplateAlert": "Kies het voorstelsjabloon.",
+		"selectTemplateHelp": "Kies een sjabloon voor een projectbord dat je docent beschikbaar heeft gesteld om te kopiëren.",
+		"selectTemplateHelpPublic": "",
+		"templateClassLabel": "Klasse: {{className}}",
+		"templateOptionLabel": "{{templateName}} — {{className}}",
+		"templatePublicLabel": "",
 		"untitledProject": "Ongetiteld project",
-		"untitledStudy": ""
+		"untitledStudy": "Naamloze studie"
 	},
 	"notes": {
 		"noNotes": "Er zijn nog geen notities ingevoerd. Klik met de rechtermuisknop om notities toe te voegen."
@@ -1492,6 +1573,10 @@
 	},
 	"participate": "Deelnemen",
 	"participateAsGuest": "Deelnemen als gast",
+	"partSettings": {
+		"closeWithoutSaving": "",
+		"saveAndClose": ""
+	},
 	"pleaseLogin": "Log eerst in!",
 	"preview": {
 		"description": "Beschrijving",
@@ -1523,6 +1608,8 @@
 		"selectExistingStudy": "Selecteer bestaande studie",
 		"selectStudyFirst": "Selecteer eerst de studie",
 		"study": "Studie:",
+		"studyNotLinkedToClassBody": "",
+		"studyNotLinkedToClassTitle": "",
 		"typeDeleteAlert": "Typ DELETE om uw project te verwijderen",
 		"typeDeleteToConfirm": "Typ \"DELETE\" om te bevestigen"
 	},
@@ -1547,6 +1634,7 @@
 		"delete": "Verwijderen",
 		"editingClassProjectTemplateSubtitle": "Bepaal hoe je de wijzigingen van dit projectbord wilt doorvoeren in de kopieën van je leerlingen.",
 		"editingClassProjectTemplateTitle": "Sjabloon voor een bewerkingsproject",
+		"editTitle": "",
 		"expandCollapseTemplateBanner": "Vouw de sjabloonsectie uit of in.",
 		"makeTemplate": "Maak van dit projectbord een openbaar sjabloon",
 		"name": "Voorstelnaam",
@@ -1643,6 +1731,10 @@
 		"linkToProposal": "Link naar voorstel",
 		"selectCard": "Selecteer kaart"
 	},
+	"proposalTemplates": {
+		"create": "",
+		"myTemplates": ""
+	},
 	"resource": "Hulpbron",
 	"resources": "Bronnen",
 	"resourcesCards": {
@@ -1734,7 +1826,16 @@
 	},
 	"reviewProposal": {
 		"feedback": "Feedback",
-		"instruction": "Zodra u uw voorstel of onderzoek indient, verschijnen uw beoordelingen hier."
+		"instruction": "Zodra u uw voorstel of onderzoek indient, verschijnen uw beoordelingen hier.",
+		"needChecklist": "",
+		"needProjectBoard": "",
+		"step1": "",
+		"step2": "",
+		"submitProposal": "",
+		"submitProposalConfirm": "",
+		"submitStudyConfirm": "",
+		"submitStudyForFeedback": "",
+		"viewSubmission": ""
 	},
 	"reviewTabs": {
 		"howTab": "Hoe",
@@ -1886,14 +1987,19 @@
 	"section": {
 		"addCard": "Kaart toevoegen",
 		"addCardBtn": "[ Klik om een ​​kaart toe te voegen ]",
+		"addCardMenu": {
+			"ariaLabel": "",
+			"milestone": "",
+			"project": ""
+		},
 		"card": "kaart",
 		"cards": "kaarten",
 		"cardsCount": "{{count}} kaart{{count == 1 ? '' : 's'}}",
 		"createCardModal": {
 			"alreadyAddedLabel": "{{label}} (reeds toegevoegd)",
 			"alreadyAddedTooltip": "Dit controlepunt staat al op het bord.",
-			"buildFormSubtitle": "",
-			"buildFormTitle": "",
+			"buildFormSubtitle": "Dit is van toepassing op dit sjabloonbord. Voeg hieronder kaarten en velden toe en publiceer. Studentenklonen zullen de inhoud overnemen die je publiceert.",
+			"buildFormTitle": "Bouw het beoordelingsformulier: \"{{title}}\"",
 			"cancel": "Annuleren",
 			"categories": {
 				"action": "Actiekaart",
@@ -1912,10 +2018,11 @@
 				"selectSourcePlaceholder": "Selecteer een beoordelingsstap"
 			},
 			"customPreview": "Hiermee wordt een aangepaste beoordelingsstap met een eigen mijlpaallabel aangemaakt.",
+			"defaultFormReadOnly": "",
 			"editForm": "Formulier bewerken",
 			"editFormHint": "Het bewerken van formulieren is elders mogelijk.",
-			"finishBuilding": "",
-			"finishDraftConfirm": "",
+			"finishBuilding": "Finish",
+			"finishDraftConfirm": "Dit beoordelingsformulier is nog een concept. Studenten zullen het tijdens de beoordeling niet zien totdat u het publiceert. Toch afmaken?",
 			"formTemplate": {
 				"blank": "Leeg formulier",
 				"defaultLabel": "{{label}}",
@@ -1928,25 +2035,27 @@
 			},
 			"newCheckpoint": "+ Nieuwe actiekaart",
 			"noPreview": "Er is geen beoordelingsformulier gekoppeld aan dit kaarttype.",
+			"noStudyQuestionnaire": "",
+			"openingEditor": "",
 			"previewLabel": "Voorbeeld van het beoordelingsformulier",
 			"previewLoading": "Voorbeeld laden...",
 			"proposalPreview": "Voegt een standaard voorstelkaart toe met inhoudsvelden voor studenten.",
-			"publish": "",
-			"publishing": "",
+			"publish": "Publiceren…",
+			"publishing": "Uitgeverij…",
 			"publishModal": {
-				"body": "",
-				"cancel": "",
-				"changelogLabel": "",
-				"changelogPlaceholder": "",
-				"confirm": "",
-				"confirmBusy": "",
-				"errorHeading": "",
-				"siblingWarning": "",
-				"title": ""
+				"body": "De renderer zal deze versie onmiddellijk op scope {{scope}} gaan serveren.",
+				"cancel": "Annuleren",
+				"changelogLabel": "Wat is er veranderd? (optioneel)",
+				"changelogPlaceholder": "bijv. Veld voor IRB-nummer toegevoegd; projectomschrijvingkaart opnieuw geordend.",
+				"confirm": "Bevestig publicatie",
+				"confirmBusy": "Uitgeverij…",
+				"errorHeading": "Publicatie mislukt:",
+				"siblingWarning": "Let op: de momenteel actieve versie v{{version}} wordt automatisch gearchiveerd, zodat er per scope slechts één gepubliceerde versie actief blijft.",
+				"title": "Publiceren \"{{title}}\" v{{version}}?"
 			},
 			"scratchPreview": "Hiermee wordt een conceptbeoordelingsformulier aangemaakt met één lege kaart, gekoppeld aan deze stap. Publiceer het formulier in het beheerscherm voordat het ter beoordeling verschijnt.",
-			"statusDraft": "",
-			"statusPublished": "",
+			"statusDraft": "Voorlopige versie",
+			"statusPublished": "Gepubliceerd",
 			"steps": {
 				"cardType": "Kaarttype",
 				"checkpoint": "Controlepost",
@@ -1969,6 +2078,7 @@
 			}
 		},
 		"deleteSectionConfirm": "Weet u zeker dat u deze voorstelsectie wilt verwijderen? Alle kaarten in deze sectie worden ook verwijderd. Deze actie kan niet ongedaan worden gemaakt.",
+		"editTitle": "",
 		"enterNewTitle": "Voer een titel in",
 		"newCard": "Nieuwe kaart",
 		"newCardPlaceholder": "Voer een nieuwe kaarttitel in",
@@ -1976,8 +2086,8 @@
 		"sectionTitlePlaceholder": "Voer sectietitel in"
 	},
 	"selector": {
-		"addBlockAria": "",
-		"addFavoriteAria": "",
+		"addBlockAria": "Blok toevoegen",
+		"addFavoriteAria": "Toevoegen aan favorieten",
 		"basicBlocks": {
 			"description": "Wil je aangepaste instructies aan je deelnemers geven of een link en/of video in je studieprocedure insluiten? Selecteer en bewerk een basisblok.",
 			"title": "Basisblokken"
@@ -1987,9 +2097,9 @@
 			"myFavorite": "Mijn favoriet",
 			"ownedByMe": "In mijn bezit"
 		},
-		"infoAria": "",
-		"previewAria": "",
-		"removeFavoriteAria": "",
+		"infoAria": "Blokinformatie",
+		"previewAria": "Voorbeeldblok",
+		"removeFavoriteAria": "Verwijderen uit favorieten",
 		"searchPlaceholder": "🔍 Zoeken",
 		"studyDesign": {
 			"betweenSubjects": "Tussen-onderwerpen-ontwerp",
@@ -2000,8 +2110,8 @@
 		},
 		"surveys": {
 			"buildOwn": "Vind je geen tool om een ​​van je studieobjecten te meten? Bouw er dan zelf een met de Survey Builder en hulp van je docent:",
-			"buildOwnLine1": "",
-			"buildOwnLine2": "",
+			"buildOwnLine1": "Kunt u geen instrument vinden om een ​​van uw onderzoeksconstructen te meten?",
+			"buildOwnLine2": "Maak je eigen enquête met behulp van de enquêtebouwer en de hulp van de docent.",
 			"description": "Wilt u de houding, ervaringen of meningen van deelnemers meten via zelfrapportage? Kies uit deze database met gevalideerde enquêtes.",
 			"title": "Enquêtes"
 		},
@@ -2011,9 +2121,9 @@
 		},
 		"templates": {
 			"description": "Wil je niet helemaal opnieuw beginnen? Selecteer en bewerk een vooraf gemaakt onderzoeksontwerp met behulp van een van de sjablonen in deze database.",
-			"openStudyAria": "",
+			"openStudyAria": "Open studie",
 			"title": "Sjablonen",
-			"tryThisFlow": ""
+			"tryThisFlow": "Probeer deze workflow."
 		}
 	},
 	"selectWhichToClone": "Selecteer hieronder welke {{taskType}} u wilt klonen.",
@@ -2097,21 +2207,21 @@
 	"studyDescription": "Een studie is een onderzoeksproject met een onderzoeksvraag. Het kan bestaan ​​uit meerdere taken en/of enquêtes.",
 	"studyFlow": {
 		"empty": {
-			"description": "",
-			"title": ""
+			"description": "Voeg blokken toe aan het canvas en verbind ze met elkaar om te zien hoe deelnemers zich door je onderzoek bewegen.",
+			"title": "Er is nog geen studiestroom beschikbaar."
 		},
 		"noTasks": {
-			"description": "",
-			"title": ""
+			"description": "Koppel taken of enquêtes aan je studiestroom om ze hier te bekijken.",
+			"title": "Geen taken in deze workflow"
 		},
 		"preview": {
-			"branch": "",
-			"collapseAria": "",
-			"defaultPath": "",
-			"expandAria": "",
-			"legend": "",
-			"probabilityAria": "",
-			"taskCount": ""
+			"branch": "Vestiging: {{name}}",
+			"collapseAria": "Inklappad {{name}}",
+			"defaultPath": "Standaardpad",
+			"expandAria": "Pad uitbreiden {{name}}",
+			"legend": "Gesimuleerd met meer dan 100 deelnemersruns. De routes zijn gesorteerd op basis van hoe vaak ze voorkomen.",
+			"probabilityAria": "{{frequency}} procent van de gesimuleerde runs",
+			"taskCount": "{{count}} taken"
 		}
 	},
 	"studyManager": {
@@ -2154,6 +2264,9 @@
 	},
 	"submit": "Indienen",
 	"submitStudy": {
+		"goToStudyBuilder": "Naar de Studiebouwer",
+		"createStudyFirst": "Maak je studie aan voordat je die indient voor gegevensverzameling.",
+		"noStudyYet": "Je project heeft nog geen studie.",
 		"appearInFeedbackCenter": "Uw studie verschijnt in het Feedback Center.",
 		"completeAllRequired": "Vul alle vereiste kaarten in voordat u uw voorstel ter feedback indient.",
 		"dataCollection": "Gegevensverzameling",
@@ -2203,8 +2316,8 @@
 		"type": "Type",
 		"variableName": "Variabelenaam",
 		"variableNamePlaceholder": "bijv. antwoord_1 (gebruikt om het antwoord op te slaan)",
-		"variableNameStoredAs": "",
-		"variableNameStoredAsFallback": "",
+		"variableNameStoredAs": "Opgeslagen als: {{keys}}",
+		"variableNameStoredAsFallback": "Opgeslagen als: automatisch gegenereerd vanuit de header indien leeg gelaten.",
 		"vas": "Visuele schaal"
 	},
 	"surveyDescription": "In een enquête worden deelnemers vragen gesteld over zichzelf, over hoe ze zich gedragen en hoe ze zich voelen.",
@@ -2279,6 +2392,7 @@
 		"deactivate": "Deactiveren",
 		"description": "Voeg aangepaste beoordelingsstappen toe aan deze lessjabloon. Elke stap creëert een actiekaart die leerlingen gebruiken om werk in te dienen voor feedback.",
 		"hasActionCard": "gekoppelde actiekaart",
+		"platformDefault": "",
 		"stepDescription": "Beschrijving",
 		"stepTitle": "Staptitel",
 		"title": "Beoordelingsstappen"
@@ -2288,6 +2402,7 @@
 	"tiptap": {
 		"insertImageAria": "Afbeelding invoegen",
 		"insertImagePrompt": "Voer de URL van de afbeelding in:",
+		"linkPrompt": "",
 		"mediaCancelEdit": "Annuleren",
 		"mediaCanvaExportThumb": "Canva PDF-export",
 		"mediaDelete": "Verwijderen",
@@ -2328,7 +2443,33 @@
 		"mediaUploading": "Uploaden...",
 		"mediaUploadNew": "Nieuwe afbeelding uploaden",
 		"pasteImageNoMediaScope": "Het is hier niet mogelijk om afbeeldingen te plakken. Gebruik de afbeeldingsknop en voer een afbeeldings-URL in.",
-		"pasteImageUploadFailed": "Het uploaden van de afbeelding is mislukt. Controleer uw internetverbinding en probeer het opnieuw."
+		"pasteImageUploadFailed": "Het uploaden van de afbeelding is mislukt. Controleer uw internetverbinding en probeer het opnieuw.",
+		"toolbar": {
+			"insertLink": "",
+			"redo": "",
+			"tableAddColumnAfter": "",
+			"tableAddColumnBefore": "",
+			"tableAddRowAfter": "",
+			"tableAddRowBefore": "",
+			"tableDeleteColumn": "",
+			"tableDeleteRow": "",
+			"tableDeleteTable": "",
+			"tableInsert": "",
+			"tableMergeCells": "",
+			"tableOptions": "",
+			"tableSplitCell": "",
+			"tableToggleHeaderCell": "",
+			"tableToggleHeaderColumn": "",
+			"tableToggleHeaderRow": "",
+			"toggleBlockquote": "",
+			"toggleBold": "",
+			"toggleBulletList": "",
+			"toggleHeading1": "",
+			"toggleItalic": "",
+			"toggleNumberedList": "",
+			"toggleUnderline": "",
+			"undo": ""
+		}
 	},
 	"title": "Studie Builder",
 	"titleText": "Titel",
@@ -2353,38 +2494,38 @@
 		"addMore": "Voeg meer toe"
 	},
 	"version": {
-		"actionsFor": "",
-		"autoName": "",
-		"cancel": "",
-		"cannotDeleteCollectionVersion": "",
-		"cannotDeleteFavorite": "",
-		"cannotDeleteWithData": "",
-		"confirmChangeCollectionVersion": "",
+		"actionsFor": "Acties voor {{versionName}}",
+		"autoName": "Versie {{number}}",
+		"cancel": "Annuleren",
+		"cannotDeleteCollectionVersion": "Deze versie wordt gebruikt voor gegevensverzameling en kan niet worden verwijderd. Kies eerst een andere versie voor gegevensverzameling.",
+		"cannotDeleteFavorite": "Deze versie is gemarkeerd als belangrijk en kan niet worden verwijderd. Verwijder eerst het sterretje.",
+		"cannotDeleteWithData": "Deze versie kan niet worden verwijderd omdat er {{count}} verzamelde records naar verwijzen.",
+		"confirmChangeCollectionVersion": "De gegevensverzameling is al gestart. Als u de versie van de gegevensverzameling wijzigt, worden de vanaf nu verzamelde records met deze versie gelabeld. Doorgaan?",
 		"confirmDelete": "Weet u zeker dat u {{versionName}} wilt verwijderen?",
-		"confirmLoadUnsaved": "",
+		"confirmLoadUnsaved": "Je hebt niet-opgeslagen wijzigingen op het canvas. Deze worden vervangen door deze versie. Sla de studie eerst op als je de wijzigingen wilt behouden. Deze versie toch laden?",
 		"createdOn": "Gemaakt op",
-		"dataCollectionBadge": "",
-		"dataCollectionVersion": "",
+		"dataCollectionBadge": "Gegevensverzameling",
+		"dataCollectionVersion": "Gegevensverzamelingsversie",
 		"delete": "Verwijderen",
 		"description": "Beschrijving",
 		"enterVersionName": "Voer de versienaam in",
-		"headerNote": "",
-		"invalidDiagram": "",
+		"headerNote": "Elke keer dat u een gewijzigd onderzoeksontwerp opslaat, wordt dit hier als een versie bewaard.",
+		"invalidDiagram": "Het diagram van deze versie kon niet worden geladen.",
 		"load": "Laden",
-		"loadedNote": "",
-		"loading": "",
-		"markAsImportant": "",
-		"missingDiagram": "",
+		"loadedNote": "{{versionName}} staat op het canvas, maar is nog niet opgeslagen. Sla de studie op om deze te behouden.",
+		"loading": "Versies laden...",
+		"markAsImportant": "Markeer als belangrijk",
+		"missingDiagram": "Deze versie heeft geen opgeslagen diagram om te laden.",
 		"name": "Naam",
-		"noVersionSaved": "",
-		"onlyImportant": "",
-		"removeFromImportant": "",
-		"rename": "",
-		"renameVersion": "",
-		"save": "",
+		"noVersionSaved": "Er is nog geen versie opgeslagen. Sla de studie op om de eerste versie van uw ontwerp te bewaren.",
+		"onlyImportant": "Alleen belangrijk ({{count}})",
+		"removeFromImportant": "Verwijderen uit belangrijke versies",
+		"rename": "Hernoemen",
+		"renameVersion": "Hernoem versie",
+		"save": "Redden",
 		"title": "Studieversie",
-		"unknownVersion": "",
-		"useForDataCollection": ""
+		"unknownVersion": "Een versie die niet langer beschikbaar is.",
+		"useForDataCollection": "Gebruik voor gegevensverzameling"
 	},
 	"videoNotSupported": "Video wordt niet ondersteund",
 	"viewer": {
@@ -2414,5 +2555,21 @@
 		"visualAnalogueScale": "Visuele analoge schaal"
 	},
 	"visualize": "Visualiseren",
-	"whatWouldYouLikeToDevelop": "Wat wil je ontwikkelen?"
+	"visualsComingSoon": "",
+	"whatWouldYouLikeToDevelop": "Wat wil je ontwikkelen?",
+	"createFromJsPsych": "Create from a jsPsych experiment",
+	"createFromJsPsychDescription": "Upload a jsPsych experiment as a zip. MindHive provides jsPsych and its plugins.",
+	"jsPsych": {
+		"title": "Experiment title",
+		"description": "Experiment description",
+		"archive": "jsPsych experiment (zip)",
+		"refused": "This archive can't be used yet:",
+		"envelopeTitle": "What MindHive provides: jsPsych {{version}}",
+		"ruleEntry": "Put an index.html at the top of the zip; it is the page the task opens.",
+		"ruleNoBundle": "Don't include jsPsych or its plugins, or load them from a CDN: MindHive adds them. Use the globals, such as initJsPsych and jsPsychHtmlKeyboardResponse.",
+		"ruleParams": "Build and run your timeline inside MindHive.onInit(…) and read settings from MindHive.params. Declare them in an optional mindhive.json: { \"parameters\": [{ \"name\": \"trials\", \"type\": \"number\", \"value\": 20 }] }.",
+		"ruleAggregate": "Return an object from on_finish to save summary results.",
+		"pluginsAvailable": "{{count}} plugins available",
+		"pluginsExcluded": "Not available: plugins that need a camera, microphone or eye tracker"
+	}
 }

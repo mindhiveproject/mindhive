@@ -4,6 +4,7 @@ import useTranslation from "next-translate/useTranslation";
 import TermsConditions from "./TermsConditions";
 import GoogleSignup from "./GoogleSignup";
 import Turnstile from "../Turnstile";
+import Button from "../../DesignSystem/Button";
 
 export default function Form({
   role,
@@ -14,6 +15,7 @@ export default function Form({
   loading,
   error,
   classCode,
+  invitationCode,
   submitDisabled = false,
   turnstileRef,
   onTurnstileVerify,
@@ -24,7 +26,7 @@ export default function Form({
     <SignupForm>
       <StyledForm
         method="POST"
-        onSubmit={(e) => handleSubmit({ e, classCode })}
+        onSubmit={(e) => handleSubmit({ e, classCode, invitationCode })}
       >
         <DisplayError error={error} />
 
@@ -111,13 +113,24 @@ export default function Form({
             <Turnstile ref={turnstileRef} onVerify={onTurnstileVerify} />
 
             <div className="submitButton">
-              <button type="submit">{submitBtnName}</button>
+              <Button
+                type="submit"
+                variant="filled"
+                style={{ width: "100%" }}
+                disabled={loading || submitDisabled}
+              >
+                {submitBtnName}
+              </Button>
             </div>
           </div>
         </fieldset>
 
         {["scientist", "teacher"].includes(role) && (
-          <GoogleSignup role={role} classCode={classCode} />
+          <GoogleSignup
+            role={role}
+            classCode={classCode}
+            invitationCode={invitationCode}
+          />
         )}
 
         <TermsConditions btnName={`"Create account"`} />

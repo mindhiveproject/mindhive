@@ -4,205 +4,242 @@ import { useState, useEffect, useRef } from "react";
 import { useMutation } from "@apollo/client";
 import { Icon, Accordion } from "semantic-ui-react";
 import useTranslation from "next-translate/useTranslation";
-import ReactHtmlParser from "react-html-parser";
+import parseSafeHtml from "../../../../../../../lib/safeHtml";
 import TipTapEditor from "../../../../../../TipTap/Main";
 
-import { UPDATE_CARD_EDIT, UPDATE_CARD_CONTENT } from "../../../../../../Mutations/Proposal";
+import {
+  UPDATE_CARD_EDIT,
+  UPDATE_CARD_STUDENT_TASKS,
+} from "../../../../../../Mutations/Proposal";
 import { GET_CARD_CONTENT, PROPOSAL_QUERY } from "../../../../../../Queries/Proposal";
 import { getRegularCardVariant } from "../../../../../../Utils/cardVariants";
+import { useCardCollabSession } from "../../../../../../../lib/useCardCollabSession";
+import {
+  useCardHtmlAutosave,
+  CARD_TEXT_FIELDS,
+} from "../../../../../../../lib/useCardHtmlAutosave";
 import StatusChip from "./StatusChip";
-import InfoTooltip from "../../../../../../DesignSystem/InfoTooltip";
+import SaveIndicator from "../../SaveIndicator";
+import InfoPopover from "../../../../../../DesignSystem/InfoPopover";
+import StudentTaskPicker from "../../Card/StudentTaskPicker";
+import { mergeCardSettings } from "../../../../../../Utils/mergeCardSettings";
+import { getLocalizedField } from "../../../../../../../lib/i18nContent";
+import {
+  allowsStudentTaskSelection,
+  getTemplateLinkedTasks,
+  withStudentPicks,
+} from "../../../../../../../lib/studentTaskSelection";
 
-export default function Card({ card, cardId, user, submitStatuses = {}, proposalId, onUnsavedChange }) {
-  const { t } = useTranslation("builder");
-  const [content, setContent] = useState(card?.content || "");
-  const [revised, setRevised] = useState(
-    card?.revisedContent || card?.content || ""
-  );
-  const [comment, setComment] = useState(card?.comment || "");
-  const [hasContentChanged, setHasContentChanged] = useState(false);
-  const [saveStatus, setSaveStatus] = useState("idle"); // idle, loading, success
+// Close the card's collaboration connection after this long without activity.
+const IDLE_DISCONNECT_MS = 30000;
+// How recent `lastTimeEdited` must be for "Being edited by" to show.
+const EDITING_BADGE_WINDOW_MS = 90000;
+
+export default function Card({
+  card,
+  cardId,
+  user,
+  classId,
+  submitStatuses = {},
+  proposalId,
+  isActive = false,
+  onActivate,
+  onDeactivate,
+  onSaveStateChange,
+}) {
+  const { t, lang } = useTranslation("builder");
+  const [focusRequest, setFocusRequest] = useState(null); // { field, x, y } of the click that activated the card
+  const [peerNames, setPeerNames] = useState([]);
+  const [, setBadgeTick] = useState(0);
   const [originalActive, setOriginalActive] = useState(false); // For accordion state, default collapsed
   const [commentsActive, setCommentsActive] = useState(false); // For comments accordion state, default collapsed
-  const prevCardId = useRef(cardId); // Track previous cardId
-  // After save, skip syncing content/revised from card briefly so we don't overwrite with stale cache (card comes from PROPOSAL_QUERY)
-  const skipContentSyncUntilRef = useRef(0);
+
+  const containerRef = useRef(null);
+  const idleTimerRef = useRef(null);
 
   const isUsedLoggedIn = user;
 
-  // Report unsaved state to parent so List View can show leave confirmation when needed
-  useEffect(() => {
-    onUnsavedChange?.(hasContentChanged);
-    return () => onUnsavedChange?.(false);
-  }, [hasContentChanged, onUnsavedChange]);
+  const editableFields = {
+    content: !!isUsedLoggedIn && !card.isLocked,
+    revisedContent:
+      !!isUsedLoggedIn && card.isLocked && !!card.settings?.includeInReport,
+    comment: !!isUsedLoggedIn,
+  };
+  const canEditAnyField = CARD_TEXT_FIELDS.some((field) => editableFields[field]);
+
+  const session = useCardCollabSession({
+    documentName: cardId ? `proposalCard:${cardId}` : null,
+    active: isActive && canEditAnyField,
+  });
+  const collabProvider = session.status === "synced" ? session.provider : null;
+  // Editors stay read-only until we know whether Yjs or the HTML columns own them,
+  // so nothing typed in between can be dropped when the editors rebind.
+  const editorsReady = !!collabProvider || session.status === "unavailable";
+
+  const { values, saveState, handleFieldUpdate, flushSave, retry } =
+    useCardHtmlAutosave({
+      card,
+      cardId,
+      collabLive: !!collabProvider && session.connected,
+      bound: !!collabProvider,
+    });
+
+  const collaborationUser = {
+    id: user?.id || null,
+    name:
+      user?.username ||
+      [user?.firstName, user?.lastName].filter(Boolean).join(" ") ||
+      "Editor",
+  };
 
   const refetchQueries = [
     { query: GET_CARD_CONTENT, variables: { id: cardId } },
     ...(proposalId ? [{ query: PROPOSAL_QUERY, variables: { id: proposalId } }] : []),
   ];
 
-  const [updateCard, { loading }] = useMutation(UPDATE_CARD_EDIT, {
+  const [updateCardStatus, { loading: statusLoading }] = useMutation(UPDATE_CARD_EDIT, {
     refetchQueries,
   });
+  const [updateStudentTasks] = useMutation(UPDATE_CARD_STUDENT_TASKS);
 
-  const [updateCardStatus, { loading: statusLoading }] = useMutation(UPDATE_CARD_CONTENT, {
-    refetchQueries,
-  });
-
-  // Permission check: can edit if card is not locked
-  // Exception: Cards with multiple review steps can be edited until project report is submitted
+  // Status can be changed until the card is locked. Cards used in several review
+  // steps stay editable until the project report is submitted.
   const hasMultipleReviewSteps = card?.settings?.includeInReviewSteps?.length > 1;
   const isProjectReportSubmitted = submitStatuses?.ACTION_PROJECT_REPORT === "SUBMITTED";
-  const canEditStatus = isUsedLoggedIn && (
-    true || 
-    // !card.isLocked || 
-    (hasMultipleReviewSteps && !isProjectReportSubmitted)
+  const canEditStatus =
+    !!isUsedLoggedIn &&
+    (!card.isLocked || (hasMultipleReviewSteps && !isProjectReportSubmitted));
+
+  useEffect(() => {
+    onSaveStateChange?.({
+      pending: saveState === "pending" || saveState === "saving" || saveState === "error",
+      failed: saveState === "error",
+    });
+  }, [saveState, onSaveStateChange]);
+
+  // ── Connection lifecycle ───────────────────────────────────────────────────
+
+  const latestRef = useRef({});
+  latestRef.current = { flushSave, onDeactivate, onSaveStateChange };
+
+  const checkIdle = () => {
+    if (containerRef.current?.contains(document.activeElement)) {
+      idleTimerRef.current = setTimeout(checkIdle, IDLE_DISCONNECT_MS);
+      return;
+    }
+    latestRef.current.flushSave();
+    latestRef.current.onDeactivate?.();
+  };
+
+  const touchActivity = () => {
+    clearTimeout(idleTimerRef.current);
+    idleTimerRef.current = setTimeout(checkIdle, IDLE_DISCONNECT_MS);
+  };
+
+  // Only reaching for an editor connects the card; anything else just keeps
+  // an open connection alive.
+  const handleActivity = (event) => {
+    if (!canEditAnyField) return;
+    touchActivity();
+    if (isActive) return;
+    const fieldEl = event.target?.closest?.("[data-collab-field]");
+    const field = fieldEl?.dataset.collabField;
+    if (!field || !editableFields[field]) return;
+    setFocusRequest({ field, x: event.clientX, y: event.clientY });
+    onActivate?.();
+  };
+
+  // The request is consumed once the editors have rebound and become editable.
+  useEffect(() => {
+    if (!editorsReady || !focusRequest) return undefined;
+    const timer = setTimeout(() => setFocusRequest(null), 500);
+    return () => clearTimeout(timer);
+  }, [editorsReady, focusRequest]);
+
+  // Evicted by another card, or idle: save before the connection closes.
+  useEffect(() => {
+    if (!isActive) {
+      clearTimeout(idleTimerRef.current);
+      flushSave();
+    }
+  }, [isActive, flushSave]);
+
+  // The autosave hook flushes on unmount; release the connection slot too.
+  useEffect(
+    () => () => {
+      clearTimeout(idleTimerRef.current);
+      latestRef.current.onDeactivate?.();
+      latestRef.current.onSaveStateChange?.(null);
+    },
+    []
   );
 
-useEffect(() => {
-    // Sync content and comment only when cardId changes or on initial mount
-    if (prevCardId.current !== cardId) {
-      setContent(card?.content || "");
-      setRevised(card?.revisedContent || card?.content || "");
-      setComment(card?.comment || "");
-      setHasContentChanged(false);
-      setSaveStatus("idle");
-      prevCardId.current = cardId;
-    } else {
-      // Sync when card prop updates, but only if we haven't made local changes
-      // This handles both external updates and refetches after save
-      const skipContentSync = Date.now() < skipContentSyncUntilRef.current;
-      if (!hasContentChanged) {
-        // Only sync comment if it changes
-        if (card?.comment !== comment) {
-          setComment(card?.comment || "");
-        }
-        // Skip syncing content/revised briefly after save so we don't overwrite with stale card (parent gets card from PROPOSAL_QUERY; refetch may not have updated yet)
-        if (!skipContentSync) {
-          // Sync content for unlocked cards if it changes
-          if (!card.isLocked && card?.content !== content) {
-            setContent(card?.content || "");
-          }
-          // Sync revised content for locked cards if it changes
-          if (card.isLocked && card?.revisedContent !== undefined && card?.revisedContent !== null && revised !== card.revisedContent) {
-            setRevised(card.revisedContent);
-          }
-        }
-      } else {
-        // Even if we have local changes, sync comment if it changed externally
-        // (comments can be updated independently)
-        if (card?.comment !== comment && card?.comment !== undefined) {
-          setComment(card?.comment || "");
-        }
-      }
+  // ── Who else is editing ────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const awareness = collabProvider?.awareness;
+    if (!awareness) {
+      setPeerNames([]);
+      return undefined;
     }
-  }, [card, cardId, saveStatus]);
-
-  const saveChanges = async () => {
-    if (!hasContentChanged || loading) return;
-
-    setSaveStatus("loading");
-    try {
-      const input = { comment };
-      if (isUsedLoggedIn && card.settings?.includeInReport) {
-        input.revisedContent = revised;
-      }
-      if (!card.isLocked) {
-        input.content = content;
-      }
-      await updateCard({
-        variables: {
-          id: cardId,
-          input,
-        },
+    const update = () => {
+      const names = new Set();
+      awareness.getStates().forEach((state, clientId) => {
+        const name = state?.user?.name;
+        if (clientId !== awareness.clientID && name && name !== collaborationUser.name) {
+          names.add(name);
+        }
       });
-      setHasContentChanged(false);
-      // Prevent useEffect from syncing content/revised from card for 3s so we don't overwrite with stale cache before PROPOSAL_QUERY refetch lands
-      skipContentSyncUntilRef.current = Date.now() + 3000;
-      setSaveStatus("success");
-      setTimeout(() => setSaveStatus("idle"), 2000);
-    } catch (error) {
-      console.error("Failed to save changes:", error);
-      setSaveStatus("idle");
-    }
-  };
-
-  // Helper function to build specialButton config for TipTap toolbar
-  const getSaveButtonConfig = (isRevised = false) => {
-    if (!isUsedLoggedIn) return null;
-    
-    // For revised content button - only show when card is locked and includeInReport is true
-    if (isRevised && (!card.isLocked || !card.settings?.includeInReport)) {
-      return null;
-    }
-    
-    // For regular content button - only show when card is not locked
-    if (!isRevised && card.isLocked) {
-      return null;
-    }
-
-    const getLabel = () => {
-      if (saveStatus === "success") {
-        return "Saved";
-      }
-      if (loading) {
-        return "Saving...";
-      }
-      return isRevised ? "Save Revised" : "Save";
+      setPeerNames([...names]);
     };
+    update();
+    awareness.on("change", update);
+    return () => awareness.off("change", update);
+  }, [collabProvider, collaborationUser.name]);
 
-    const getIcon = () => {
-      return saveStatus === "success" ? "check" : undefined;
-    };
+  // Between connections, fall back to the last edit the server recorded.
+  const lastEditor = card?.isEditedBy?.username;
+  const lastEditedAt = card?.lastTimeEdited ? new Date(card.lastTimeEdited).getTime() : 0;
+  const recentEditRemainingMs = lastEditedAt + EDITING_BADGE_WINDOW_MS - Date.now();
+  const recentEditByOther =
+    !!lastEditor && lastEditor !== user?.username && recentEditRemainingMs > 0;
 
-    return {
-      label: getLabel(),
-      icon: getIcon(),
-      onClick: (editor, event) => {
-        // Wrap saveChanges to match specialButton onClick signature
-        saveChanges();
-      },
-      disabled: loading || !hasContentChanged,
-      loading: loading,
-      positive: saveStatus === "success",
-      primary: saveStatus !== "success",
-      color: saveStatus === "success" ? "#1C8F36" : "#274E5B",
-      colorBackground: saveStatus === "success" ? "#E8F7EC" : "#f0f5f5",
-    };
-  };
+  // Re-render when the badge should expire, even if no new data arrives.
+  useEffect(() => {
+    if (!recentEditByOther) return undefined;
+    const timer = setTimeout(() => setBadgeTick((tick) => tick + 1), recentEditRemainingMs + 100);
+    return () => clearTimeout(timer);
+  }, [recentEditByOther, lastEditedAt]);
 
-  // Helper function to build save button config for comment editor
-  const getCommentSaveButtonConfig = () => {
-    if (!isUsedLoggedIn) return null;
+  let otherEditors = [];
+  if (collabProvider) otherEditors = peerNames;
+  else if (recentEditByOther) otherEditors = [lastEditor];
 
-    const getLabel = () => {
-      if (saveStatus === "success") {
-        return "Saved";
-      }
-      if (loading) {
-        return "Saving...";
-      }
-      return "Save";
-    };
+  const editorProps = (field) => ({
+    content: values[field],
+    onUpdate: (html, meta) => handleFieldUpdate(field, html, meta),
+    isEditable: editableFields[field] && editorsReady,
+    collaboration: collabProvider ? { provider: collabProvider, field } : null,
+    collaborationUser,
+    focusRequest: focusRequest?.field === field ? focusRequest : null,
+    toolbarVisible: true,
+  });
 
-    const getIcon = () => {
-      return saveStatus === "success" ? "check" : undefined;
-    };
+  // Until the card is connected, its editors are read-only; let keyboard users
+  // reach them so focusing one connects the card.
+  const editorWrapperProps = (field) => ({
+    "data-collab-field": field,
+    tabIndex: editableFields[field] && !editorsReady ? 0 : undefined,
+  });
 
-    return {
-      label: getLabel(),
-      icon: getIcon(),
-      onClick: (editor, event) => {
-        // Wrap saveChanges to match specialButton onClick signature
-        saveChanges();
-      },
-      disabled: loading || !hasContentChanged,
-      loading: loading,
-      positive: saveStatus === "success",
-      primary: saveStatus !== "success",
-      color: saveStatus === "success" ? "#1C8F36" : "#274E5B",
-      colorBackground: saveStatus === "success" ? "#E8F7EC" : "#f0f5f5",
-    };
+  const mediaLibraryProps = {
+    mediaLibraryId: proposalId,
+    mediaLibrarySource: {
+      sourceType: "projectCard",
+      sourceId: cardId ?? null,
+      createdWith: "upload",
+    },
+    mediaDisplayedInProposalCardId: cardId ?? null,
   };
 
   // Get card variant based on settings and statuses (same mechanism as Builder/Card.js)
@@ -245,20 +282,54 @@ useEffect(() => {
   const handleStatusChange = async (newStatus) => {
     if (!canEditStatus || statusLoading) return;
     try {
+      // Only settings: the list view doesn't load the card's relations, so
+      // sending them would clear the card's tasks, resources and studies.
       await updateCardStatus({
         variables: {
           id: cardId,
-          settings: { ...card.settings, status: newStatus },
-          // Include existing relationships to satisfy mutation requirements
-          assignedTo: card?.assignedTo?.map((profile) => ({ id: profile?.id })) || [],
-          resources: card?.resources?.map((resource) => ({ id: resource?.id })) || [],
-          assignments: card?.assignments?.map((assignment) => ({ id: assignment?.id })) || [],
-          tasks: card?.tasks?.map((task) => ({ id: task?.id })) || [],
-          studies: card?.studies?.map((study) => ({ id: study?.id })) || [],
+          input: {
+            settings: mergeCardSettings(card.settings, { status: newStatus }),
+          },
         },
       });
     } catch (error) {
       console.error("Failed to update card status:", error);
+    }
+  };
+
+  // Student-picked tasks & surveys, same as on the board's card.
+  const showStudentTaskPicker = allowsStudentTaskSelection(card);
+  const linkedTasks = getTemplateLinkedTasks(card);
+  const handleStudentTasksChange = async (picks) => {
+    const { tasks, settings } = withStudentPicks(card, picks);
+    const mergedSettings = mergeCardSettings(card.settings, settings);
+    try {
+      await updateStudentTasks({
+        variables: {
+          id: cardId,
+          input: {
+            tasks: { set: tasks.map((task) => ({ id: task.id })) },
+            settings: mergedSettings,
+          },
+        },
+        optimisticResponse: {
+          updateProposalCard: {
+            __typename: "ProposalCard",
+            id: cardId,
+            settings: mergedSettings,
+            tasks: tasks.map((task) => ({
+              __typename: "Task",
+              id: task.id,
+              title: task.title ?? null,
+              slug: task.slug ?? null,
+              i18nContent: task.i18nContent ?? null,
+              taskType: task.taskType ?? null,
+            })),
+          },
+        },
+      });
+    } catch (error) {
+      console.error("Failed to update card tasks:", error);
     }
   };
 
@@ -267,11 +338,15 @@ useEffect(() => {
     if (card.isLocked) {
       return card?.revisedContent || card?.content || "";
     }
-    return content || "";
+    return values.content || "";
   };
 
   return (
     <div
+      ref={containerRef}
+      onPointerDownCapture={handleActivity}
+      onFocusCapture={handleActivity}
+      onKeyDownCapture={canEditAnyField ? touchActivity : undefined}
       style={{
         backgroundColor: "#ffffff",
         borderRadius: "12px",
@@ -343,23 +418,15 @@ useEffect(() => {
             }}
           >
             <div
+              className="MH-Type-Title-Base"
               style={{
-                fontFamily: "Inter, sans-serif",
-                fontWeight: 600,
-                fontSize: "16px",
-                lineHeight: "24px",
-                letterSpacing: "0.15px",
                 color: "#000000",
               }}
             >
               {card?.section?.title && (
                 <span
+                  className="MH-Type-Body-Base"
                   style={{
-                    fontFamily: "Inter, sans-serif",
-                    fontWeight: 400,
-                    fontSize: "12px",
-                    lineHeight: "16px",
-                    letterSpacing: "0.1px",
                     color: "#626262",
                     marginBottom: "2px",
                     display: "block",
@@ -370,16 +437,43 @@ useEffect(() => {
               )}
               {card?.title || ""}
             </div>
+            {otherEditors.length > 0 && (
+              <span
+                className="MH-Type-Label-Base"
+                style={{
+                  marginTop: "6px",
+                  padding: "2px 8px",
+                  borderRadius: "8px",
+                  backgroundColor: "#FDF2D0",
+                  color: "#171717",
+                }}
+              >
+                {t(
+                  "proposalPDF.autosave.beingEditedBy",
+                  { names: otherEditors.join(", ") },
+                  { default: "Being edited by {{names}}" }
+                )}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* Right side - Status Chip */}
-        <StatusChip
-          value={statusText}
-          onStatusChange={handleStatusChange}
-          canEdit={canEditStatus}
-          loading={statusLoading}
-        />
+        {/* Right side - Save indicator and Status Chip */}
+        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          {canEditAnyField && (
+            <SaveIndicator
+              saveState={saveState}
+              connecting={session.status === "connecting"}
+              onRetry={retry}
+            />
+          )}
+          <StatusChip
+            value={statusText}
+            onStatusChange={handleStatusChange}
+            canEdit={canEditStatus}
+            loading={statusLoading}
+          />
+        </div>
       </div>
 
       {/* Card Content - Submission */}
@@ -403,9 +497,10 @@ useEffect(() => {
           {card.isLocked ? (
             <>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
-                <h2 style={{ margin: 0 }}>{t("mainCard.originalSubmission", "Original Submission")}</h2>
-                <InfoTooltip
+                <h2 className="MH-Type-Title-Base" style={{ margin: 0 }}>{t("mainCard.originalSubmission", "Original Submission")}</h2>
+                <InfoPopover
                   content={t("mainCard.originalSubmissionTooltip", "This is the content you originaly submitted to the Feedback Center. We copied it bellow for you to make edits and conserved a 'Revised content'.")}
+                  ariaLabel={t("mainCard.originalSubmission", "Original Submission")}
                 />
               </div>
               <Accordion styled={card.isLocked ? false : true} fluid style={{ border: "none" }}>
@@ -417,33 +512,22 @@ useEffect(() => {
                   {t("mainCard.seeOriginalSubmission", "Click to see your original submission")}
                 </Accordion.Title>
                 <Accordion.Content active={originalActive}>
-                  <div>{ReactHtmlParser(card?.content || "")}</div>
+                  <div>{parseSafeHtml(card?.content || "")}</div>
                 </Accordion.Content>
               </Accordion>
               {card.settings?.includeInReport && (
                 <div style={{ marginTop: "24px" }}>
-                  <h2>{t("mainCard.revisedContent", "Revised Content")}</h2>
+                  <h2 className="MH-Type-Title-Base" style={{ margin: 0 }}>{t("mainCard.revisedContent", "Revised Content")}</h2>
                   {/* <h2>{t("mainCard.newSubmission", "New Submission")}</h2> */}
                   {isUsedLoggedIn ? (
+                    <div {...editorWrapperProps("revisedContent")}>
                       <TipTapEditor
-                        content={revised}
-                        onUpdate={(newRevised) => {
-                          setRevised(newRevised);
-                          setHasContentChanged(
-                            newRevised !== (card?.revisedContent || card?.content) ||
-                              content !== card?.content ||
-                              comment !== card?.comment
-                          );
-                          setSaveStatus("idle");
-                        }}
-                        isEditable={
-                          isUsedLoggedIn && card.settings?.includeInReport
-                        }
-                        toolbarVisible={true}
-                        specialButton={getSaveButtonConfig(true)}
+                        {...editorProps("revisedContent")}
+                        {...mediaLibraryProps}
                       />
+                    </div>
                   ) : (
-                    <div>{ReactHtmlParser(getCardContent())}</div>
+                    <div>{parseSafeHtml(getCardContent())}</div>
                   )}
                 </div>
               )}
@@ -451,25 +535,41 @@ useEffect(() => {
           ) : (
             <>
               {isUsedLoggedIn ? (
+                <div {...editorWrapperProps("content")}>
                   <TipTapEditor
-                    content={content}
-                    onUpdate={(newContent) => {
-                      setContent(newContent);
-                      setHasContentChanged(
-                        newContent !== card?.content ||
-                          revised !== (card?.revisedContent || card?.content) ||
-                          comment !== card?.comment
-                      );
-                      setSaveStatus("idle");
-                    }}
-                    isEditable={!card.isLocked}
-                    toolbarVisible={true}
-                    specialButton={getSaveButtonConfig(false)}
+                    {...editorProps("content")}
+                    {...mediaLibraryProps}
                   />
+                </div>
               ) : (
-                <div>{ReactHtmlParser(getCardContent())}</div>
+                <div>{parseSafeHtml(getCardContent())}</div>
               )}
             </>
+          )}
+          {showStudentTaskPicker && (
+            <div style={{ marginTop: "24px", display: "grid", gap: "8px" }}>
+              {linkedTasks.length > 0 && (
+                <div className="MH-Type-Body-Base" style={{ color: "#626262" }}>
+                  {t(
+                    "proposalPDF.studentTasks.linkedByTeacher",
+                    {
+                      tasks: linkedTasks
+                        .map((task) => getLocalizedField(task, "title", lang))
+                        .filter(Boolean)
+                        .join(", "),
+                    },
+                    { default: "Linked by your teacher: {{tasks}}" }
+                  )}
+                </div>
+              )}
+              <StudentTaskPicker
+                proposalCard={card}
+                classId={classId}
+                user={user}
+                disabled={!isUsedLoggedIn}
+                onChange={handleStudentTasksChange}
+              />
+            </div>
           )}
           {/* Comments Accordion - Shared for both locked and unlocked cards */}
           <div style={{ marginTop: "24px", marginLeft: card.isLocked ? "4px" : "0", border: "none" }}>
@@ -484,20 +584,10 @@ useEffect(() => {
               </Accordion.Title>
               <Accordion.Content active={commentsActive} style={{ border: "none" }}>
                 {isUsedLoggedIn ? (
+                  <div {...editorWrapperProps("comment")}>
                     <TipTapEditor
-                      content={comment}
-                      onUpdate={(newComment) => {
-                        setComment(newComment);
-                        setHasContentChanged(
-                          newComment !== card?.comment ||
-                            content !== card?.content ||
-                            revised !== (card?.revisedContent || card?.content)
-                        );
-                      }}
-                      isEditable={isUsedLoggedIn}
-                      toolbarVisible={true}
+                      {...editorProps("comment")}
                       limitedToolbar={true}
-                      specialButton={getCommentSaveButtonConfig()}
                       placeholder={t("mainCard.commentsPlaceholder", "Add your comment here...")}
                       style={{
                         flex: 1,
@@ -508,6 +598,7 @@ useEffect(() => {
                         padding: "10px",
                       }}
                     />
+                  </div>
                 ) : (
                   <div
                     style={{
@@ -517,7 +608,9 @@ useEffect(() => {
                       border: "none",
                     }}
                   >
-                    {comment || t("mainCard.noComments", "No comments available.")}
+                    {values.comment
+                      ? parseSafeHtml(values.comment)
+                      : t("mainCard.noComments", "No comments available.")}
                   </div>
                 )}
               </Accordion.Content>

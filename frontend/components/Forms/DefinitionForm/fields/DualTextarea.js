@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 
-import { fieldLabel, optionLabel } from "../i18n";
+import { dualTextareaSubLabels, fieldLabel } from "../i18n";
 import { FieldShell } from "../styles";
 
 function ErrorRow({ error }) {
@@ -29,20 +29,19 @@ export default function DualTextarea({
   const label = fieldLabel(field, locale);
   const current = normalizeValue(value);
 
-  const [subALabel, subBLabel] = useMemo(() => {
-    const raw = Array.isArray(field?.options) ? field.options : [];
-    const sorted = raw
-      .slice()
-      .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    return [
-      sorted[0] ? optionLabel(sorted[0], locale) : "",
-      sorted[1] ? optionLabel(sorted[1], locale) : "",
-    ];
-  }, [field?.options, locale]);
+  const { subA: subALabel, subB: subBLabel } = useMemo(
+    () => dualTextareaSubLabels(field, locale),
+    [field, locale]
+  );
 
   const updatePart = (part, text) => {
     onChange({ ...current, [part]: text });
   };
+
+  // The second box is only meaningful when its own sub-prompt asks something.
+  // Board-scoped copies can lose their sub-labels, and rendering a second
+  // unlabelled box there just reads as a stray empty field.
+  const showSubB = Boolean(subBLabel);
 
   return (
     <FieldShell as="div" className="reviewItem">
@@ -63,17 +62,21 @@ export default function DualTextarea({
         disabled={disabled}
         maxLength={field?.validation?.maxLength || undefined}
       />
-      {subBLabel ? <div className="subtitle">{subBLabel}</div> : null}
-      <textarea
-        type="text"
-        id={`${field.name}-subB`}
-        name={`${field.name}-subB`}
-        value={current.subB}
-        className="answer"
-        onChange={(e) => updatePart("subB", e.target.value)}
-        disabled={disabled}
-        maxLength={field?.validation?.maxLength || undefined}
-      />
+      {showSubB ? (
+        <>
+          <div className="subtitle">{subBLabel}</div>
+          <textarea
+            type="text"
+            id={`${field.name}-subB`}
+            name={`${field.name}-subB`}
+            value={current.subB}
+            className="answer"
+            onChange={(e) => updatePart("subB", e.target.value)}
+            disabled={disabled}
+            maxLength={field?.validation?.maxLength || undefined}
+          />
+        </>
+      ) : null}
       <ErrorRow error={error} />
     </FieldShell>
   );

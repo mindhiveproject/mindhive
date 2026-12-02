@@ -41,6 +41,24 @@ export const MEDIA_ASSETS = gql`
   }
 `;
 
+export const MEDIA_ASSETS_BY_IDS = gql`
+  query MEDIA_ASSETS_BY_IDS($ids: [ID!]!) {
+    mediaAssets(where: { id: { in: $ids } }) {
+      id
+      fileName
+      title
+      url
+      image {
+        url
+      }
+      exportDocument {
+        url
+        filename
+      }
+    }
+  }
+`;
+
 export const CREATE_MEDIA_ASSET = gql`
   mutation CREATE_MEDIA_ASSET($data: MediaAssetCreateInput!) {
     createMediaAsset(data: $data) {
@@ -56,6 +74,7 @@ export const CREATE_MEDIA_ASSET = gql`
       }
       fileName
       title
+      description
     }
   }
 `;
@@ -126,6 +145,9 @@ function resolveCreatedInConnection(mediaLibrarySource) {
   if (sourceType === "profile") {
     return { createdInProfile: { connect: { id: sourceId } } };
   }
+  if (sourceType === "task") {
+    return { createdInTask: { connect: { id: sourceId } } };
+  }
 
   return {};
 }
@@ -138,6 +160,37 @@ export function mediaCreateHasOwnerFromSource(mediaLibrarySource) {
   return (
     Object.keys(resolveCreatedInConnection(mediaLibrarySource || {})).length > 0
   );
+}
+
+/**
+ * TipTap media-library props for assignment and homework editors. Uploads are
+ * attributed to the assignment when it exists (saved), otherwise to the
+ * user's profile (e.g. creating or copying an assignment that has no id yet).
+ * Without a user the editor falls back to the URL-only image button.
+ */
+export function assignmentMediaLibraryProps({ userId, assignmentId }) {
+  if (!userId) return { mediaLibraryId: null, mediaLibrarySource: null };
+  return {
+    mediaLibraryId: userId,
+    mediaLibrarySource: assignmentId
+      ? { sourceType: "assignment", sourceId: assignmentId, createdWith: "upload" }
+      : { sourceType: "profile", sourceId: userId, createdWith: "upload" },
+  };
+}
+
+/**
+ * TipTap media-library props for task/survey editors (Survey Builder text
+ * blocks). Uploads are attributed to the task when it is saved, otherwise to
+ * the user's profile (a task being created has no id yet).
+ */
+export function taskMediaLibraryProps({ userId, taskId }) {
+  if (!userId) return { mediaLibraryId: null, mediaLibrarySource: null };
+  return {
+    mediaLibraryId: userId,
+    mediaLibrarySource: taskId
+      ? { sourceType: "task", sourceId: taskId, createdWith: "upload" }
+      : { sourceType: "profile", sourceId: userId, createdWith: "upload" },
+  };
 }
 
 export function buildMediaAssetCreateData({

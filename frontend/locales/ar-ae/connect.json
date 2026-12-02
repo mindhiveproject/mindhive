@@ -239,6 +239,13 @@
 		"summaryChipAria": "",
 		"summaryDescription": "",
 		"summaryTitle": "",
+		"tabs": {
+			"admins": "",
+			"matching": "",
+			"organizations": "",
+			"overview": "",
+			"profiles": ""
+		},
 		"titleLabel": "",
 		"titlePlaceholder": "",
 		"titleRequired": "",
@@ -419,6 +426,40 @@
 	},
 	"introductionVideo": "فيديو المقدمة",
 	"locationFilter": "موقع",
+	"manageOrganization": {
+		"adminMode": "",
+		"backToList": "",
+		"browseCta": "",
+		"create": {
+			"cancel": "",
+			"createError": "",
+			"creating": "",
+			"helper": "",
+			"notSignedIn": "",
+			"submit": "",
+			"title": ""
+		},
+		"emptyDescription": "",
+		"emptyTitle": "",
+		"list": {
+			"description": "",
+			"emptyFiltered": "",
+			"loading": "",
+			"manageOrganization": "",
+			"pageTitle": "",
+			"searchLabel": "",
+			"searchPlaceholder": ""
+		},
+		"setupCta": "",
+		"tabs": {
+			"people": "",
+			"profile": ""
+		},
+		"tabsHint": "",
+		"unauthorizedDescription": "",
+		"unauthorizedTitle": "",
+		"viewPublic": ""
+	},
 	"matchesRound": {
 		"backLink": ""
 	},
@@ -488,12 +529,48 @@
 	},
 	"myOpportunitiesList": {
 		"capacity": "السعة {{count}}",
+		"columns": {
+			"visibility": ""
+		},
 		"delete": "يمسح",
 		"deleteConfirm": "هل يمكن حذف هذه الفرصة؟ لا يمكن التراجع عن هذا القرار.",
 		"edit": "يحرر",
 		"empty": "لم تُنشئ أي فرص بعد. انقر على \"فرصة جديدة\" لنشر مشروعك الأول للطلاب.",
 		"emptyFiltered": "لا توجد فرص تتطابق مع المعايير الحالية.",
+		"flash": {
+			"dismiss": "",
+			"formSaved": ""
+		},
+		"held": {
+			"continueForm": "",
+			"followUp": "",
+			"formColumns": {
+				"action": "",
+				"form": "",
+				"status": ""
+			},
+			"formComplete": "",
+			"formCompleteSaved": "",
+			"formIncomplete": "",
+			"formIncompleteSaved": "",
+			"noFurtherQuestions": "",
+			"openForm": "",
+			"preSelected": "",
+			"roundFormsTitle": "",
+			"title": "",
+			"unknownNetwork": "",
+			"unknownRound": ""
+		},
 		"loading": "تحميل...",
+		"modals": {
+			"chatTitle": "",
+			"chatTitleNamed": "",
+			"close": "",
+			"formTitleNamed": "",
+			"loadError": "",
+			"statusTitle": "",
+			"statusTitleNamed": ""
+		},
 		"networkCount": {
 			"many": "{{count}} شبكات",
 			"one": "{{count}} الشبكة"
@@ -501,6 +578,9 @@
 		"networkFilterLabel": "تصفية حسب الشبكة",
 		"networkFilterPlaceholder": "جميع الشبكات",
 		"newButton": "فرصة جديدة",
+		"openChat": "",
+		"openChatUnread": "",
+		"openStatus": "",
 		"pageTitle": "فرصي",
 		"rating": {
 			"many": "{{average}} · {{count}} تقييمات",
@@ -530,8 +610,49 @@
 		"statusChangeUseEditor": "",
 		"statusFilterLabel": "تصفية حسب الحالة",
 		"statusFilterPlaceholder": "جميع الحالات",
+		"stepper": {
+			"accepted": "",
+			"ariaLabel": "",
+			"awaitingMatching": "",
+			"draft": "",
+			"formFilled": "",
+			"formsProgress": "",
+			"inRevision": "",
+			"matched": "",
+			"matching": "",
+			"openOpportunity": "",
+			"preSelected": "",
+			"returnedWithComments": "",
+			"submitted": "",
+			"visible": "",
+			"visibleMany": "",
+			"visibleNone": "",
+			"visibleOne": "",
+			"waitingForms": ""
+		},
 		"teamOf": "فريق من {{size}}",
-		"unknownSponsor": "مجهول"
+		"unknownSponsor": "مجهول",
+		"unsubmit": {
+			"button": "",
+			"cancel": "",
+			"error": "",
+			"helper": "",
+			"helperHeld": "",
+			"successDraft": "",
+			"successRevision": "",
+			"title": "",
+			"toDraft": "",
+			"toRevision": "",
+			"working": ""
+		},
+		"visibility": {
+			"emptyHint": "",
+			"many": "",
+			"modalEmpty": "",
+			"modalTitle": "",
+			"none": "",
+			"one": ""
+		}
 	},
 	"myProfile": "",
 	"nav": {
@@ -541,6 +662,7 @@
 		"explorePublicNetwork": "",
 		"mainNavAriaLabel": "ربط الأقسام",
 		"manageNetwork": "",
+		"manageOrganization": "",
 		"matches": "المباريات",
 		"matchingRounds": "جولات متطابقة",
 		"myMatchedStudents": "طلابي المتطابقون",
@@ -560,6 +682,13 @@
 	"noUnofficialBio": "لا يوجد سيرة ذاتية غير رسمية",
 	"noVideoPlaceholder": "لا يوجد عنصر نائب للفيديو",
 	"officialBio": "السيرة الذاتية الرسمية",
+	"opportunities": {
+		"preview": {
+			"tabs": {
+				"peopleAndOrganization": ""
+			}
+		}
+	},
 	"opportunityEditor": {
 		"additionalNotes": "هل هناك أي معلومات إضافية تود تسليط الضوء عليها؟",
 		"audiencePreferences": "تفضيلات الجمهور",
@@ -580,6 +709,7 @@
 			"urbanInfrastructure": "البنية التحتية الحضرية"
 		},
 		"categorizationOther": "فئة أخرى",
+		"chatSaveFirst": "",
 		"classNetworksEmptyWarning": "",
 		"classNetworksHint": "",
 		"classNetworksNoMembership": "",
@@ -590,6 +720,7 @@
 		"coverImageHint": "قم بتحميل ملف (مخزّن على مستودعنا السحابي) أو الصق رابط الصورة المباشر أدناه. تُعطى الأولوية للملفات التي تم تحميلها إذا تم تحديد كلا الخيارين.",
 		"coverImageUrlHint": "",
 		"create": "خلق الفرص",
+		"createdFlash": "",
 		"customQuestions": {
 			"add": "أضف سؤال",
 			"addPrompt": "أضف سؤالا",
@@ -629,6 +760,9 @@
 			"scopeDescriptionHint": "صف نطاق المشروع الذي ترغب في أن يركز عليه فريق مشروع التخرج. (أفضل مقترحات مشاريع التخرج هي تلك المهمة ولكن غير العاجلة؛ والتي يمكن إنجازها ضمن الإطار الزمني الأكاديمي وبالموارد المتاحة؛ والتي تقدم تعريفًا واضحًا للمشكلة أو القضية المراد معالجتها؛ والتي تتميز بنطاق واقعي؛ والتي تحدد مخرجات ملموسة يجب على فريق مشروع التخرج تقديمها). حوالي 500 كلمة.",
 			"title": "نطاق المشروع"
 		},
+		"flashDismiss": "",
+		"followUpIntro": "",
+		"followUpLastSaved": "",
 		"followUpQuestionnaire": {
 			"banner": "تم اختيارك مبدئياً — يرجى إكمال أسئلة المتابعة أدناه.",
 			"potentialActivities": "الأنشطة المحتملة",
@@ -638,14 +772,19 @@
 			"tbd": "ستتم إضافة أسئلة المتابعة هنا.",
 			"title": "استبيان المتابعة"
 		},
+		"followUpSaveMissing": "",
 		"groupFormat": "تنسيق المجموعة",
 		"guidelinesAcknowledgedAt": "تمت الموافقة {{date}}",
+		"guidelinesAcknowledgedNoDate": "",
 		"guidelinesAgree": "أوافق على هذا الكلام.",
+		"guidelinesAppointmentNo": "",
+		"guidelinesAppointmentYes": "",
 		"guidelinesDescription": "لقد قرأت وفهمت إرشادات مقترح مشروع التخرج بالكامل، بما في ذلك جميع الأسئلة الشائعة الخاصة براعي مشروع التخرج واتفاقية التوقعات المتبادلة، وأوافق على الالتزام بها.",
 		"guidelinesDocsAriaLabel": "وثائق إرشادية لمقترح مشروع التخرج",
 		"guidelinesDocsPlaceholder": "اختر الإرشادات لفتحها",
 		"guidelinesFaqsChip": "الأسئلة الشائعة حول راعي مشروع التخرج",
 		"guidelinesMutualExpectationsChip": "اتفاقية التوقعات المتبادلة",
+		"guidelinesNotAcknowledged": "",
 		"guidelinesRequestAppointment": "أطلب تحديد موعد لمناقشة الأمر بمزيد من التفصيل.",
 		"guidelinesTitle": "فهم إرشادات المقترحات",
 		"guidelinesWarning": "ضع علامة في مربع الإرشادات قبل النشر.",
@@ -663,6 +802,7 @@
 		"loading": "فرصة تحميل...",
 		"mentorNotes": "ملاحظات المرشد",
 		"mentorNotesDescription": "اسم المرشد اليومي، ولقبه، ومعلومات الاتصال به، ومدى توافره. في حال عدم توفر مرشد، يرجى وصف الثغرات، ويمكن لبرنامج CUSP المساعدة في تحديد الدعم المناسب.",
+		"notFound": "",
 		"offeredInNetworks": "يتم تقديمها في شبكات الفصول الدراسية",
 		"offeredInNetworksHint": "اختر الشبكات التي يمكنها رؤية هذه الفرصة.",
 		"overview": {
@@ -811,12 +951,14 @@
 			"preSelect": "اختيار الراعي مسبقًا",
 			"preSelectConfirm": "هل اخترت هذا الراعي مسبقًا؟ سيتم إخطارهم لإكمال استبيان المتابعة.",
 			"preSelectSuccess": "تم اختيار الراعي مسبقاً وإخطاره.",
+			"proposalHeading": "",
 			"publish": "فرصة للنشر",
 			"publishConfirm": "هل يجب نشر هذه الفرصة حتى يتمكن الطلاب من رؤيتها؟",
 			"publishSuccess": "تم نشر الفرصة.",
 			"reviewButton": "مراجعة",
 			"scopeIncomplete": "يجب على الجهة الراعية إكمال نطاق المشروع قبل أن تتمكن من النشر.",
 			"sponsorLabel": "راعي",
+			"statusHeading": "",
 			"submittedLabel": "مُقَدَّم"
 		},
 		"reviewNotes": {
@@ -826,6 +968,7 @@
 			"unknownAuthor": ""
 		},
 		"save": "حفظ التغييرات",
+		"savedFlash": "",
 		"saveDraft": "",
 		"saving": "إنقاذ...",
 		"specialConsiderations": {
@@ -851,6 +994,7 @@
 		"status": "حالة",
 		"statusAdmin": "",
 		"statusAdminHint": "",
+		"statusNewHint": "",
 		"statusOptions": {
 			"accepted": "مقبول (النطاق النهائي الكامل)",
 			"archived": "مؤرشف",
@@ -863,6 +1007,19 @@
 		},
 		"studentCapacity": "الطاقة الاستيعابية للطلاب",
 		"submitForReview": "",
+		"submittedFlash": "",
+		"tabs": {
+			"additionalForms": "",
+			"additionalFormsAria": "",
+			"chat": "",
+			"complete": "",
+			"followUpCompleteAria": "",
+			"followUpFallback": "",
+			"incomplete": "",
+			"originalIntake": "",
+			"proposal": "",
+			"status": ""
+		},
 		"teamPreferences": "اسمح للطلاب بترشيح زملائهم المفضلين في الفريق لهذه الفرصة",
 		"teamSize": "حجم الفريق",
 		"teamSizeHint": "1 = وضع منفرد.",
@@ -1024,6 +1181,13 @@
 		"solo": "",
 		"teamOf": "",
 		"unknownMember": "",
+		"verification": {
+			"copyEmail": "",
+			"copyEmailAria": "",
+			"notVerified": "",
+			"notVerifiedTooltip": "",
+			"verified": ""
+		},
 		"website": ""
 	},
 	"organizationsList": {
@@ -1044,6 +1208,7 @@
 			"many": "{{count}} فرص",
 			"one": "{{count}} فرصة"
 		},
+		"organizationButton": "المؤسسة",
 		"pageTitle": "",
 		"paginationInfo": "",
 		"paginationLabel": "",
@@ -1104,6 +1269,7 @@
 		"defaultCommunity": "مجتمع مايندهيف",
 		"defaultName": "عضو في MindHive",
 		"defaultSummary": "انقر لعرض الملف الشخصي",
+		"profileButton": "الملف الشخصي",
 		"viewProfile": "عرض ملف تعريف {{name}}"
 	},
 	"profileType": {
@@ -1143,12 +1309,23 @@
 		"returnToSponsor": ""
 	},
 	"reviewThread": {
+		"appointment": {
+			"markScheduled": "",
+			"request": "",
+			"requestDefaultBody": "",
+			"requestExplanation": "",
+			"scheduledDefaultBody": "",
+			"scheduledExplanation": ""
+		},
 		"cancel": "",
 		"compose": {
 			"post": "",
 			"posting": "",
 			"postReply": "",
+			"returnInvite": "",
+			"sponsorLabel": "",
 			"sponsorPlaceholder": "",
+			"teacherLabel": "",
 			"teacherPlaceholder": ""
 		},
 		"delete": "",
@@ -1157,11 +1334,15 @@
 		"editAria": "",
 		"empty": "",
 		"errors": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"delete": "",
 			"post": "",
 			"save": ""
 		},
 		"kind": {
+			"appointmentRequest": "",
+			"appointmentScheduled": "",
 			"reviewerComment": "",
 			"sponsorReply": ""
 		},
@@ -1193,6 +1374,7 @@
 			"classNetworkAdmin": "",
 			"mentor": "الموجهون",
 			"scientist": "",
+			"sponsor": "",
 			"student": "طلاب",
 			"teacher": "مُعلّم"
 		},

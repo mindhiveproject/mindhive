@@ -12,6 +12,9 @@ import useForm from "../../../lib/useForm";
 import ResourceForm from "./ResourceForm";
 import StyledResource from "../../styles/StyledResource";
 import Button from "../../DesignSystem/Button";
+import IconButton from "../../DesignSystem/IconButton";
+import { CloseIcon } from "../../DesignSystem/Icons";
+import { stripHtml } from "../../Proposal/Card/Forms/utils";
 
 export default function CopyResource({ query, user, goBack }) {
   const router = useRouter();
@@ -31,7 +34,7 @@ export default function CopyResource({ query, user, goBack }) {
   const [createResource] = useMutation(CREATE_RESOURCE, {
     variables: {
       input: {
-        title: inputs?.title,
+        title: stripHtml(inputs?.title),
         description: inputs?.description,
         content: inputs?.content,
         parent: { connect: { id: resource?.id } },
@@ -54,17 +57,19 @@ export default function CopyResource({ query, user, goBack }) {
 
   return (
     <StyledResource>
-      <Button
-        className="goBackBtn"
-        variant="outline"
-        onClick={goBack}
-        // leadingIcon={<img src="/assets/icons/back.svg" alt="" aria-hidden width={18} height={18} />}
-      >
-        {t("boardManagement.goBackToResourceArea")}
-      </Button>
+      <div className="headerEdit">
+        <Button onClick={handleSave}>{t("boardManagement.saveOwnRessource")}</Button>
+        <IconButton
+          className="goBackBtn"
+          variant="subtle"
+          onClick={goBack}
+          icon={<CloseIcon />}
+        >
+          {t("boardManagement.goBackToResourceArea")}
+        </IconButton>
+      </div>
       <h1>{t("boardManagement.customizeRessource")}</h1>
       <ResourceForm user={user} inputs={inputs} handleChange={handleChange} />
-      <Button onClick={handleSave}>{t("boardManagement.saveOwnRessource")}</Button>
     </StyledResource>
   );
 }

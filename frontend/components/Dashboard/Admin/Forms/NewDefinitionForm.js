@@ -1,6 +1,6 @@
 // Two-step "+ New form definition" wizard. Step 1 picks the consumer
 // surface (individual profile / organization profile / opportunity /
-// feedback). Step 2 collects surface-specific inputs and composes the
+// feedback / consent sections). Step 2 collects surface-specific inputs and composes the
 // key admins used to have to remember and type by hand.
 //
 // The key remains the load-bearing identifier internally — this
@@ -16,11 +16,8 @@ import { ADMIN_FORM_DEFINITIONS } from "../../../Queries/FormDefinition";
 import { ALL_ORGANIZATIONS_LITE } from "../../../Queries/Organization";
 import { GET_ALL_NETWORKS } from "../../../Queries/ClassNetwork";
 import { TEMPLATE_PROPOSAL_BOARDS_LITE } from "../../../Queries/Proposal";
-import {
-  FieldRow,
-  PrimaryButton,
-  SecondaryButton,
-} from "./EditorPanelStyles";
+import { FieldRow } from "./EditorPanelStyles";
+import Button from "../../../DesignSystem/Button";
 
 const Shell = styled.div`
   display: ${({ $open }) => ($open ? "flex" : "none")};
@@ -41,8 +38,8 @@ const Header = styled.div`
 
   h2 {
     margin: 0;
-    font-family: "Lato", sans-serif;
-    font-size: 18px;
+    font: var(--MH-Type-Title-Large);
+    letter-spacing: 0;
     color: #171717;
   }
 `;
@@ -67,17 +64,15 @@ const SurfaceTile = styled.button`
   font-family: inherit;
 
   .surface-label {
-    font-family: "Lato", sans-serif;
-    font-size: 15px;
-    font-weight: 600;
+    font: var(--MH-Type-Title-Base);
+    letter-spacing: 0;
     color: #171717;
   }
 
   .surface-hint {
-    font-family: "Lato", sans-serif;
-    font-size: 12px;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #5f6871;
-    line-height: 1.4;
   }
 
   &:hover {
@@ -96,8 +91,13 @@ const KeyPreview = styled.div`
   border-radius: 8px;
   background: #f7f9f8;
   border: 1px dashed #d3dae0;
+  /* Monospace kept deliberately: renders the literal resolver key
+     (e.g. review_submitted_as_proposal_mindhive) — a code-like
+     identifier, not prose. Size/line-height tokenized to Body-Small. */
   font-family: "Nunito", monospace;
-  font-size: 13px;
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: 0;
   color: #171717;
 
   strong {
@@ -126,6 +126,18 @@ const SURFACES = [
     label: "Feedback (review)",
     hint: "A milestone review form. One key per (stage × curriculum) pair.",
   },
+  {
+    value: "consent",
+    label: "Consent sections",
+    hint: "The sections of a consent protocol (/dashboard/irb). One key per audience; required fields must be filled.",
+  },
+];
+
+// Consent sections are defined per audience of the consent form
+const CONSENT_AUDIENCE_OPTIONS = [
+  { value: "adult", label: "Adult consent" },
+  { value: "parent", label: "Parent / guardian permission" },
+  { value: "minor", label: "Participant assent" },
 ];
 
 // Preset stage + curriculum options for the feedback wizard. The
@@ -173,14 +185,28 @@ const KEY_FOR_SURFACE = {
   opportunity: "opportunity",
 };
 
-function composedKey(surface, stage, curriculum) {
+function composedKey(surface, stage, curriculum, audience) {
+  if (surface === "consent") return audience ? `consent_${audience}` : "";
   if (surface !== "feedback") return KEY_FOR_SURFACE[surface] || "";
   if (!stage || !curriculum) return "";
   return `review_${stage}_${curriculum}`;
 }
 
-function suggestedTitle(surface, stage, curriculum, stageOpts, currOpts) {
+function suggestedTitle(
+  surface,
+  stage,
+  curriculum,
+  stageOpts,
+  currOpts,
+  audience
+) {
   const surfaceLabel = SURFACES.find((s) => s.value === surface)?.label || "";
+  if (surface === "consent") {
+    const audienceLabel = CONSENT_AUDIENCE_OPTIONS.find(
+      (o) => o.value === audience
+    )?.label;
+    return audienceLabel ? `${surfaceLabel} — ${audienceLabel}` : surfaceLabel;
+  }
   if (surface !== "feedback") return surfaceLabel;
   const stageLabel =
     stageOpts.find((o) => o.value === stage)?.text || stage || "";
@@ -200,6 +226,7 @@ export default function NewDefinitionForm({ open, onClose }) {
   const [proposalBoardId, setProposalBoardId] = useState(null);
   const [reviewStage, setReviewStage] = useState(null);
   const [reviewCurriculum, setReviewCurriculum] = useState(null);
+  const [consentAudience, setConsentAudience] = useState("adult");
   const [stageOptions, setStageOptions] = useState(DEFAULT_STAGE_OPTIONS);
   const [curriculumOptions, setCurriculumOptions] = useState(
     DEFAULT_CURRICULUM_OPTIONS
@@ -237,13 +264,19 @@ export default function NewDefinitionForm({ open, onClose }) {
     }));
   }, [boardsData]);
 
-  const key = composedKey(surface, reviewStage, reviewCurriculum);
+  const key = composedKey(
+    surface,
+    reviewStage,
+    reviewCurriculum,
+    consentAudience
+  );
   const autoTitle = suggestedTitle(
     surface,
     reviewStage,
     reviewCurriculum,
     stageOptions,
-    curriculumOptions
+    curriculumOptions,
+    consentAudience
   );
   const effectiveTitle = titleTouched ? title : autoTitle;
 
@@ -346,13 +379,16 @@ export default function NewDefinitionForm({ open, onClose }) {
     <Shell $open={open}>
       <Header>
         <h2>New form definition</h2>
-        <SecondaryButton type="button" onClick={onClose}>
+        <Button variant="outline" type="button" onClick={onClose}>
           Cancel
-        </SecondaryButton>
+        </Button>
       </Header>
 
       <div>
-        <div style={{ fontSize: 13, color: "#5f6871", marginBottom: 8 }}>
+        <div
+          className="MH-Type-Body-Base"
+          style={{ color: "#5f6871", marginBottom: 8 }}
+        >
           Step 1 — pick a surface
         </div>
         <SurfaceGrid>
@@ -372,7 +408,7 @@ export default function NewDefinitionForm({ open, onClose }) {
 
       {surface ? (
         <>
-          <div style={{ fontSize: 13, color: "#5f6871" }}>
+          <div className="MH-Type-Body-Base" style={{ color: "#5f6871" }}>
             Step 2 — details
           </div>
           <Grid>
@@ -417,6 +453,26 @@ export default function NewDefinitionForm({ open, onClose }) {
                   />
                 </FieldRow>
               </>
+            ) : null}
+
+            {surface === "consent" ? (
+              <FieldRow>
+                <span className="label-text">Audience</span>
+                <span className="hint">
+                  Form types use the definition of their audience (e.g. SONA
+                  and NYC parent forms use the parent one).
+                </span>
+                <select
+                  value={consentAudience}
+                  onChange={(e) => setConsentAudience(e.target.value)}
+                >
+                  {CONSENT_AUDIENCE_OPTIONS.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </select>
+              </FieldRow>
             ) : null}
 
             <FieldRow>
@@ -524,17 +580,20 @@ export default function NewDefinitionForm({ open, onClose }) {
       ) : null}
 
       {error ? (
-        <div style={{ color: "#871b16", fontSize: 13 }}>{error}</div>
+        <div className="MH-Type-Body-Base" style={{ color: "#871b16" }}>
+          {error}
+        </div>
       ) : null}
 
       <div>
-        <PrimaryButton
+        <Button
+          variant="filled"
           type="button"
           onClick={handleCreate}
           disabled={loading || !surface || !key}
         >
           {loading ? "Creating…" : "Create draft"}
-        </PrimaryButton>
+        </Button>
       </div>
     </Shell>
   );

@@ -10,22 +10,23 @@ import {
   json,
 } from "@keystone-6/core/fields";
 
+import { signedInWrites } from "../access";
+import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
 // chat forum
 export const Talk = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
-    },
+    // Anyone may read; changes need a signed-in user.
+    operation: signedInWrites,
   },
   fields: {
     author: relationship({
       ref: "Profile.authorOfTalk",
       hooks: {
-        async resolveInput({ context }) {
-          return { connect: { id: context.session.itemId } };
+        async resolveInput({ operation, resolvedData, context }) {
+          if (operation === "create") {
+            return { connect: { id: context.session.itemId } };
+          }
+          return resolvedData.author;
         },
       },
     }),
@@ -44,6 +45,12 @@ export const Talk = list({
     }),
     classes: relationship({
       ref: "Class.talks",
+      many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
+    }),
+    opportunities: relationship({
+      ref: "Opportunity.talks",
       many: true,
     }),
     createdAt: timestamp({

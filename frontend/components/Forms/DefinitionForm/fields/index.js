@@ -1,7 +1,5 @@
 // Field-type registry. Maps FormField.fieldType → React component.
-// Phase 3 covers the 8 simple types directly. Complex types
-// (rich_text, image, file, video_url, tag_multiselect, json_array)
-// fall back to a graceful "not yet supported" placeholder so a
+// Unknown types fall back to a graceful "not yet supported" placeholder so a
 // definition that includes them still renders without crashing.
 import {
   TextInput,
@@ -22,6 +20,9 @@ import TagMultiselect from "./TagMultiselect";
 import SelectOneIcon from "./SelectOneIcon";
 import TaskSelectorField from "./TaskSelectorField";
 import DualTextarea from "./DualTextarea";
+import MediaAssetField from "./MediaAssetField";
+import LinkListField from "./LinkListField";
+import MediaAssetListField from "./MediaAssetListField";
 import { FieldShell } from "../styles";
 import { fieldLabel } from "../i18n";
 
@@ -31,7 +32,7 @@ function NotYetSupported({ field, locale }) {
       <span className="label-text">{fieldLabel(field, locale)}</span>
       <span className="hint">
         Field type <code>{field.fieldType}</code> is not yet supported by
-        this renderer. Edit it in the legacy form for now.
+        this renderer.
       </span>
     </FieldShell>
   );
@@ -55,6 +56,9 @@ const REGISTRY = {
   select_one_icon: SelectOneIcon,
   task_selector: TaskSelectorField,
   dual_textarea: DualTextarea,
+  media_asset: MediaAssetField,
+  link_list: LinkListField,
+  media_asset_list: MediaAssetListField,
 };
 
 export function getFieldComponent(fieldType) {

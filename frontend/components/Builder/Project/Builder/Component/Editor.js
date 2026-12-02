@@ -7,6 +7,8 @@ export default function Editor({
   task,
   updateCanvas,
   close,
+  openPreview,
+  onDeleteFromCanvas,
 }) {
   return (
     <EditComponent
@@ -16,6 +18,8 @@ export default function Editor({
       task={task}
       updateCanvas={updateCanvas}
       close={close}
+      openPreview={openPreview}
+      onDeleteFromCanvas={onDeleteFromCanvas}
     />
   );
 }

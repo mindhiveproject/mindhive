@@ -11,22 +11,127 @@ import {
 } from "@keystone-6/core/fields";
 import slugify from "slugify";
 
+import { signedInWrites, isAdmin } from "../access";
+
+const {
+  changedStudyMilestoneStatuses,
+  isTrustedSession,
+} = require("../lib/studyDataCollection");
+const {
+  resolveClassChange,
+  checkClassChange,
+  checkSetMain,
+  swapOtherMains,
+} = require("../lib/mainProject");
+import {
+  keepHiddenLinksOnSet,
+  keepHiddenLinkOnDisconnect,
+} from "../lib/keepHiddenLinks";
+
 export const ProposalBoard = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
-    },
+    // Anyone may read; changes need a signed-in user.
+    operation: signedInWrites,
   },
   hooks: {
-    async afterOperation({ operation, item, context }) {
+    // Main project and class link rules (lib/mainProject.js). These three
+    // hooks only do work when an update touches isMain or usedInClass.
+    async resolveInput({ operation, resolvedData, item, context }) {
+      if (operation !== "update" || !resolvedData.usedInClass || !item?.isMain) {
+        return resolvedData;
+      }
+      // A board that changes class does not stay a main project: main is per
+      // class. (Students cannot move a main board at all; see validateInput.)
+      const change = await resolveClassChange(
+        context.prisma,
+        resolvedData.usedInClass,
+        item
+      );
+      if (change === undefined || resolvedData.isMain === true) {
+        return resolvedData;
+      }
+      return { ...resolvedData, isMain: false };
+    },
+    async validateInput({
+      operation,
+      resolvedData,
+      item,
+      context,
+      addValidationError,
+    }) {
+      if (operation !== "update" || !item?.id) return;
+
+      // A study milestone's status (data collection) moves with the study,
+      // on every linked board at once: only setStudyDataCollection writes it
+      // (lib/studyDataCollection.js). Other milestones' entries are free.
+      if (
+        resolvedData.milestoneStatus !== undefined &&
+        context.session?.itemId &&
+        !isTrustedSession(context.session) &&
+        !isAdmin({ session: context.session }) &&
+        changedStudyMilestoneStatuses(
+          item.milestoneStatus,
+          resolvedData.milestoneStatus
+        ).length
+      ) {
+        addValidationError(
+          "A study's data collection is submitted, finished or reopened from its data-collection card or by a teacher."
+        );
+        return;
+      }
+
+      const setsMain = resolvedData.isMain === true;
+      if (!resolvedData.usedInClass && !setsMain) return;
+
+      const change = await resolveClassChange(
+        context.prisma,
+        resolvedData.usedInClass,
+        item
+      );
+      // Only a signed-in caller is checked: internal writes have no session.
+      if (change !== undefined && context.session?.itemId) {
+        const error = await checkClassChange({
+          prisma: context.prisma,
+          boardId: String(item.id),
+          nextClassId: change,
+          callerId: context.session.itemId,
+          callerIsAdmin: isAdmin({ session: context.session }),
+        });
+        if (error) {
+          addValidationError(error);
+          return;
+        }
+      }
+      if (setsMain && (!item.isMain || change !== undefined)) {
+        const { error } = await checkSetMain({
+          prisma: context.prisma,
+          boardId: String(item.id),
+          classId: change !== undefined ? change : (item.usedInClassId as string | null),
+        });
+        if (error) addValidationError(error);
+      }
+    },
+    async afterOperation({ operation, item, originalItem, context }) {
       if ((operation !== "create" && operation !== "update") || !item?.id) {
         return;
       }
 
-      const board = await context.query.ProposalBoard.findOne({
+      // The board just became a main project: the students' other main
+      // projects in the class stop being main.
+      if (operation === "update" && item.isMain && !originalItem?.isMain) {
+        await swapOtherMains({
+          prisma: context.prisma,
+          boardId: String(item.id),
+          classId: item.usedInClassId as string | null,
+        });
+      }
+
+      // Bookkeeping after an edit that already passed access control: make
+      // the board's resources visible in its class. Runs as sudo — as the
+      // editor, a board collaborator outside the class could not read the
+      // class link (the hook returned early) or connect to it.
+      const sudo = context.sudo();
+      const board = await sudo.query.ProposalBoard.findOne({
         where: { id: item.id },
         query:
           "id usedInClass { id } sections { cards { resources { id } } }",
@@ -57,7 +162,7 @@ export const ProposalBoard = list({
 
       await Promise.all(
         resourceIds.map((resourceId) =>
-          context.db.Resource.updateOne({
+          sudo.db.Resource.updateOne({
             where: { id: resourceId },
             data: {
               classes: { connect: { id: classId } },
@@ -127,48 +232,6 @@ export const ProposalBoard = list({
     isSubmitted: checkbox({ isFilterable: true }),
     isMain: checkbox({ isFilterable: true }),
     isHidden: checkbox({ isFilterable: true }),
-    submitProposalStatus: select({
-      label: "Submit proposal status (legacy)",
-      options: [
-        { label: "Not started", value: "NOT_STARTED" },
-        { label: "In progress", value: "IN_PROGRESS" },
-        { label: "Submitted", value: "SUBMITTED" },
-        { label: "Review is finished", value: "FINISHED" },
-      ],
-      defaultValue: "NOT_STARTED",
-    }),
-    submitProposalOpenForComments: checkbox({
-      label: "Submit proposal open for comments (legacy)",
-      isFilterable: true,
-    }),
-    peerFeedbackStatus: select({
-      label: "Peer feedback status (legacy)",
-      options: [
-        { label: "Not started", value: "NOT_STARTED" },
-        { label: "In progress", value: "IN_PROGRESS" },
-        { label: "Submitted", value: "SUBMITTED" },
-        { label: "Review is finished", value: "FINISHED" },
-      ],
-      defaultValue: "NOT_STARTED",
-    }),
-    peerFeedbackOpenForComments: checkbox({
-      label: "Peer feedback open for comments (legacy)",
-      isFilterable: true,
-    }),
-    projectReportStatus: select({
-      label: "Project report status (legacy)",
-      options: [
-        { label: "Not started", value: "NOT_STARTED" },
-        { label: "In progress", value: "IN_PROGRESS" },
-        { label: "Submitted", value: "SUBMITTED" },
-        { label: "Report is finished", value: "FINISHED" },
-      ],
-      defaultValue: "NOT_STARTED",
-    }),
-    projectReportOpenForComments: checkbox({
-      label: "Project report open for comments (legacy)",
-      isFilterable: true,
-    }),
     milestoneStatus: json(),
     checklist: json(),
     settings: json(),
@@ -211,9 +274,14 @@ export const ProposalBoard = list({
     templatesForClass: relationship({
       ref: "Class.classTemplateBoards",
       many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
     }),
     usedInClass: relationship({
       ref: "Class.studentProposals",
+      // A disconnect of a class the editor cannot see is ignored
+      // (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinkOnDisconnect("Class") },
     }),
     clonedFrom: relationship({ ref: "ProposalBoard.prototypeFor" }),
     prototypeFor: relationship({ ref: "ProposalBoard.clonedFrom", many: true }),
@@ -229,6 +297,10 @@ export const ProposalBoard = list({
       ref: "Log.proposal",
       many: true,
     }),
+    tickets: relationship({
+      ref: "Ticket.proposal",
+      many: true,
+    }),
     vizJournals: relationship({
       ref: "VizJournal.project",
       many: true,
@@ -241,5 +313,54 @@ export const ProposalBoard = list({
       defaultValue: { kind: "now" },
     }),
     updatedAt: timestamp(),
+    submitProposalStatus: select({
+      label: "Submit proposal status (legacy)",
+      options: [
+        { label: "Not started", value: "NOT_STARTED" },
+        { label: "In progress", value: "IN_PROGRESS" },
+        { label: "Submitted", value: "SUBMITTED" },
+        { label: "Review is finished", value: "FINISHED" },
+      ],
+      defaultValue: "NOT_STARTED",
+    }),
+    submitProposalOpenForComments: checkbox({
+      label: "Submit proposal open for comments (legacy)",
+      isFilterable: true,
+    }),
+    peerFeedbackStatus: select({
+      label: "Peer feedback status (legacy)",
+      options: [
+        { label: "Not started", value: "NOT_STARTED" },
+        { label: "In progress", value: "IN_PROGRESS" },
+        { label: "Submitted", value: "SUBMITTED" },
+        { label: "Review is finished", value: "FINISHED" },
+      ],
+      defaultValue: "NOT_STARTED",
+    }),
+    peerFeedbackOpenForComments: checkbox({
+      label: "Peer feedback open for comments (legacy)",
+      isFilterable: true,
+    }),
+    projectReportStatus: select({
+      label: "Project report status (legacy)",
+      options: [
+        { label: "Not started", value: "NOT_STARTED" },
+        { label: "In progress", value: "IN_PROGRESS" },
+        { label: "Submitted", value: "SUBMITTED" },
+        { label: "Report is finished", value: "FINISHED" },
+      ],
+      defaultValue: "NOT_STARTED",
+    }),
+    projectReportOpenForComments: checkbox({
+      label: "Project report open for comments (legacy)",
+      isFilterable: true,
+    }),
+    templateForClasses: relationship({
+      label: "Template For Classes (legacy, still writing, but not used)",
+      ref: "Class.templateProposal",
+      many: true,
+      // Saving with `set` keeps links the editor cannot see (lib/keepHiddenLinks).
+      hooks: { resolveInput: keepHiddenLinksOnSet("Class") },
+    }),
   },
 });

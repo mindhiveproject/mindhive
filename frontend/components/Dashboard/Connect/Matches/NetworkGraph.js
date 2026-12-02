@@ -12,7 +12,8 @@ const Legend = styled.div`
   flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 12px;
-  font-size: 12px;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
   color: #5f6871;
 
   span {
@@ -56,7 +57,9 @@ export default function NetworkGraph({ round }) {
   const { studentNodes, opportunityNodes, edges, height } = useMemo(() => {
     const studentMap = new Map();
     matches.forEach((m) => {
-      if (m.student?.id) studentMap.set(m.student.id, m.student);
+      (m.students || []).forEach((s) => {
+        if (s?.id) studentMap.set(s.id, s);
+      });
     });
     preferences.forEach((p) => {
       if (p.submitter?.id) studentMap.set(p.submitter.id, p.submitter);
@@ -98,13 +101,15 @@ export default function NetworkGraph({ round }) {
     const sPos = new Map(sNodes.map((n) => [n.id, n]));
     const oPos = new Map(oNodes.map((n) => [n.id, n]));
 
-    const eList = matches
-      .map((m) => {
-        const s = sPos.get(m.student?.id);
-        const o = oPos.get(m.opportunity?.id);
-        if (!s || !o) return null;
-        return {
-          id: m.id,
+    const eList = [];
+    matches.forEach((m) => {
+      const o = oPos.get(m.opportunity?.id);
+      if (!o) return;
+      (m.students || []).forEach((student) => {
+        const s = sPos.get(student?.id);
+        if (!s) return;
+        eList.push({
+          id: `${m.id}-${student.id}`,
           x1: s.x + 6,
           y1: s.y,
           x2: o.x - 6,
@@ -113,9 +118,9 @@ export default function NetworkGraph({ round }) {
           studentName: s.name,
           opportunityTitle: o.title,
           score: m.matchScore,
-        };
-      })
-      .filter(Boolean);
+        });
+      });
+    });
 
     return {
       studentNodes: sNodes,
@@ -127,7 +132,13 @@ export default function NetworkGraph({ round }) {
 
   if (studentNodes.length === 0 && opportunityNodes.length === 0) {
     return (
-      <p style={{ color: "#5f6871", fontSize: 14 }}>
+      <p
+        style={{
+          color: "#5f6871",
+          font: 'var(--MH-Type-Body-Base)',
+          letterSpacing: 0,
+        }}
+      >
         No matches or preferences to visualize yet.
       </p>
     );
@@ -161,19 +172,23 @@ export default function NetworkGraph({ round }) {
         <text
           x={60}
           y={20}
-          fontSize={12}
           fill="#5f6871"
-          fontWeight={600}
+          style={{
+            font: 'var(--MH-Type-Label-Small)',
+            letterSpacing: 0,
+          }}
         >
           Students
         </text>
         <text
           x={720}
           y={20}
-          fontSize={12}
           fill="#5f6871"
-          fontWeight={600}
           textAnchor="end"
+          style={{
+            font: 'var(--MH-Type-Label-Small)',
+            letterSpacing: 0,
+          }}
         >
           Opportunities
         </text>
@@ -212,8 +227,11 @@ export default function NetworkGraph({ round }) {
               x={n.x - 12}
               y={n.y + 4}
               textAnchor="end"
-              fontSize={12}
               fill="#171717"
+              style={{
+                font: 'var(--MH-Type-Body-Base)',
+                letterSpacing: 0,
+              }}
             >
               {n.name}
             </text>
@@ -233,11 +251,20 @@ export default function NetworkGraph({ round }) {
             <text
               x={n.x + 12}
               y={n.y + 4}
-              fontSize={12}
               fill="#171717"
+              style={{
+                font: 'var(--MH-Type-Body-Base)',
+                letterSpacing: 0,
+              }}
             >
               {n.title}{" "}
-              <tspan fill="#888" fontSize={10}>
+              <tspan
+                fill="#888"
+                style={{
+                  font: 'var(--MH-Type-Body-Base)',
+                  letterSpacing: 0,
+                }}
+              >
                 · cap {n.capacity}
               </tspan>
             </text>

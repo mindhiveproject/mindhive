@@ -1,25 +1,63 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { Modal } from "semantic-ui-react";
+import { useRouter } from "next/router";
 import useTranslation from "next-translate/useTranslation";
+import clsx from "clsx";
+import styled from "styled-components";
 
 import Button from "../../../../DesignSystem/Button";
 import Chip from "../../../../DesignSystem/Chip";
-import StyledModal from "../../../../styles/StyledModal";
+import { QuestionMarkIcon } from "../../../../DesignSystem/Icons";
+import MessageCard from "../../../../DesignSystem/MessageCard";
+import Modal from "../../../../DesignSystem/Modal";
 import { EXPLORE_OPPORTUNITY_DETAIL } from "../../../../Queries/Opportunity";
 import { GET_CONNECT_ROUND, NETWORK_OPPORTUNITIES_FOR_ROUND } from "../../../../Queries/ConnectRound";
+import { FORM_DEFINITION_BY_ID } from "../../../../Queries/FormDefinition";
 import { MARK_OPPORTUNITY_REVIEW_NOTES_READ } from "../../../../Mutations/OpportunityReviewNote";
 import { ReadOnlyTipTap } from "../../../../TipTap/ReadOnlyTipTap";
-import { hydrateProposalInputs } from "../../../Connect/Opportunities/OpportunityProposalConfig";
-import ReturnOpportunityModal from "../../../Connect/ReturnOpportunityModal";
+import { hydrateProposalInputs } from "../../../SponsorConnect/Opportunities/OpportunityProposalConfig";
 import OpportunityReviewNotesThread from "../../../Connect/OpportunityReviewNotesThread";
-import { isReturnableOpportunityStatus } from "../../../Connect/returnOpportunityUtils";
+import OpportunityClassForum from "../../../Connect/OpportunityClassForum";
+import { UPDATE_OPPORTUNITY } from "../../../../Mutations/Opportunity";
+import OpportunityFollowUpFormPanel from "../../../SponsorConnect/Opportunities/OpportunityFollowUpFormPanel";
+import DefinitionForm from "../../../../Forms/DefinitionForm";
+import ReviewCard from "../../../../Forms/DefinitionForm/ReviewCard";
+import ReviewField from "../../../../Forms/DefinitionForm/ReviewField";
+import {
+  isReturnableOpportunityStatus,
+  returnOpportunityToSponsor,
+} from "../../../Connect/returnOpportunityUtils";
+import OpportunityPeoplePanels from "../../../Connect/OpportunityPeoplePanels";
+import {
+  getPrimarySponsor,
+  getOpportunityMentors,
+} from "../../../../../lib/opportunityPeople";
+import { useUser } from "../../../../Utils/Access/User";
 import {
   getUnreadSponsorReplyNotes,
   REVIEW_NOTE_KIND,
 } from "../../../../../lib/reviewThreadRound";
+import {
+  OPPORTUNITY_PREVIEW_TABS,
+  formTabKey,
+  parseFormTabKey,
+  resolveOpportunityPreviewTab,
+  resolvePreviewFollowUpForms,
+} from "../../../../../lib/opportunityPreviewTabs";
+import {
+  getIntakeProposalFormDefinitionId,
+  isProposalFormAnswerComplete,
+} from "../../../../../lib/opportunityProposalData";
+import OpportunityIntroVideoPlayer from "../../../Connect/OpportunityIntroVideoPlayer";
+import { hasOpportunityPlayableVideo } from "../../../../../lib/opportunityVideoEmbed";
 
-const DIRECT_VIDEO_EXT = /\.(mp4|webm|mov|m4v|ogg|ogv)(\?|#|$)/i;
+/*
+ * Backlog (Available / Pre-selected grid — later):
+ * - Review with unread should open this modal and open the Messages panel
+ *   (e.g. initialChatOpen), without marking notes read until Messages opens.
+ * - Revisit dual selection paths (grid checkbox vs modal Select/Remove).
+ * - Clarify or replace the opaque `!` InfoPopover vs Review.
+ */
 
 const STATUS_KEYS = {
   draft: "draft",
@@ -51,99 +89,274 @@ const CLASS_TYPE_LABELS = {
   ell: "ell",
 };
 
+/** Teacher review should see sponsor-gated intake fields too. */
+const PREVIEW_VIEWER_ROLES = ["teacher", "admin", "sponsor", "mentor"];
+
 function toOptionKey(value) {
-  return value.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+  return String(value || "").replace(/_([a-z])/g, (_, c) => c.toUpperCase());
 }
+
+const ChipSelectorRow = styled.div`
+  position: sticky;
+  top: -4px;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + ${(p) => (p.$chatOpen ? "40px" : "24px")});
+  min-width: 0;
+  margin-left: -24px;
+  /* Breathing room under frosted header; keep bottom pad for chip row */
+  padding: 8px ${(p) => (p.$chatOpen ? "16px" : "0")} 8px 24px;
+  box-sizing: border-box;
+  border-bottom: 1px solid rgba(211, 218, 224, 0.45);
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px) saturate(1.2);
+  -webkit-backdrop-filter: blur(12px) saturate(1.2);
+`;
+
+const FieldsGrid = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px 16px;
+  width: 100%;
+  min-width: 0;
+
+  > * {
+    min-width: 0;
+  }
+`;
+
+const FormStatusText = styled.p`
+  margin: 0;
+  font: var(--MH-Type-Body-Base);
+  letter-spacing: 0;
+  color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+`;
+
+const SplitShell = styled.div`
+  display: grid;
+  grid-template-columns: ${(p) => (p.$chatOpen ? "minmax(0, 1fr) minmax(300px, 400px)" : "minmax(0, 1fr)")};
+  gap: 0;
+  min-height: 0;
+  flex: 1;
+  height: 100%;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: ${(p) => (p.$chatOpen ? "minmax(0, 1fr) minmax(240px, 40%)" : "minmax(0, 1fr)")};
+  }
+`;
+
+/**
+ * Clearance under DesignSystem Modal frostedChrome overlays.
+ * Modal measures title/actions and sets --ds-modal-frosted-pad-top/bottom
+ * so multi-line titles do not cover sticky chip rows.
+ */
+const FROSTED_CHROME_PAD_TOP = "var(--ds-modal-frosted-pad-top, 64px)";
+const FROSTED_CHROME_PAD_BOTTOM = "var(--ds-modal-frosted-pad-bottom, 96px)";
+
+const ContentPane = styled.div`
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-top: ${FROSTED_CHROME_PAD_TOP};
+  padding-bottom: ${FROSTED_CHROME_PAD_BOTTOM};
+  padding-right: ${(p) => (p.$chatOpen ? "16px" : "0")};
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  box-sizing: border-box;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+`;
+
+const ChatPane = styled.aside`
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: ${FROSTED_CHROME_PAD_TOP};
+  padding-bottom: ${FROSTED_CHROME_PAD_BOTTOM};
+  padding-left: 16px;
+  padding-right: 16px;
+  border-left: 1px solid #d3dae0;
+  background: transparent;
+  box-sizing: border-box;
+
+  @media (max-width: 900px) {
+    border-left: none;
+    border-top: 1px solid #d3dae0;
+    padding-left: 0;
+    padding-right: 0;
+    padding-top: 16px;
+    padding-bottom: ${FROSTED_CHROME_PAD_BOTTOM};
+  }
+`;
+
+const ChatPaneTitle = styled.h3`
+  margin: 0;
+  flex-shrink: 0;
+  font: var(--MH-Type-Title-Small);
+  letter-spacing: 0;
+  color: var(--MH-Theme-Neutrals-Black, #171717);
+`;
+
+const ChatThreadWrap = styled.div`
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+`;
+
+const TitleRow = styled.span`
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-width: 0;
+  flex-wrap: nowrap;
+`;
+
+const TitleText = styled.span`
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  white-space: normal;
+`;
+
+const HeaderActions = styled.span`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: flex-start;
+`;
+
+const MessagesToggleWrap = styled.div`
+  position: relative;
+  flex-shrink: 0;
+`;
+
+const UnreadBadge = styled.span`
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 100px;
+  background: var(--MH-Theme-Secondary-Dark, #6f26ce);
+  color: #ffffff;
+  font: var(--MH-Type-Label-Small);
+  letter-spacing: 0;
+  text-align: center;
+  box-sizing: border-box;
+  pointer-events: none;
+`;
 
 const META_ITEM_STYLE = {
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
-  width: "auto",
-  justifyContent: "space-between",
-  padding: "10px 14px",
-  borderRadius: 10,
-  background: "#f7f9f8",
+  gap: 6,
+  minWidth: 0,
+  width: "100%",
 };
 
 const META_LABEL_STYLE = {
-  fontSize: 11,
-  color: "#888",
-  textTransform: "uppercase",
+  font: 'var(--MH-Type-Label-Base)',
+  letterSpacing: 0,
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
 };
 
 const META_VALUE_STYLE = {
-  marginTop: 2,
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "10px 12px",
+  borderRadius: 8,
+  border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+  font: 'var(--MH-Type-Body-Base)',
+  letterSpacing: 0,
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  whiteSpace: "pre-wrap",
+};
+
+const FieldItemShell = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  width: 100%;
+`;
+
+const FIELD_LABEL_STYLE = {
+  font: 'var(--MH-Type-Label-Base)',
+  letterSpacing: 0,
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+};
+
+const FIELD_VALUE_STYLE = {
+  width: "100%",
+  boxSizing: "border-box",
+  padding: "10px 12px",
+  borderRadius: 8,
+  border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+  font: 'var(--MH-Type-Body-Base)',
+  letterSpacing: 0,
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+};
+
+/** Highlight keeps a border weight cue plus text; color is not the only signal. */
+const FIELD_VALUE_HIGHLIGHT_STYLE = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  border: "2px solid var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   fontWeight: 600,
-  color: "#171717",
+};
+
+/** Messages: tonal variant with tertiary fill. */
+const TOOLBAR_TONAL_STYLE = {
+  border: "0 solid var(--MH-Theme-Tertiary-Medium, #d3e0e3)",
+  background: "var(--MH-Theme-Tertiary-Medium, #d3e0e3)",
+};
+
+const PROPOSAL_SECTION_STYLE = {
+  display: "grid",
+  gap: 16,
+  paddingTop: 4,
 };
 
 const SECTION_TITLE_STYLE = {
   margin: 0,
-  fontSize: 16,
-  fontWeight: 700,
-  color: "#171717",
+  font: 'var(--MH-Type-Title-Large)',
+  letterSpacing: 0,
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
 };
 
 const BODY_TEXT_STYLE = {
   margin: 0,
-  color: "#5f6871",
-  fontSize: 14,
-  lineHeight: 1.6,
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
+  font: 'var(--MH-Type-Body-Base)',
+  letterSpacing: 0,
   whiteSpace: "pre-wrap",
 };
 
-function extractUrl(raw) {
-  if (!raw) return null;
-  const trimmed = String(raw).trim();
-  if (!trimmed) return null;
-  const m = trimmed.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-  return m ? m[1] : trimmed;
-}
-
-function isDirectVideoFile(url) {
-  if (!url) return false;
-  try {
-    return DIRECT_VIDEO_EXT.test(new URL(url).pathname);
-  } catch {
-    return DIRECT_VIDEO_EXT.test(url);
-  }
-}
-
-function getEmbedUrl(rawUrl) {
-  if (!rawUrl) return null;
-  try {
-    const u = new URL(rawUrl);
-    const host = u.hostname.replace(/^www\./, "");
-    if (host === "youtube.com" || host === "m.youtube.com") {
-      const v = u.searchParams.get("v");
-      if (v) return `https://www.youtube.com/embed/${v}`;
-      const shortsMatch = u.pathname.match(/^\/shorts\/([^/]+)/);
-      if (shortsMatch) return `https://www.youtube.com/embed/${shortsMatch[1]}`;
-      const embedMatch = u.pathname.match(/^\/embed\/([^/]+)/);
-      if (embedMatch) return `https://www.youtube.com/embed/${embedMatch[1]}`;
-    }
-    if (host === "youtu.be") {
-      const id = u.pathname.replace(/^\//, "");
-      if (id) return `https://www.youtube.com/embed/${id}`;
-    }
-    if (host === "vimeo.com" || host === "player.vimeo.com") {
-      const id = u.pathname.replace(/^\/(video\/)?/, "").split("/")[0];
-      if (id) return `https://player.vimeo.com/video/${id}`;
-    }
-    if (host === "loom.com" || host.endsWith(".loom.com")) {
-      const m = u.pathname.match(/\/(share|embed)\/([^/?]+)/);
-      if (m) return `https://www.loom.com/embed/${m[2]}`;
-    }
-    if (host === "drive.google.com") {
-      const m = u.pathname.match(/\/file\/d\/([^/]+)/);
-      if (m) return `https://drive.google.com/file/d/${m[1]}/preview`;
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
+const MUTED_TEXT_STYLE = {
+  margin: 0,
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
+};
 
 function displayName(profile) {
   if (!profile) return null;
@@ -162,44 +375,44 @@ function formatDate(value) {
   }
 }
 
-function MetaItem({ label, value, style }) {
+function MetaItem({ label, value, style, valueStyle }) {
   if (value == null || value === "") return null;
   return (
     <div style={style ? { ...META_ITEM_STYLE, ...style } : META_ITEM_STYLE}>
       <div style={META_LABEL_STYLE}>{label}</div>
-      <div style={META_VALUE_STYLE}>{value}</div>
+      <div
+        style={
+          valueStyle
+            ? { ...META_VALUE_STYLE, ...valueStyle }
+            : META_VALUE_STYLE
+        }
+      >
+        {value}
+      </div>
     </div>
+  );
+}
+
+function FieldItem({ label, value, highlight, className }) {
+  if (value == null || value === "") return null;
+  const valueStyle = {
+    ...FIELD_VALUE_STYLE,
+    ...(highlight ? FIELD_VALUE_HIGHLIGHT_STYLE : null),
+  };
+  return (
+    <FieldItemShell className={clsx(className)}>
+      <span style={FIELD_LABEL_STYLE}>{label}</span>
+      <span style={valueStyle}>{value}</span>
+    </FieldItemShell>
   );
 }
 
 function PreviewSection({ title, children }) {
   if (!children) return null;
   return (
-    <div style={{ display: "grid", gap: 10 }}>
+    <div style={{ display: "grid", gap: 8 }}>
       <h4 style={SECTION_TITLE_STYLE}>{title}</h4>
       {children}
-    </div>
-  );
-}
-
-const ANSWER_BOX_STYLE = {
-  padding: "12px 14px",
-  borderRadius: 10,
-  background: "#f7f9f8",
-};
-
-function TextBlock({ label, value, html = false }) {
-  if (!value) return null;
-  return (
-    <div style={{ display: "grid", gap: 8 }}>
-      <strong style={{ fontSize: 14, color: "#171717" }}>{label}</strong>
-      <div style={ANSWER_BOX_STYLE}>
-        {html ? (
-          <ReadOnlyTipTap dangerouslySetInnerHTML={{ __html: value }} />
-        ) : (
-          <p style={BODY_TEXT_STYLE}>{value}</p>
-        )}
-      </div>
     </div>
   );
 }
@@ -211,72 +424,18 @@ function Stars({ value }) {
       {[1, 2, 3, 4, 5].map((n) => (
         <span
           key={n}
-          style={{ color: n <= v ? "#f5b800" : "#d3dae0", fontSize: 14 }}
+          style={{
+            color:
+              n <= v
+                ? "var(--MH-Theme-Neutrals-Black, #171717)"
+                : "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
+            fontSize: 14,
+          }}
         >
           {n <= v ? "★" : "☆"}
         </span>
       ))}
     </span>
-  );
-}
-
-function ProfilePanel({ imageSrc, name, lines = [] }) {
-  if (!name) return null;
-  return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "flex-start",
-        width: "fit-content",
-        gap: 14,
-        padding: 14,
-        borderRadius: 12,
-        background: "#f7f9f8",
-        border: "1px solid #A1A1A1",
-      }}
-    >
-      {imageSrc ? (
-        <img
-          src={imageSrc}
-          alt=""
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: "50%",
-            objectFit: "cover",
-            flex: "none",
-            boxShadow: "0 0 0 1px #A1A1A1", // outer border using box-shadow
-       
-          }}
-        />
-      ) : (
-        <span
-          style={{
-            width: 56,
-            height: 56,
-            borderRadius: "50%",
-            background: "#d3dae0",
-            color: "#5f6871",
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontWeight: 600,
-            fontSize: 22,
-            flex: "none",
-          }}
-        >
-          {name.charAt(0).toUpperCase()}
-        </span>
-      )}
-      <div style={{ display: "grid", gap: 4, minWidth: 0 }}>
-        <span style={{ fontWeight: 600, color: "#171717" }}>{name}</span>
-        {lines.filter(Boolean).map((line) => (
-          <span key={line} style={{ color: "#5f6871", fontSize: 13 }}>
-            {line}
-          </span>
-        ))}
-      </div>
-    </div>
   );
 }
 
@@ -298,10 +457,21 @@ export default function OpportunityPreviewModal({
   opportunityId,
   onClose,
   matchingRoundContext,
+  initialTab = null,
+  /** Hide workflow status chip (e.g. student read-only class view). */
+  hideStatus = false,
+  /** Class that owns this teacher preview (scopes the class FAQ). */
+  classId = null,
 }) {
   const { t } = useTranslation("classes");
   const { t: tConnect } = useTranslation("connect");
-  const [returnModalOpen, setReturnModalOpen] = useState(false);
+  const router = useRouter();
+  const { user } = useUser();
+  const [activeTab, setActiveTab] = useState(OPPORTUNITY_PREVIEW_TABS.detail);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [showReturnInvite, setShowReturnInvite] = useState(false);
+  const [returnError, setReturnError] = useState(null);
+  const [toggleFlash, setToggleFlash] = useState(null);
   const markedReadNoteIdsRef = useRef(new Set());
 
   const isInMatchingRound =
@@ -313,14 +483,29 @@ export default function OpportunityPreviewModal({
   const showNoRoundHint = matchingRoundContext?.noRoundForNetwork;
   const showMatchingRoundSection = Boolean(matchingRoundContext);
 
-  const handleToggleMatchingRound = () => {
-    if (!opportunityId || !canManage || isToggling) return;
-    matchingRoundContext?.toggleOpportunity?.(opportunityId);
-  };
-
   const matchingRoundTitle =
     matchingRoundContext?.roundTitle ||
     t("opportunities.matchingRound.title", {}, { default: "Matching round" });
+
+  const handleToggleMatchingRound = async () => {
+    if (!opportunityId || !canManage || isToggling) return;
+    const wasInRound = Boolean(isInMatchingRound);
+    const ok = await matchingRoundContext?.toggleOpportunity?.(opportunityId);
+    if (!ok) return;
+    setToggleFlash(
+      wasInRound
+        ? t(
+            "opportunities.preview.matchingRound.removedFromRound",
+            { title: matchingRoundTitle },
+            { default: "Removed from {{title}}." },
+          )
+        : t(
+            "opportunities.preview.matchingRound.addedToRound",
+            { title: matchingRoundTitle },
+            { default: "Added to {{title}}." },
+          ),
+    );
+  };
 
   const matchingRoundButtonLabel = isToggling
     ? t("opportunities.preview.matchingRound.saving", {}, { default: "Saving…" })
@@ -344,17 +529,19 @@ export default function OpportunityPreviewModal({
 
   const opp = data?.opportunity;
   const viewerId = data?.authenticatedItem?.id;
-  const proposal = useMemo(() => hydrateProposalInputs(opp), [opp]);
 
   const coverSrc = opp?.coverImage?.url || opp?.coverImageUrl || null;
-  const mentorName = displayName(opp?.mentor);
+  const primarySponsor = getPrimarySponsor(opp);
+  const primaryMentor = getOpportunityMentors(opp)[0] || null;
+  const headerContact = primaryMentor || primarySponsor;
+  const mentorName = displayName(headerContact);
   const orgName = opp?.organization?.name || null;
   const mentorAvatar =
-    opp?.mentor?.image?.keystoneImage?.url ||
-    opp?.mentor?.image?.image?.publicUrlTransformed ||
+    headerContact?.image?.keystoneImage?.url ||
+    headerContact?.image?.image?.publicUrlTransformed ||
     null;
   const orgLogo = opp?.organization?.logo?.url || null;
-  const mentorProfileId = opp?.mentor?.publicId || null;
+  const mentorProfileId = headerContact?.publicId || null;
   const orgId = opp?.organization?.id || null;
   const mentorProfileUrl = mentorProfileId
     ? `/dashboard/connect/with?id=${encodeURIComponent(mentorProfileId)}`
@@ -379,11 +566,100 @@ export default function OpportunityPreviewModal({
     opp?.status &&
     isReturnableOpportunityStatus(opp.status);
 
+  const showChat = Boolean(canManage && activeRoundId);
+
+  const followUpForms = useMemo(
+    () =>
+      resolvePreviewFollowUpForms({
+        activeRoundId,
+        rounds: opp?.rounds || [],
+        contextFormDefinitions: matchingRoundContext?.formDefinitions,
+        roundTitle: matchingRoundContext?.roundTitle || null,
+        networkId: matchingRoundContext?.selectedNetworkId || null,
+      }),
+    [
+      activeRoundId,
+      opp?.rounds,
+      matchingRoundContext?.formDefinitions,
+      matchingRoundContext?.roundTitle,
+      matchingRoundContext?.selectedNetworkId,
+    ],
+  );
+
+  const intakeFormDefinitionId = useMemo(() => {
+    const excludeIds = followUpForms.map((f) => f.id).filter(Boolean);
+    return getIntakeProposalFormDefinitionId(opp?.proposalData, excludeIds);
+  }, [opp?.proposalData, followUpForms]);
+
+  const { data: intakeFormData, loading: intakeFormLoading } = useQuery(
+    FORM_DEFINITION_BY_ID,
+    {
+      variables: { id: intakeFormDefinitionId },
+      skip: !intakeFormDefinitionId,
+      fetchPolicy: "cache-and-network",
+    },
+  );
+  const intakeFormDefinition = intakeFormData?.formDefinition || null;
+
+  const proposal = useMemo(
+    () => hydrateProposalInputs(opp, intakeFormDefinitionId),
+    [opp, intakeFormDefinitionId],
+  );
+
+  const resolvedTab = resolveOpportunityPreviewTab(activeTab, {
+    followUpForms,
+    // Chat is no longer a content tab; it opens as an on-demand side panel.
+    showChat: false,
+    showForum: Boolean(classId),
+  });
+
+  const activeFollowUpForm = useMemo(() => {
+    const formId = parseFormTabKey(resolvedTab);
+    if (!formId) return null;
+    return followUpForms.find((f) => f.id === formId) || null;
+  }, [resolvedTab, followUpForms]);
+
+  useEffect(() => {
+    if (!open) {
+      setChatOpen(false);
+      setShowReturnInvite(false);
+      setReturnError(null);
+      setToggleFlash(null);
+      return;
+    }
+    const nextTab =
+      initialTab === OPPORTUNITY_PREVIEW_TABS.chat
+        ? OPPORTUNITY_PREVIEW_TABS.detail
+        : initialTab || OPPORTUNITY_PREVIEW_TABS.detail;
+    setActiveTab(nextTab);
+    setChatOpen(false);
+    setShowReturnInvite(false);
+    setReturnError(null);
+    setToggleFlash(null);
+  }, [open, opportunityId, initialTab]);
+
+  useEffect(() => {
+    if (activeTab !== resolvedTab) {
+      setActiveTab(resolvedTab);
+    }
+  }, [activeTab, resolvedTab]);
+
   const roundReviewNotes = useMemo(() => {
     const notes = opp?.reviewNotes || [];
     if (!activeRoundId) return [];
     return notes.filter((note) => note.round?.id === activeRoundId);
   }, [opp?.reviewNotes, activeRoundId]);
+
+  const unreadSponsorReplies = useMemo(() => {
+    if (!viewerId || !activeRoundId) return [];
+    return getUnreadSponsorReplyNotes({
+      notes: opp?.reviewNotes,
+      roundId: activeRoundId,
+      viewerId,
+    });
+  }, [opp?.reviewNotes, activeRoundId, viewerId]);
+
+  const unreadCount = unreadSponsorReplies.length;
 
   const returnRefetchQueries = useMemo(() => {
     const queries = [
@@ -408,25 +684,24 @@ export default function OpportunityPreviewModal({
   }, [opportunityId, activeRoundId, selectedNetworkId]);
 
   const [markNotesRead] = useMutation(MARK_OPPORTUNITY_REVIEW_NOTES_READ);
+  const [updateOpportunity, { loading: returning }] = useMutation(
+    UPDATE_OPPORTUNITY,
+    {
+      refetchQueries: returnRefetchQueries,
+      awaitRefetchQueries: true,
+    },
+  );
 
-  // Mark unread sponsor replies as read when the reviewer opens this preview
-  // for a matching round. Guard with a ref so we only fire once per note id.
+  // Mark sponsor replies read only once the teacher opens Messages (not on modal open).
   useEffect(() => {
     if (!open) {
       markedReadNoteIdsRef.current = new Set();
       return;
     }
-    if (!opportunityId || !activeRoundId || !viewerId || !opp?.reviewNotes) {
-      return;
-    }
+    if (!chatOpen || !opportunityId || !activeRoundId || !viewerId) return;
 
-    const unread = getUnreadSponsorReplyNotes({
-      notes: opp.reviewNotes,
-      roundId: activeRoundId,
-      viewerId,
-    });
-    const noteIds = unread
-      .map((note) => note?.id)
+    const noteIds = unreadSponsorReplies
+      .map((note) => note.id)
       .filter((id) => id && !markedReadNoteIdsRef.current.has(id));
     if (noteIds.length === 0) return;
 
@@ -442,17 +717,33 @@ export default function OpportunityPreviewModal({
     });
   }, [
     open,
+    chatOpen,
     opportunityId,
     activeRoundId,
     viewerId,
-    opp?.reviewNotes,
+    unreadSponsorReplies,
     markNotesRead,
     returnRefetchQueries,
   ]);
 
-  const handleReturnSuccess = () => {
-    setReturnModalOpen(false);
-    onClose?.();
+  const handleReturnAndWriteMessage = async () => {
+    if (!opportunityId || returning) return;
+    setReturnError(null);
+    try {
+      await returnOpportunityToSponsor({
+        updateOpportunity,
+        opportunityId,
+      });
+      setChatOpen(true);
+      setShowReturnInvite(true);
+    } catch (e) {
+      setReturnError(
+        e?.message ||
+          t("opportunities.preview.returnModal.error", {}, {
+            default: "Could not return this opportunity. Please try again.",
+          }),
+      );
+    }
   };
 
   const categoryKey = CATEGORY_LABELS[opp?.projectCategory];
@@ -462,29 +753,9 @@ export default function OpportunityPreviewModal({
       })
     : opp?.projectCategory;
 
-  const cleanVideoUrl = extractUrl(opp?.videoUrl);
-  const directVideoSrc =
-    opp?.videoFile?.url ||
-    (isDirectVideoFile(cleanVideoUrl) ? cleanVideoUrl : null);
-  const embedUrl = !directVideoSrc ? getEmbedUrl(cleanVideoUrl) : null;
-  const fallbackIframeSrc =
-    !directVideoSrc && !embedUrl && cleanVideoUrl ? cleanVideoUrl : null;
-
-  const overviewLabel = (key, fallback) =>
-    tConnect(`opportunityEditor.overview.${key}`, {}, { default: fallback });
-
-  const overviewOptionLabel = (group, value) => {
-    if (!value) return null;
-    return tConnect(`opportunityEditor.overview.${group}.${toOptionKey(value)}`, {}, {
-      default: value,
-    });
-  };
-
-  const formatMultiOptions = (values, group) => {
-    const list = Array.isArray(values) ? values : [];
-    if (!list.length) return null;
-    return list.map((value) => overviewOptionLabel(group, value)).join(", ");
-  };
+  const openVideoInNewTabLabel = tConnect("opportunityEditor.openVideoInNewTab", {}, {
+    default: "Open video in new tab",
+  });
 
   const gradeLevelsLabel = (opp?.preferGradeLevels || [])
     .map((value) =>
@@ -513,80 +784,333 @@ export default function OpportunityPreviewModal({
       })
     : null;
 
+  const overviewLabel = (key, fallback) =>
+    tConnect(`opportunityEditor.overview.${key}`, {}, { default: fallback });
+
+  const overviewOptionLabel = (group, value) => {
+    if (!value) return null;
+    return tConnect(
+      `opportunityEditor.overview.${group}.${toOptionKey(value)}`,
+      {},
+      { default: value },
+    );
+  };
+
+  const formatMultiOptions = (values, group) => {
+    const list = Array.isArray(values) ? values : [];
+    if (!list.length) return null;
+    return list.map((value) => overviewOptionLabel(group, value)).join(", ");
+  };
+
   const yesNoLabel = (value) =>
-    value
-      ? overviewOptionLabel("yesNo", value)
-      : null;
+    value ? overviewOptionLabel("yesNo", value) : null;
+
+  const hasLegacyProposalContent = Boolean(
+    proposal.relevance ||
+      proposal.requiresSpecialResources ||
+      proposal.specialResourcesNotes ||
+      proposal.datasetProvision?.length ||
+      proposal.expectedDeliverables?.length ||
+      proposal.anticipatedObstacles ||
+      proposal.fieldResearchRequired ||
+      proposal.fieldResearchTravelDetails ||
+      proposal.requiredSoftware?.length ||
+      proposal.requiredHardware?.length ||
+      proposal.additionalNotes ||
+      proposal.internshipInterest,
+  );
+
+  const showIntakeDefinitionForm = Boolean(intakeFormDefinition);
+  const showLegacyProposalBlocks =
+    !showIntakeDefinitionForm && !intakeFormLoading && hasLegacyProposalContent;
+
+  const modalTitle =
+    opp?.title ||
+    t("opportunities.networkOpportunitiesTitle", {}, {
+      default: "Network opportunities",
+    });
+
+  const showChatPane = Boolean(showChat && chatOpen);
+  const messagesLabel = chatOpen
+    ? t("opportunities.preview.closeMessages", {}, { default: "Hide messages" })
+    : t("opportunities.preview.messages", {}, { default: "Messages" });
+  const messagesAriaLabel =
+    !chatOpen && unreadCount > 0
+      ? t(
+          "opportunities.preview.messagesUnreadAria",
+          { count: unreadCount },
+          { default: "Messages, {{count}} unread" },
+        )
+      : messagesLabel;
+
+  const messagesToggleButton = showChat ? (
+    <MessagesToggleWrap>
+      <Button
+        type="button"
+        variant="tonal"
+        style={TOOLBAR_TONAL_STYLE}
+        aria-pressed={chatOpen}
+        aria-label={messagesAriaLabel}
+        title={messagesAriaLabel}
+        leadingIcon={
+          <img
+            src="/assets/icons/message.svg"
+            alt=""
+            aria-hidden
+            width={20}
+            height={20}
+          />
+        }
+        onClick={() => setChatOpen((prev) => !prev)}
+      >
+        {messagesLabel}
+      </Button>
+      {!chatOpen && unreadCount > 0 ? (
+        <UnreadBadge aria-hidden>
+          {unreadCount > 9 ? "9+" : unreadCount}
+        </UnreadBadge>
+      ) : null}
+    </MessagesToggleWrap>
+  ) : null;
+
+  const modalTitleNode = (
+    <TitleRow>
+      <TitleText>{modalTitle}</TitleText>
+      <HeaderActions>
+        {statusLabel && !hideStatus ? (
+          <Chip label={statusLabel} />
+        ) : null}
+        {messagesToggleButton}
+      </HeaderActions>
+    </TitleRow>
+  );
+
+  const teamSizeLabel =
+    opp?.teamSize > 1
+      ? t(
+          "opportunities.preview.teamSizeTeam",
+          { size: opp.teamSize },
+          { default: "Team of {{size}}" },
+        )
+      : t("opportunities.preview.teamSizeSolo", {}, { default: "Solo" });
+
+  const allowsTeamPreferencesLabel =
+    opp?.allowsTeamPreferences == null
+      ? null
+      : opp.allowsTeamPreferences
+        ? t("opportunities.preview.yes", {}, { default: "Yes" })
+        : t("opportunities.preview.no", {}, { default: "No" });
+
+  const opportunityFormLabel = t("opportunities.preview.tabs.detail", {}, {
+    default: "Original intake form",
+  });
+  const peopleTabLabel = t("opportunities.preview.tabs.peopleAndOrganization", {}, {
+    default: "People & Organization",
+  });
+  const forumTabLabel = t("opportunities.classForum.tab", {}, {
+    default: "Class FAQ",
+  });
+  const followUpFallbackLabel = tConnect(
+    "opportunityEditor.tabs.followUpFallback",
+    {},
+    { default: "Follow-up form" },
+  );
+
+  const resolveFormStatusLabel = (kind) => {
+    if (kind === "intake") {
+      return tConnect("opportunityEditor.tabs.originalIntake", {}, {
+        default: "Original intake",
+      });
+    }
+    if (kind === "complete") {
+      return tConnect("opportunityEditor.tabs.complete", {}, {
+        default: "Complete",
+      });
+    }
+    return tConnect("opportunityEditor.tabs.incomplete", {}, {
+      default: "Incomplete",
+    });
+  };
+
+  const selectorChips = [
+    {
+      key: OPPORTUNITY_PREVIEW_TABS.detail,
+      label: opportunityFormLabel,
+    },
+    ...followUpForms.map((form) => ({
+      key: formTabKey(form.id),
+      label: form.title || followUpFallbackLabel,
+    })),
+    {
+      key: OPPORTUNITY_PREVIEW_TABS.people,
+      label: peopleTabLabel,
+      leading: (
+        <img
+          src="/assets/connect/group.svg"
+          alt=""
+          aria-hidden
+          width={20}
+          height={16}
+        />
+      ),
+    },
+    ...(classId
+      ? [
+          {
+            key: OPPORTUNITY_PREVIEW_TABS.forum,
+            label: forumTabLabel,
+            leading: <QuestionMarkIcon width={18} height={18} />,
+          },
+        ]
+      : []),
+  ];
+
+  const selectPreviewTab = (tabKey) => {
+    setActiveTab(tabKey);
+  };
+
+  const deselectPreviewTab = () => {
+    setActiveTab(OPPORTUNITY_PREVIEW_TABS.detail);
+  };
+
+  const activeFormStatusLabel = (() => {
+    if (resolvedTab === OPPORTUNITY_PREVIEW_TABS.detail) {
+      return resolveFormStatusLabel("intake");
+    }
+    if (activeFollowUpForm) {
+      const complete = isProposalFormAnswerComplete(
+        opp?.proposalData,
+        activeFollowUpForm.id,
+        opp?.videoFile,
+      );
+      return resolveFormStatusLabel(complete ? "complete" : "incomplete");
+    }
+    return null;
+  })();
+
+  const modalActions = (
+    <div
+      style={{
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "stretch",
+        gap: 12,
+        width: "100%",
+      }}
+    >
+      {toggleFlash ? (
+        <MessageCard
+          variant="success"
+          message={toggleFlash}
+          onClose={() => setToggleFlash(null)}
+          closeAriaLabel={t("opportunities.preview.flashDismiss", {}, {
+            default: "Dismiss",
+          })}
+        />
+      ) : null}
+      {returnError ? (
+        <MessageCard
+          variant="warning"
+          message={returnError}
+          onClose={() => setReturnError(null)}
+          closeAriaLabel={t("opportunities.preview.flashDismiss", {}, {
+            default: "Dismiss",
+          })}
+        />
+      ) : null}
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "flex-end",
+          gap: 16,
+          width: "100%",
+          flexWrap: "wrap",
+        }}
+      >
+        <Button variant="outline" onClick={onClose}>
+          {t("opportunities.preview.close", {}, { default: "Close" })}
+        </Button>
+        {canReturnToSponsor ? (
+          <Button
+            variant="outline"
+            onClick={handleReturnAndWriteMessage}
+            disabled={returning}
+          >
+            {returning
+              ? t("opportunities.preview.returnModal.submitting", {}, {
+                  default: "Returning…",
+                })
+              : t("opportunities.preview.returnToSponsor", {}, {
+                  default: "Return and write message",
+                })}
+          </Button>
+        ) : null}
+        {showMatchingRoundSection ? (
+          showNoRoundHint ? (
+            <span
+              className="MH-Type-Body-Base"
+              style={{ ...MUTED_TEXT_STYLE }}
+            >
+              {t("opportunities.preview.matchingRound.noRoundHint", {}, {
+                default:
+                  "Create a matching round above to include this opportunity.",
+              })}
+            </span>
+          ) : canManage ? (
+            <Button
+              variant={isInMatchingRound ? "outline" : "filled"}
+              onClick={handleToggleMatchingRound}
+              disabled={isToggling}
+            >
+              {matchingRoundButtonLabel}
+            </Button>
+          ) : null
+        ) : null}
+      </div>
+    </div>
+  );
 
   return (
-    <Modal open={open} onClose={onClose} size="large">
-      <Modal.Header>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12}}>
-          <div style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3, color: "#171717" }}>
-            {opp?.title ||
-              t("opportunities.networkOpportunitiesTitle", {}, {
-                default: "Network opportunities",
-              })}
-          </div>
-          {(mentorName || orgName) && (
-            <div
+    <>
+      <Modal
+        open={open}
+        onClose={onClose}
+        size="large"
+        maxWidth={showChatPane ? 1280 : 960}
+        maxHeight="90vh"
+        height="90vh"
+        title={modalTitleNode}
+        actions={modalActions}
+        frostedChrome
+        bodyStyle={{
+          overflow: "hidden",
+          display: "flex",
+          flexDirection: "column",
+          flex: 1,
+          minHeight: 0,
+        }}
+      >
+          {loading && !opp ? (
+            <p
               style={{
-                display: "flex",
-                flexWrap: "wrap",
-                gap: 8,
-                justifyContent: "flex-end",
+                ...MUTED_TEXT_STYLE,
+                paddingTop: FROSTED_CHROME_PAD_TOP,
+                paddingBottom: FROSTED_CHROME_PAD_BOTTOM,
               }}
             >
-              {mentorName ? (
-                <Chip
-                  label={mentorName}
-                  shape="pill"
-                  leading={chipLeadingImage(mentorAvatar, mentorName)}
-                  onClick={
-                    mentorProfileUrl
-                      ? () => window.open(mentorProfileUrl, "_blank", "noopener,noreferrer")
-                      : undefined
-                  }
-                  ariaLabel={
-                    mentorProfileUrl
-                      ? tConnect("profileCard.viewProfile", { name: mentorName }, {
-                          default: "View profile of {{name}}",
-                        })
-                      : undefined
-                  }
-                />
-              ) : null}
-              {orgName ? (
-                <Chip
-                  label={orgName}
-                  shape="pill"
-                  leading={chipLeadingImage(orgLogo, orgName)}
-                  onClick={
-                    orgProfileUrl
-                      ? () => window.open(orgProfileUrl, "_blank", "noopener,noreferrer")
-                      : undefined
-                  }
-                  ariaLabel={
-                    orgProfileUrl
-                      ? t("opportunities.preview.viewOrganization", { name: orgName }, {
-                          default: "View organization {{name}}",
-                        })
-                      : undefined
-                  }
-                />
-              ) : null}
-            </div>
-          )}
-        </div>
-      </Modal.Header>
-      <Modal.Content scrolling>
-        <StyledModal>
-          {loading && !opp ? (
-            <p>{t("opportunities.preview.loading", {}, { default: "Loading opportunity…" })}</p>
+              {t("opportunities.preview.loading", {}, { default: "Loading opportunity…" })}
+            </p>
           ) : null}
 
           {!loading && !opp ? (
-            <p>
+            <p
+              style={{
+                ...MUTED_TEXT_STYLE,
+                paddingTop: FROSTED_CHROME_PAD_TOP,
+                paddingBottom: FROSTED_CHROME_PAD_BOTTOM,
+              }}
+            >
               {t("opportunities.preview.notFound", {}, {
                 default: "Opportunity not found, or no longer available.",
               })}
@@ -594,7 +1118,76 @@ export default function OpportunityPreviewModal({
           ) : null}
 
           {opp ? (
-            <div style={{ display: "grid", gap: 24 }}>
+            <SplitShell $chatOpen={showChatPane}>
+              <ContentPane $chatOpen={showChatPane}>
+            <div
+              style={{
+                display: "grid",
+                gap: 8,
+                color: "var(--MH-Theme-Neutrals-Black, #171717)",
+              }}
+            >
+              {/* {(mentorName || orgName) ? (
+                <div
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: 8,
+                    justifyContent: "flex-end",
+                  }}
+                >
+                  {mentorName ? (
+                    <Chip
+                      label={mentorName}
+                      leading={chipLeadingImage(mentorAvatar, mentorName)}
+                      onClick={
+                        mentorProfileUrl
+                          ? () =>
+                              window.open(
+                                mentorProfileUrl,
+                                "_blank",
+                                "noopener,noreferrer",
+                              )
+                          : undefined
+                      }
+                      ariaLabel={
+                        mentorProfileUrl
+                          ? tConnect(
+                              "profileCard.viewProfile",
+                              { name: mentorName },
+                              { default: "View profile of {{name}}" },
+                            )
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                  {orgName ? (
+                    <Chip
+                      label={orgName}
+                      leading={chipLeadingImage(orgLogo, orgName)}
+                      onClick={
+                        orgProfileUrl
+                          ? () =>
+                              window.open(
+                                orgProfileUrl,
+                                "_blank",
+                                "noopener,noreferrer",
+                              )
+                          : undefined
+                      }
+                      ariaLabel={
+                        orgProfileUrl
+                          ? t(
+                              "opportunities.preview.viewOrganization",
+                              { name: orgName },
+                              { default: "View organization {{name}}" },
+                            )
+                          : undefined
+                      }
+                    />
+                  ) : null}
+                </div>
+              ) : null} */}
               {coverSrc ? (
                 <div
                   role="img"
@@ -608,538 +1201,529 @@ export default function OpportunityPreviewModal({
                 />
               ) : null}
 
-              {opp.shortDescription ? (
-                <p style={{ margin: 0, color: "#625b71", fontSize: 15, lineHeight: 1.5 }}>
-                  {opp.shortDescription}
-                </p>
-              ) : null}
-
-              {canManage &&
-              activeRoundId &&
-              roundReviewNotes.length > 0 ? (
-                <PreviewSection
-                  title={tConnect("reviewThread.title", {}, {
-                    default: "Review conversation",
-                  })}
-                >
-                  <OpportunityReviewNotesThread
-                    opportunityId={opp.id}
-                    roundId={activeRoundId}
-                    notes={roundReviewNotes}
-                    viewerId={viewerId}
-                    canCreate
-                    messageKind={REVIEW_NOTE_KIND.REVIEWER_COMMENT}
-                    mode="teacher"
-                    refetchQueries={returnRefetchQueries}
-                    showTitle={false}
-                  />
-                </PreviewSection>
-              ) : null}
-
-              <PreviewSection
-                title={t("opportunities.preview.opportunityDetails", {}, { default: "Opportunity details" })}
+              <ChipSelectorRow
+                $chatOpen={showChatPane}
+                role="group"
+                aria-label={t("opportunities.preview.tabsAria", {}, {
+                  default: "Opportunity sections",
+                })}
               >
-              <div
-                style={{
-                  display: "grid",
-                  gap: 12,
-                  gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
-                }}
-              >
-                <MetaItem
-                  label={t("opportunities.preview.status", {}, { default: "Status" })}
-                  value={statusLabel}
-                />
-                {opp.requestsAppointment ? (
-                  <MetaItem
-                    label={t("opportunities.preview.requestsAppointment", {}, {
-                      default: "Appointment requested",
+                {selectorChips.map((chip) => {
+                  const isSelected = resolvedTab === chip.key;
+                  return (
+                    <Chip
+                      key={chip.key}
+                      label={chip.label}
+                      style={{
+                        padding: "16px",
+                      }}
+                      selected={isSelected}
+                      pressed={isSelected}
+                      leading={chip.leading}
+                      onClick={() => selectPreviewTab(chip.key)}
+                      ariaLabel={chip.label}
+                    />
+                  );
+                })}
+              </ChipSelectorRow>
+
+              {resolvedTab === OPPORTUNITY_PREVIEW_TABS.detail ? (
+                <div style={{ display: "grid", gap: 24 }}>
+                  {opp.shortDescription ? (
+                    <p
+                      className="MH-Type-Body-Base"
+                      style={{
+                        margin: 0,
+                        color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
+                      }}
+                    >
+                      {opp.shortDescription}
+                    </p>
+                  ) : null}
+
+                  <PreviewSection
+                    title={t("opportunities.preview.summaryTitle", {}, {
+                      default: "Summary",
                     })}
-                    value={t("opportunities.preview.yes", {}, { default: "Yes" })}
-                    style={{ background: "#FDF2D0" }}
-                  />
-                ) : null}
-                <MetaItem
-                  label={t("opportunities.preview.available", {}, { default: "Available" })}
-                  value={from || to ? `${from || "—"} → ${to || "—"}` : null}
-                />
-                <MetaItem
-                  label={t("opportunities.preview.timeCommitment", {}, { default: "Time commitment" })}
-                  value={opp.timeCommitment}
-                />
-                <MetaItem
-                  label={t("opportunities.preview.capacity", {}, { default: "Capacity" })}
-                  value={opp.studentCapacity || 1}
-                />
-                <MetaItem
-                  label={t("opportunities.preview.teamSize", {}, { default: "Team size" })}
-                  value={
-                    opp.teamSize > 1
-                      ? t(
-                          "opportunities.preview.teamSizeTeam",
-                          { size: opp.teamSize },
-                          { default: "Team of {{size}}" },
-                        )
-                      : t("opportunities.preview.teamSizeSolo", {}, { default: "Solo" })
-                  }
-                />
-                <MetaItem
-                  label={t("opportunities.preview.projectCategory", {}, { default: "Project category" })}
-                  value={
-                    categoryLabel
-                      ? opp.projectCategory === "other" && opp.projectCategoryOther
-                        ? `${categoryLabel}: ${opp.projectCategoryOther}`
-                        : categoryLabel
-                      : opp.projectCategoryOther
-                  }
-                />
-                <MetaItem
-                  label={t("opportunities.preview.allowsTeamPreferences", {}, {
-                    default: "Team preferences allowed",
-                  })}
-                  value={
-                    opp.allowsTeamPreferences == null
-                      ? null
-                      : opp.allowsTeamPreferences
-                        ? t("opportunities.preview.yes", {}, { default: "Yes" })
-                        : t("opportunities.preview.no", {}, { default: "No" })
-                  }
-                />
-                {opp.publicRatingCount > 0 ? (
-                  <MetaItem
-                    label={t("opportunities.preview.publicRating", {}, { default: "Public rating" })}
-                    value={`${opp.publicRatingAverage?.toFixed(1)} (${opp.publicRatingCount})`}
-                  />
-                ) : null}
-              </div>
-              </PreviewSection>
-              {(gradeLevelsLabel || classTypesLabel || groupFormatLabel) && (
-                <PreviewSection
-                  title={t("opportunities.preview.preferences", {}, { default: "Student preferences" })}
-                >
-                  <div
-                    style={{
-                      display: "grid",
-                      gap: 12,
-                      gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
-                    }}
                   >
-                    <MetaItem
-                      label={tConnect("mentorPreferences.gradeLevel.title", {}, { default: "Grade level" })}
-                      value={gradeLevelsLabel}
-                    />
-                    <MetaItem
-                      label={tConnect("mentorPreferences.classType.title", {}, { default: "Class type" })}
-                      value={classTypesLabel}
-                    />
-                    <MetaItem
-                      label={tConnect("opportunityEditor.groupFormat", {}, { default: "Group format" })}
-                      value={groupFormatLabel}
-                    />
-                  </div>
-                </PreviewSection>
-              )}
-
-              {opp.classNetworks?.length > 0 ? (
-                <PreviewSection
-                  title={tConnect("opportunityEditor.offeredInNetworks", {}, {
-                    default: "Offered in class networks",
-                  })}
-                >
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
-                    {opp.classNetworks.map((network) => (
-                      <Chip key={network.id} label={network.title} shape="square" />
-                    ))}
-                  </div>
-                </PreviewSection>
-              ) : null}
-
-              {(directVideoSrc || embedUrl || fallbackIframeSrc) && (
-                <PreviewSection
-                  title={tConnect("opportunityEditor.introVideo", {}, { default: "Intro video" })}
-                >
-                  {directVideoSrc ? (
-                    <video
-                      controls
-                      preload="metadata"
-                      poster={coverSrc || undefined}
-                      src={directVideoSrc}
-                      style={{
-                        width: "100%",
-                        maxHeight: 420,
-                        borderRadius: 12,
-                        background: "#000",
-                      }}
-                    />
-                  ) : (
-                    <div
-                      style={{
-                        position: "relative",
-                        paddingBottom: "56.25%",
-                        height: 0,
-                        borderRadius: 12,
-                        overflow: "hidden",
-                        background: "#000",
-                      }}
-                    >
-                      <iframe
-                        src={embedUrl || fallbackIframeSrc}
-                        title={opp.title}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                        allowFullScreen
-                        frameBorder="0"
-                        style={{
-                          position: "absolute",
-                          top: 0,
-                          left: 0,
-                          width: "100%",
-                          height: "100%",
-                        }}
+                    <FieldsGrid>
+                      {opp.requestsAppointment ? (
+                        <FieldItem
+                          label={t("opportunities.preview.meetingRequestLabel", {}, {
+                            default: "Meeting request",
+                          })}
+                          value={t("opportunities.preview.sponsorRequestedMeeting", {}, {
+                            default: "Sponsor asked to meet",
+                          })}
+                          highlight
+                        />
+                      ) : null}
+                      <FieldItem
+                        label={t("opportunities.preview.capacity", {}, { default: "Capacity" })}
+                        value={opp.studentCapacity || 1}
                       />
-                    </div>
-                  )}
-                </PreviewSection>
-              )}
-
-              {opp.description ? (
-                <PreviewSection
-                  title={t("opportunities.preview.aboutTitle", {}, { default: "About this opportunity" })}
-                >
-                  <ReadOnlyTipTap dangerouslySetInnerHTML={{ __html: opp.description }} />
-                </PreviewSection>
-              ) : null}
-
-              {(proposal.relevance ||
-                proposal.requiresSpecialResources ||
-                proposal.specialResourcesNotes ||
-                proposal.datasetProvision?.length ||
-                proposal.expectedDeliverables?.length ||
-                proposal.anticipatedObstacles ||
-                proposal.fieldResearchRequired ||
-                proposal.fieldResearchTravelDetails ||
-                proposal.requiredSoftware?.length ||
-                proposal.requiredHardware?.length ||
-                proposal.additionalNotes ||
-                proposal.internshipInterest) && (
-                <PreviewSection
-                  title={overviewLabel("title", "Overview of Capstone Project Proposal")}
-                >
-                  <div style={{ display: "grid", gap: 16 }}>
-                    <TextBlock
-                      label={overviewLabel("relevance", "Relevance to CUSP")}
-                      value={proposal.relevance}
-                    />
-                    <TextBlock
-                      label={overviewLabel("requiresSpecialResources", "Special resources required")}
-                      value={yesNoLabel(proposal.requiresSpecialResources)}
-                    />
-                    <TextBlock
-                      label={overviewLabel("specialResourcesNotes", "Special resources notes")}
-                      value={proposal.specialResourcesNotes}
-                    />
-                    <TextBlock
-                      label={overviewLabel("datasetProvision", "Dataset provision")}
-                      value={formatMultiOptions(proposal.datasetProvision, "datasetProvisionOptions")}
-                    />
-                    {proposal.datasetProvisionOther ? (
-                      <TextBlock
-                        label={overviewLabel("datasetProvisionOther", "Other datasets")}
-                        value={proposal.datasetProvisionOther}
+                      <FieldItem
+                        label={t("opportunities.preview.teamSize", {}, { default: "Team size" })}
+                        value={teamSizeLabel}
                       />
-                    ) : null}
-                    <TextBlock
-                      label={overviewLabel("expectedDeliverables", "Expected deliverables")}
-                      value={[
-                        formatMultiOptions(proposal.expectedDeliverables, "deliverableOptions"),
-                        proposal.expectedDeliverablesOther,
-                      ]
-                        .filter(Boolean)
-                        .join(" — ")}
-                    />
-                    <TextBlock
-                      label={overviewLabel("anticipatedObstacles", "Anticipated obstacles")}
-                      value={proposal.anticipatedObstacles}
-                    />
-                    <TextBlock
-                      label={overviewLabel("fieldResearchRequired", "Field research required")}
-                      value={overviewOptionLabel(
-                        "fieldResearchOptions",
-                        proposal.fieldResearchRequired,
-                      )}
-                    />
-                    <TextBlock
-                      label={overviewLabel("fieldResearchTravelDetails", "Field research details")}
-                      value={proposal.fieldResearchTravelDetails}
-                    />
-                    <TextBlock
-                      label={overviewLabel("requiredSoftware", "Required software")}
-                      value={formatMultiOptions(proposal.requiredSoftware, "softwareOptions")}
-                    />
-                    {proposal.requiredSoftwareOther ? (
-                      <TextBlock
-                        label={overviewLabel("requiredSoftwareOther", "Other software")}
-                        value={proposal.requiredSoftwareOther}
+                      <FieldItem
+                        label={t("opportunities.preview.available", {}, { default: "Available" })}
+                        value={from || to ? `${from || "—"} → ${to || "—"}` : null}
                       />
-                    ) : null}
-                    <TextBlock
-                      label={overviewLabel("requiredHardware", "Required hardware")}
-                      value={formatMultiOptions(proposal.requiredHardware, "hardwareOptions")}
-                    />
-                    {proposal.requiredHardwareOther ? (
-                      <TextBlock
-                        label={overviewLabel("requiredHardwareOther", "Other hardware")}
-                        value={proposal.requiredHardwareOther}
-                      />
-                    ) : null}
-                    <TextBlock
-                      label={overviewLabel("additionalNotes", "Additional notes")}
-                      value={proposal.additionalNotes}
-                    />
-                    <TextBlock
-                      label={overviewLabel("internshipInterest", "Internship interest")}
-                      value={overviewOptionLabel(
-                        "internshipInterestOptions",
-                        proposal.internshipInterest,
-                      )}
-                    />
-                  </div>
-                </PreviewSection>
-              )}
-
-              {(opp.scopeDescription || opp.potentialActivities || opp.specificSkills) && (
-                <PreviewSection
-                  title={tConnect("opportunityEditor.followUpQuestionnaire.title", {}, {
-                    default: "Follow-up questionnaire",
-                  })}
-                >
-                  <div style={{ display: "grid", gap: 16 }}>
-                    <TextBlock
-                      label={tConnect("opportunityEditor.finalScope.scopeDescription", {}, {
-                        default: "Scope of the project",
-                      })}
-                      value={opp.scopeDescription}
-                    />
-                    <TextBlock
-                      label={tConnect("opportunityEditor.followUpQuestionnaire.potentialActivities", {}, {
-                        default: "Potential activities",
-                      })}
-                      value={opp.potentialActivities}
-                    />
-                    <TextBlock
-                      label={tConnect("opportunityEditor.followUpQuestionnaire.specificSkills", {}, {
-                        default: "Specific skills or qualifications",
-                      })}
-                      value={opp.specificSkills}
-                    />
-                  </div>
-                </PreviewSection>
-              )}
-              
-              <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
-                {opp.organization ? (
-                  <PreviewSection
-                    title={t("opportunities.preview.hostedBy", {}, { default: "Hosted by" })}
-                  >
-                    <ProfilePanel
-                      imageSrc={orgLogo}
-                      name={opp.organization.name}
-                      lines={[
-                        opp.organization.tagline,
-                        [opp.organization.department, opp.organization.location]
-                          .filter(Boolean)
-                          .join(" · "),
-                        opp.organization.primaryDomain,
-                        opp.organization.website,
-                        opp.organization.verified
-                          ? t("opportunities.preview.verifiedOrganization", {}, {
-                              default: "Verified organization",
-                            })
-                          : null,
-                      ]}
-                    />
-                    {opp.organization.mission ? (
-                      <p style={BODY_TEXT_STYLE}>{opp.organization.mission}</p>
-                    ) : null}
-                  </PreviewSection>
-                ) : null}
-
-                {opp.mentor ? (
-                  <PreviewSection
-                    title={t("opportunities.preview.mentorContact", {}, { default: "Your contact" })}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        flexWrap: "wrap",
-                        alignItems: "flex-start",
-                        gap: 12,
-                      }}
-                    >
-                      <ProfilePanel
-                        imageSrc={mentorAvatar}
-                        name={mentorName}
-                        lines={[
-                          opp.mentor.tagline,
-                          opp.mentor.email,
-                          [opp.mentor.organization, opp.mentor.department]
-                            .filter(Boolean)
-                            .join(" · "),
-                          opp.mentor.primaryDomain,
-                          opp.mentor.timeCommitment
-                            ? `${t("opportunities.preview.timeCommitment", {}, { default: "Time commitment" })}: ${opp.mentor.timeCommitment}`
-                            : null,
-                        ]}
-                      />
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "row",
-                          gap: 10,
-                          flex: "1 1 180px",
-                          minWidth: 160,
-                        }}
-                      >
-                        {opp.guidelinesAcknowledged ? (
-                          <MetaItem
-                            label={t("opportunities.preview.guidelinesAcknowledged", {}, {
-                              default: "Guidelines acknowledged",
-                            })}
-                            value={
-                              opp.guidelinesAcknowledgedAt
-                                ? formatDate(opp.guidelinesAcknowledgedAt)
-                                : t("opportunities.preview.yes", {}, { default: "Yes" })
-                            }
-                            style={{ background: "#e3f4ec" }}
-                          />
-                        ) : null}
-                        {opp.sponsorIsMentor != null ? (
-                          <MetaItem
-                            label={t("opportunities.preview.sponsorIsMentor", {}, {
-                              default: "Sponsor is mentor",
-                            })}
-                            value={
-                              opp.sponsorIsMentor
-                                ? t("opportunities.preview.yes", {}, { default: "Yes" })
-                                : t("opportunities.preview.no", {}, { default: "No" })
-                            }
-                          />
-                        ) : null}
-                      </div>
-                    </div>
-                    {!opp.sponsorIsMentor && opp.mentorNotes ? (
-                      <TextBlock
-                        label={t("opportunities.preview.mentorNotes", {}, {
-                          default: "Mentor notes",
+                      <FieldItem
+                        label={t("opportunities.preview.timeCommitment", {}, {
+                          default: "Time commitment",
                         })}
-                        value={opp.mentorNotes}
+                        value={opp.timeCommitment}
                       />
-                    ) : null}
-                    {opp.mentor.bio ? <p style={BODY_TEXT_STYLE}>{opp.mentor.bio}</p> : null}
+                      <FieldItem
+                        label={t("opportunities.preview.projectCategory", {}, {
+                          default: "Project category",
+                        })}
+                        value={
+                          categoryLabel
+                            ? opp.projectCategory === "other" && opp.projectCategoryOther
+                              ? `${categoryLabel}: ${opp.projectCategoryOther}`
+                              : categoryLabel
+                            : opp.projectCategoryOther
+                        }
+                      />
+                      {opp.publicRatingCount > 0 ? (
+                        <FieldItem
+                          label={t("opportunities.preview.publicRating", {}, {
+                            default: "Public rating",
+                          })}
+                          value={`${opp.publicRatingAverage?.toFixed(1)} (${opp.publicRatingCount})`}
+                        />
+                      ) : null}
+                    </FieldsGrid>
                   </PreviewSection>
-                ) : null}
-              </div>
-              {opp.ratings?.length > 0 ? (
-                <PreviewSection
-                  title={t("opportunities.preview.ratingsTitle", {}, {
-                    default: "What past participants said",
-                  })}
-                >
-                  <div style={{ display: "grid", gap: 10 }}>
-                    {opp.ratings.map((rating) => (
-                      <div
-                        key={rating.id}
-                        style={{
-                          display: "grid",
-                          gap: 6,
-                          padding: 14,
-                          borderRadius: 10,
-                          background: "#f7f9f8",
-                        }}
-                      >
-                        <div
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            gap: 8,
-                            flexWrap: "wrap",
-                          }}
-                        >
-                          <span style={{ fontWeight: 600, color: "#171717", fontSize: 13 }}>
-                            {displayName(rating.rater)}
-                          </span>
-                          <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                            <Stars value={rating.opportunityRating} />
-                            <span style={{ color: "#888", fontSize: 12 }}>
-                              {formatDate(rating.createdAt)}
-                            </span>
-                          </div>
-                        </div>
-                        {rating.feedback ? (
-                          <p style={{ ...BODY_TEXT_STYLE, margin: 0 }}>{rating.feedback}</p>
-                        ) : null}
+
+                  {activeFormStatusLabel ? (
+                    <FormStatusText>
+                      {t(
+                        "opportunities.preview.formStatusLabel",
+                        { status: activeFormStatusLabel },
+                        { default: "Status: {{status}}" },
+                      )}
+                    </FormStatusText>
+                  ) : null}
+                  {(gradeLevelsLabel ||
+                    classTypesLabel ||
+                    groupFormatLabel ||
+                    allowsTeamPreferencesLabel) && (
+                    <ReviewCard
+                      title={t("opportunities.preview.preferences", {}, {
+                        default: "Student preferences",
+                      })}
+                    >
+                      <ReviewField
+                        label={tConnect("mentorPreferences.gradeLevel.title", {}, {
+                          default: "Grade level",
+                        })}
+                        value={gradeLevelsLabel}
+                      />
+                      <ReviewField
+                        label={tConnect("mentorPreferences.classType.title", {}, {
+                          default: "Class type",
+                        })}
+                        value={classTypesLabel}
+                      />
+                      <ReviewField
+                        label={tConnect("opportunityEditor.groupFormat", {}, {
+                          default: "Group format",
+                        })}
+                        value={groupFormatLabel}
+                      />
+                      <ReviewField
+                        label={t("opportunities.preview.allowsTeamPreferences", {}, {
+                          default: "Team preferences allowed",
+                        })}
+                        value={allowsTeamPreferencesLabel}
+                      />
+                    </ReviewCard>
+                  )}
+
+                  {opp.classNetworks?.length > 0 ? (
+                    <PreviewSection
+                      title={tConnect("opportunityEditor.offeredInNetworks", {}, {
+                        default: "Offered in class networks",
+                      })}
+                    >
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                        {opp.classNetworks.map((network) => (
+                          <Chip key={network.id} label={network.title} />
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                </PreviewSection>
+                    </PreviewSection>
+                  ) : null}
+
+                  {hasOpportunityPlayableVideo(opp) ? (
+                    <PreviewSection
+                      title={tConnect("opportunityEditor.introVideo", {}, {
+                        default: "Intro video",
+                      })}
+                    >
+                      <OpportunityIntroVideoPlayer
+                        opportunity={opp}
+                        title={tConnect("opportunityEditor.introVideo", {}, {
+                          default: "Intro video",
+                        })}
+                        openInNewTabLabel={openVideoInNewTabLabel}
+                        borderRadius={12}
+                        videoStyle={{ maxHeight: 360 }}
+                        iframeWrapStyle={{ background: "#111" }}
+                      />
+                    </PreviewSection>
+                  ) : null}
+
+                  {(opp.description ||
+                    showIntakeDefinitionForm ||
+                    showLegacyProposalBlocks ||
+                    (intakeFormLoading && intakeFormDefinitionId)) ? (
+                    <div style={PROPOSAL_SECTION_STYLE}>
+                      <h4 style={SECTION_TITLE_STYLE}>
+                        {t("opportunities.preview.proposalSectionTitle", {}, {
+                          default: "Proposal",
+                        })}
+                      </h4>
+
+                      {opp.description ? (
+                        <ReviewCard
+                          title={t("opportunities.preview.aboutTitle", {}, {
+                            default: "About this opportunity",
+                          })}
+                        >
+                          <ReviewField>
+                            <ReadOnlyTipTap
+                              dangerouslySetInnerHTML={{ __html: opp.description }}
+                            />
+                          </ReviewField>
+                        </ReviewCard>
+                      ) : null}
+
+                      {intakeFormLoading && intakeFormDefinitionId ? (
+                        <p style={MUTED_TEXT_STYLE}>
+                          {t("opportunities.preview.loading", {}, {
+                            default: "Loading opportunity…",
+                          })}
+                        </p>
+                      ) : null}
+
+                      {showIntakeDefinitionForm ? (
+                        <DefinitionForm
+                          definitionId={intakeFormDefinitionId}
+                          proposalEntryFormDefinitionId={intakeFormDefinitionId}
+                          entity={opp}
+                          viewerRoles={PREVIEW_VIEWER_ROLES}
+                          locale={router.locale}
+                          onSubmit={async () => {}}
+                          readOnly
+                          hideSaveButton
+                        />
+                      ) : null}
+
+                      {showLegacyProposalBlocks ? (
+                        <ReviewCard
+                          title={overviewLabel(
+                            "title",
+                            "Overview of Capstone Project Proposal",
+                          )}
+                        >
+                          <ReviewField
+                            label={overviewLabel("relevance", "Relevance to CUSP")}
+                            value={proposal.relevance}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "requiresSpecialResources",
+                              "Special resources required",
+                            )}
+                            value={yesNoLabel(proposal.requiresSpecialResources)}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "specialResourcesNotes",
+                              "Special resources notes",
+                            )}
+                            value={proposal.specialResourcesNotes}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "datasetProvision",
+                              "Dataset provision",
+                            )}
+                            value={formatMultiOptions(
+                              proposal.datasetProvision,
+                              "datasetProvisionOptions",
+                            )}
+                          />
+                          {proposal.datasetProvisionOther ? (
+                            <ReviewField
+                              label={overviewLabel(
+                                "datasetProvisionOther",
+                                "Other datasets",
+                              )}
+                              value={proposal.datasetProvisionOther}
+                            />
+                          ) : null}
+                          <ReviewField
+                            label={overviewLabel(
+                              "expectedDeliverables",
+                              "Expected deliverables",
+                            )}
+                            value={[
+                              formatMultiOptions(
+                                proposal.expectedDeliverables,
+                                "deliverableOptions",
+                              ),
+                              proposal.expectedDeliverablesOther,
+                            ]
+                              .filter(Boolean)
+                              .join(" — ")}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "anticipatedObstacles",
+                              "Anticipated obstacles",
+                            )}
+                            value={proposal.anticipatedObstacles}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "fieldResearchRequired",
+                              "Field research required",
+                            )}
+                            value={overviewOptionLabel(
+                              "fieldResearchOptions",
+                              proposal.fieldResearchRequired,
+                            )}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "fieldResearchTravelDetails",
+                              "Field research details",
+                            )}
+                            value={proposal.fieldResearchTravelDetails}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "requiredSoftware",
+                              "Required software",
+                            )}
+                            value={formatMultiOptions(
+                              proposal.requiredSoftware,
+                              "softwareOptions",
+                            )}
+                          />
+                          {proposal.requiredSoftwareOther ? (
+                            <ReviewField
+                              label={overviewLabel(
+                                "requiredSoftwareOther",
+                                "Other software",
+                              )}
+                              value={proposal.requiredSoftwareOther}
+                            />
+                          ) : null}
+                          <ReviewField
+                            label={overviewLabel(
+                              "requiredHardware",
+                              "Required hardware",
+                            )}
+                            value={formatMultiOptions(
+                              proposal.requiredHardware,
+                              "hardwareOptions",
+                            )}
+                          />
+                          {proposal.requiredHardwareOther ? (
+                            <ReviewField
+                              label={overviewLabel(
+                                "requiredHardwareOther",
+                                "Other hardware",
+                              )}
+                              value={proposal.requiredHardwareOther}
+                            />
+                          ) : null}
+                          <ReviewField
+                            label={overviewLabel(
+                              "additionalNotes",
+                              "Additional notes",
+                            )}
+                            value={proposal.additionalNotes}
+                          />
+                          <ReviewField
+                            label={overviewLabel(
+                              "internshipInterest",
+                              "Internship interest",
+                            )}
+                            value={overviewOptionLabel(
+                              "internshipInterestOptions",
+                              proposal.internshipInterest,
+                            )}
+                          />
+                        </ReviewCard>
+                      ) : null}
+                    </div>
+                  ) : null}
+
+                  {(opp.scopeDescription ||
+                    opp.potentialActivities ||
+                    opp.specificSkills) && (
+                    <ReviewCard
+                      title={tConnect(
+                        "opportunityEditor.followUpQuestionnaire.title",
+                        {},
+                        { default: "Follow-up questionnaire" },
+                      )}
+                    >
+                      <ReviewField
+                        label={tConnect(
+                          "opportunityEditor.finalScope.scopeDescription",
+                          {},
+                          { default: "Scope of the project" },
+                        )}
+                        value={opp.scopeDescription}
+                      />
+                      <ReviewField
+                        label={tConnect(
+                          "opportunityEditor.followUpQuestionnaire.potentialActivities",
+                          {},
+                          { default: "Potential activities" },
+                        )}
+                        value={opp.potentialActivities}
+                      />
+                      <ReviewField
+                        label={tConnect(
+                          "opportunityEditor.followUpQuestionnaire.specificSkills",
+                          {},
+                          {
+                            default: "Specific skills or qualifications",
+                          },
+                        )}
+                        value={opp.specificSkills}
+                      />
+                    </ReviewCard>
+                  )}
+
+                  {opp.ratings?.length > 0 ? (
+                    <PreviewSection
+                      title={t("opportunities.preview.ratingsTitle", {}, {
+                        default: "What past participants said",
+                      })}
+                    >
+                      <div style={{ display: "grid", gap: 10 }}>
+                        {opp.ratings.map((rating) => (
+                          <div
+                            key={rating.id}
+                            style={{
+                              display: "grid",
+                              gap: 6,
+                              padding: 14,
+                              borderRadius: 10,
+                              background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+                              border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                gap: 8,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <span className="MH-Type-Label-Small" style={{ color: "var(--MH-Theme-Neutrals-Black, #171717)" }}>
+                                {displayName(rating.rater)}
+                              </span>
+                              <div style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                                <Stars value={rating.opportunityRating} />
+                                <span className="MH-Type-Body-Base" style={{ color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)" }}>
+                                  {formatDate(rating.createdAt)}
+                                </span>
+                              </div>
+                            </div>
+                            {rating.feedback ? (
+                              <p style={{ ...BODY_TEXT_STYLE, margin: 0 }}>{rating.feedback}</p>
+                            ) : null}
+                          </div>
+                        ))}
+                      </div>
+                    </PreviewSection>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {resolvedTab === OPPORTUNITY_PREVIEW_TABS.people ? (
+                <div style={{ display: "grid", gap: 16 }}>
+                  <OpportunityPeoplePanels
+                    opportunity={opp}
+                    user={user}
+                    t={t}
+                  />
+                </div>
+              ) : null}
+
+              {resolvedTab === OPPORTUNITY_PREVIEW_TABS.forum && classId ? (
+                <div style={{ display: "grid", gap: 16 }}>
+                  <OpportunityClassForum
+                    opportunityId={opportunityId}
+                    classId={classId}
+                    user={user}
+                  />
+                </div>
+              ) : null}
+
+              {activeFollowUpForm ? (
+                <div style={{ display: "grid", gap: 16 }}>
+                  {activeFormStatusLabel ? (
+                    <FormStatusText>
+                      {t(
+                        "opportunities.preview.formStatusLabel",
+                        { status: activeFormStatusLabel },
+                        { default: "Status: {{status}}" },
+                      )}
+                    </FormStatusText>
+                  ) : null}
+                  <OpportunityFollowUpFormPanel
+                    opportunity={opp}
+                    formMeta={activeFollowUpForm}
+                    readOnly
+                    hideSaveButton
+                  />
+                </div>
               ) : null}
             </div>
+              </ContentPane>
+              {showChatPane ? (
+                <ChatPane>
+                  {/* <ChatPaneTitle>
+                    {tConnect("reviewThread.title", {}, {
+                      default: "Review conversation",
+                    })}
+                  </ChatPaneTitle> */}
+                  <ChatThreadWrap>
+                    <OpportunityReviewNotesThread
+                      opportunityId={opp.id}
+                      roundId={activeRoundId}
+                      notes={roundReviewNotes}
+                      viewerId={viewerId}
+                      canCreate
+                      messageKind={REVIEW_NOTE_KIND.REVIEWER_COMMENT}
+                      mode="teacher"
+                      refetchQueries={returnRefetchQueries}
+                      showTitle={false}
+                      layout="panel"
+                      autoFocusCompose={showReturnInvite}
+                      showReturnInvite={showReturnInvite}
+                      requestsAppointment={Boolean(opp.requestsAppointment)}
+                      onPosted={() => setShowReturnInvite(false)}
+                    />
+                  </ChatThreadWrap>
+                </ChatPane>
+              ) : null}
+            </SplitShell>
           ) : null}
-        </StyledModal>
-      </Modal.Content>
-      <Modal.Actions style={{ padding: "1rem 1.5rem", gap: "8px" }}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            gap: 16,
-            width: "100%",
-            flexWrap: "wrap",
-          }}
-        >
-          <Button variant="outline" onClick={onClose}>
-            {t("opportunities.preview.close", {}, { default: "Close" })}
-          </Button>
-          {canReturnToSponsor ? (
-            <Button variant="outline" onClick={() => setReturnModalOpen(true)}>
-              {t("opportunities.preview.returnToSponsor", {}, {
-                default: "Return with comments",
-              })}
-            </Button>
-          ) : null}
-          {showMatchingRoundSection ? (
-            showNoRoundHint ? (
-              <span style={{ fontSize: 13, color: "#5f6871" }}>
-                {t("opportunities.preview.matchingRound.noRoundHint", {}, {
-                  default:
-                    "Create a matching round above to include this opportunity.",
-                })}
-              </span>
-            ) : canManage ? (
-              <Button
-                variant={isInMatchingRound ? "outline" : "filled"}
-                onClick={handleToggleMatchingRound}
-                disabled={isToggling}
-              >
-                {matchingRoundButtonLabel}
-              </Button>
-            ) : (
-              <span />
-            )
-          ) : (
-            <span />
-          )}
-        </div>
-      </Modal.Actions>
-      <ReturnOpportunityModal
-        open={returnModalOpen}
-        onClose={() => setReturnModalOpen(false)}
-        onSuccess={handleReturnSuccess}
-        opportunityId={opportunityId}
-        roundId={activeRoundId}
-        mentorId={opp?.mentor?.id}
-        refetchQueries={returnRefetchQueries}
-      />
-    </Modal>
+      </Modal>
+    </>
   );
 }

@@ -1,12 +1,30 @@
 import gql from "graphql-tag";
 
+// featured studies a teacher can hide from their class's students
+export const FEATURED_STUDIES_FOR_CLASS_VISIBILITY = gql`
+  query FEATURED_STUDIES_FOR_CLASS_VISIBILITY {
+    studies(where: { featured: { equals: true } }, orderBy: { title: asc }) {
+      id
+      title
+    }
+  }
+`;
+
 // get featured studies
 export const FEATURED_STUDIES = gql`
-  query FEATURED_STUDIES {
-    studies(where: { featured: { equals: true } }) {
+  query FEATURED_STUDIES($hiddenIds: [ID!] = []) {
+    studies(
+      where: { featured: { equals: true }, id: { notIn: $hiddenIds } }
+    ) {
       id
       title
       slug
+      author {
+        id
+      }
+      collaborators {
+        id
+      }
       image {
         id
         keystoneImage {
@@ -84,6 +102,17 @@ export const MY_STUDIES = gql`
         id
         title
         code
+        settings
+      }
+      # Data-collection stage on the study cards (StudyStageChip).
+      status
+      dataCollectionStatus
+      dataCollectionOpenForParticipation
+      proposal {
+        id
+        usedInClass {
+          id
+        }
       }
     }
   }
@@ -126,6 +155,17 @@ export const TEACHER_STUDIES = gql`
         id
         title
         code
+        settings
+      }
+      # Data-collection stage on the study cards (StudyStageChip).
+      status
+      dataCollectionStatus
+      dataCollectionOpenForParticipation
+      proposal {
+        id
+        usedInClass {
+          id
+        }
       }
     }
   }
@@ -156,6 +196,10 @@ export const MY_STUDY = gql`
         id
         title
       }
+      proposalMain {
+        id
+        title
+      }
       author {
         id
         username
@@ -178,9 +222,6 @@ export const MY_STUDY = gql`
         id
       }
       consent {
-        id
-      }
-      talks {
         id
       }
       diagram
@@ -206,6 +247,7 @@ export const MY_STUDY = gql`
       currentVersion
       versionHistory
       dataCollectionStatus
+      updatedAt
     }
   }
 `;
@@ -218,6 +260,8 @@ export const STUDY_TO_DISCOVER = gql`
       title
       slug
       settings
+      dataCollectionStatus
+      dataCollectionOpenForParticipation
       collaborators {
         id
       }
@@ -360,55 +404,14 @@ export const STUDY_COMPONENTS = gql`
 `;
 
 // get study datasets, summary results and consents
+// A study's runs, summary results and data source records for its Collect
+// page and downloads, read server-side in a few flat queries (see keystone
+// lib/studyResults.js). Same shape as the old study { ... } selection:
+// id slug flow datasets summaryResults dataSourceRecords consent versions
+// versionHistory.
 export const GET_STUDY_RESULTS = gql`
   query GET_STUDY_RESULTS($id: ID!) {
-    study(where: { id: $id }) {
-      id
-      slug
-      flow
-      datasets {
-        date
-        token
-        task {
-          id
-          slug
-        }
-        isCompleted
-        isIncluded
-        testVersion
-        dataPolicy
-      }
-      summaryResults {
-        data
-        user {
-          publicId
-        }
-        guest {
-          publicId
-        }
-        study {
-          title
-        }
-        task {
-          id
-          slug
-          title
-        }
-        testVersion
-        metadataId
-        createdAt
-      }
-      consent {
-        id
-        title
-      }
-      versions {
-        id
-        name
-        legacyId
-      }
-      versionHistory
-    }
+    studyResults(studyId: $id)
   }
 `;
 
@@ -418,7 +421,14 @@ export const STUDIES_COLLECTING_DATA = gql`
     studies(
       where: {
         AND: [
-          { dataCollectionStatus: { in: ["SUBMITTED"] } }
+          # Collecting data: submitted through a class milestone, or a
+          # self-managed study labelled as collecting (lib/studyLifecycle.js).
+          {
+            OR: [
+              { dataCollectionStatus: { in: ["SUBMITTED"] } }
+              { status: { equals: "COLLECTING_DATA" } }
+            ]
+          }
           {
             OR: [
               { featured: { equals: true } }
@@ -433,6 +443,7 @@ export const STUDIES_COLLECTING_DATA = gql`
       title
       featured
       status
+      dataCollectionStatus
       classes {
         id
       }
@@ -455,21 +466,19 @@ export const STUDIES_COLLECTING_DATA = gql`
           id
         }
       }
-      participants {
-        id
-        datasets {
-          studyStatus
-        }
-      }
-      guests {
-        id
-        datasets {
-          studyStatus
-        }
-      }
+      # Participant counts come from STUDIES_PARTICIPATION_QUERY: counting
+      # datasets here only counted the runs the viewer may read.
       createdAt
       dataCollectionOpenForParticipation
     }
+  }
+`;
+
+// Participant totals ({ real, realGuests, test, testGuests, included }) per
+// study id, counted like the teacher dashboard (keystone/lib/classDashboard.js).
+export const STUDIES_PARTICIPATION_QUERY = gql`
+  query STUDIES_PARTICIPATION_QUERY($studyIds: [ID!]!) {
+    studiesParticipation(studyIds: $studyIds)
   }
 `;
 
@@ -606,6 +615,20 @@ export const STUDY_PROPOSALS_QUERY = gql`
         createdAt
         updatedAt
       }
+      classes {
+        id
+        title
+        templateProposal {
+          id
+          title
+          settings
+        }
+        classTemplateBoards {
+          id
+          title
+          settings
+        }
+      }
       reviews {
         id
         stage
@@ -627,7 +650,10 @@ export const STUDY_PROPOSALS_QUERY = gql`
 export const GET_STUDY_FLOW = gql`
   query Studies($where: StudyWhereInput!) {
     studies(where: $where) {
+      id
+      title
       flow
+      dataCollectionStatus
     }
   }
 `;
@@ -636,8 +662,131 @@ export const GET_STUDY_FLOW = gql`
 export const GET_BLOCK_AGGVAR = gql`
   query Tasks($where: TaskWhereInput!) {
     tasks(where: $where) {
+      id
       settings
       i18nContent
+    }
+  }
+`;
+
+// A study's data-collection lifecycle: whether a class milestone supervises
+// it, its stage, who shares it and what the viewer may change
+// (keystone/lib/studyDataCollection.js).
+const STUDY_DATA_COLLECTION_FIELDS = `
+  studyId
+  supervised
+  locked
+  stage
+  open
+  canEdit
+  canManage
+  studentsCanReopen
+  canReopen
+  boards {
+    id
+    title
+    classId
+    classTitle
+    milestoneKey
+    supervising
+  }
+  classes {
+    id
+    title
+    supervising
+  }
+  people {
+    id
+    username
+    boards
+    boardDetails {
+      id
+      title
+      isMain
+    }
+  }
+  submittedBy
+  submittedAt
+  history {
+    action
+    by
+    at
+    open
+    stage
+    confirmed
+    sharedWith
+    carriedOver
+  }
+`;
+
+export const STUDY_DATA_COLLECTION = gql`
+  query STUDY_DATA_COLLECTION($studyId: ID!) {
+    studyDataCollection(studyId: $studyId) {
+      ${STUDY_DATA_COLLECTION_FIELDS}
+    }
+  }
+`;
+
+export const SET_STUDY_DATA_COLLECTION = gql`
+  mutation SET_STUDY_DATA_COLLECTION(
+    $studyId: ID!
+    $action: String!
+    $open: Boolean
+    $stage: String
+    $acknowledgedProfileIds: [ID!]
+    $confirmed: Boolean
+  ) {
+    setStudyDataCollection(
+      studyId: $studyId
+      action: $action
+      open: $open
+      stage: $stage
+      acknowledgedProfileIds: $acknowledgedProfileIds
+      confirmed: $confirmed
+    ) {
+      ${STUDY_DATA_COLLECTION_FIELDS}
+    }
+  }
+`;
+
+// Studies offered in the project board's "Connect to a Study" picker, with the
+// classes and people each one carries, plus the board's own members so the
+// picker can flag studies shared with the board's collaborators.
+export const STUDY_CONNECTOR_OPTIONS = gql`
+  query STUDY_CONNECTOR_OPTIONS(
+    $studyWhere: StudyWhereInput!
+    $projectId: ID!
+  ) {
+    studies(where: $studyWhere, orderBy: [{ createdAt: desc }]) {
+      id
+      title
+      author {
+        id
+        username
+      }
+      collaborators {
+        id
+        username
+      }
+      classes {
+        id
+        title
+      }
+      proposal {
+        id
+        title
+      }
+    }
+    proposalBoard(where: { id: $projectId }) {
+      id
+      author {
+        id
+        username
+      }
+      collaborators {
+        id
+        username
+      }
     }
   }
 `;

@@ -25,15 +25,14 @@ export const StyledNode = styled.div`
 
   .node-header-text {
     color: #1a1a1a;
-    font-size: 16px;
     font-style: normal;
-    font-weight: 500;
-    line-height: 150%;
+    font: var(--MH-Type-Title-Base);
+    letter-spacing: 0;
   }
 
   .node-header-icons {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
+    grid-auto-flow: column;
     grid-gap: 2px;
     align-items: end;
   }
@@ -86,11 +85,8 @@ export const StyledNode = styled.div`
     position: relative;
     .label {
       color: #666666;
-      font-family: Lato;
-      font-size: 16px;
       font-style: normal;
-      font-weight: 600;
-      line-height: 18px;
+      font: var(--MH-Type-Label-Small);
       letter-spacing: 0.05em;
       text-align: center;
       position: absolute;
@@ -117,11 +113,30 @@ export const StyledNode = styled.div`
     display: grid;
     padding: 0px 20px 0px 20px;
     color: #666666;
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 24px;
-    letter-spacing: 0em;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     text-align: left;
+  }
+
+  /* "Recording · …" line under the subtitle when a data source runs during
+     this block (TaskWidget). */
+  .node-recording {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .node-recording-text {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .node-recording-dot {
+    flex-shrink: 0;
+    color: var(--MH-Theme-Error-Dark, #b3261e);
   }
 
   .icon {
@@ -157,19 +172,16 @@ export const StyledComment = styled.div`
 
   .comment-header-text {
     color: #1a1a1a;
-    font-size: 13px;
     font-style: normal;
-    font-weight: 500;
-    line-height: 150%;
+    font: var(--MH-Type-Label-Base);
+    letter-spacing: 0;
     opacity: 0.85;
   }
 
   .comment-content {
     display: grid;
     color: #555555;
-    font-size: 16px;
-    font-weight: 400;
-    line-height: 24px;
+    font: var(--MH-Type-Body-Base);
     letter-spacing: 0;
     text-align: left;
     height: 100%;
@@ -177,19 +189,19 @@ export const StyledComment = styled.div`
     textarea {
       padding: 12px 14px;
       min-height: 100px;
-      font-size: 16px;
-      line-height: 1.5;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
       color: #333333;
       resize: none;
       border: none;
       outline: none;
       background: transparent;
-      font-family: inherit;
     }
   }
 
   .post-it {
-    font-size: 20px;
+    font: var(--MH-Type-Body-Large);
+    letter-spacing: 0;
     position: absolute;
     width: 280px;
     margin: 16px;

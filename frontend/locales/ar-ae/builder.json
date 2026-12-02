@@ -92,7 +92,7 @@
 		"addStartingPoint": "إضافة نقطة البداية",
 		"lockedMessage": "تم تقديم هذه الدراسة ولا يمكن تعديلها. لإجراء أي تعديلات، يُرجى مطالبة مُعلّمك بإلغاء تقديم الدراسة.",
 		"studyBuilderLocked": "منشئ الدراسة مقفل",
-		"undo": ""
+		"undo": "الغاء التحميل"
 	},
 	"builderSection": {
 		"cloneDialog": {
@@ -130,6 +130,12 @@
 			"needsRevision": "يحتاج إلى مراجعة",
 			"notStarted": "لم يتم البدء"
 		}
+	},
+	"cardBuilder": {
+		"milestones": "",
+		"milestonesNone": "",
+		"milestonesPlaceholder": "",
+		"milestonesText": ""
 	},
 	"cardNavigation": {
 		"back": "خلف",
@@ -277,6 +283,7 @@
 				"create": "إنشاء مجموعة بيانات"
 			},
 			"dataSourceLabel": "مصدر البيانات",
+			"errorUploadingFile": "Error uploading file:",
 			"errorCreatingDataset": "خطأ في إنشاء مجموعة البيانات:",
 			"errorLoadingStudy": "خطأ في تحميل الدراسة:",
 			"loadingDataSources": "جارٍ تحميل مصادر البيانات…",
@@ -365,9 +372,13 @@
 				"sharedWithCount": "تمت المشاركة: {{count}}"
 			},
 			"operations": {
+				"compute": "",
 				"computeNew": "احسب متغيرًا جديدًا",
+				"copy": "",
 				"copyExisting": "نسخ المتغير الموجود",
+				"recode": "",
 				"recodeVariable": "إعادة ترميز متغير",
+				"reverse": "",
 				"reverseScore": "النتيجة المعكوسة"
 			},
 			"readOnlyToolbarHint": "افتح هذه المدونة من مساحة العمل لتحرير أو نسخ مجموعة البيانات هذه.",
@@ -403,6 +414,7 @@
 		},
 		"datasets": {
 			"addDataset": "إضافة مجموعة بيانات",
+			"cancel": "",
 			"copyConfirm": {
 				"confirm": "حفظ نسخة",
 				"message": "سيتم إنشاء مجموعة بيانات جديدة خاصة بك تتضمن التغييرات التي أجريتها، وسيتم ربطها بهذه المدونة. يمكنك تحديد ما إذا كان بإمكان المتعاونين تعديل النسخة."
@@ -443,11 +455,13 @@
 			},
 			"originTooltip": "كيف تم إنشاء مجموعة البيانات هذه.",
 			"renameDisabledNotOwner": "لا يمكن إعادة تسمية هذه المجموعة من البيانات إلا منشئها.",
+			"saveChanges": "",
+			"saving": "",
 			"scopes": {
 				"classNetwork": "شبكة الفصول الدراسية",
 				"empty": {
 					"classNetwork": "لا توجد مجموعات بيانات من شبكة صفك لهذا المشروع أو الدراسة.",
-					"me": "",
+					"me": "لا توجد مجموعات بيانات متاحة لك حتى الآن.",
 					"myClass": "لا توجد مجموعات بيانات من فصولك الدراسية حتى الآن.",
 					"public": "لم يتم العثور على مجموعات بيانات عامة.",
 					"sharedWithMe": "لم تتم مشاركة أي مجموعات بيانات معك.",
@@ -455,13 +469,13 @@
 				},
 				"intro": {
 					"classNetwork": "مجموعات البيانات الخاصة بهذا المشروع أو الدراسة من الفصول الدراسية في شبكات فصولك الدراسية.",
-					"me": "",
+					"me": "جميع مجموعات البيانات التي يمكنك رؤيتها - تم تحميلها، أو مشاركتها معك، أو من فصلك الدراسي، أو شبكة الفصل الدراسي، أو البيانات العامة.",
 					"myClass": "مجموعات البيانات المرتبطة بالدراسات أو المشاريع في فصولك الدراسية.",
 					"public": "مجموعات البيانات من قوالب المجلات العامة.",
 					"sharedWithMe": "مجموعات البيانات التي شاركها معك الآخرون بصفتك متعاونًا.",
 					"uploaded": "مجموعات البيانات التي قمت بتحميلها."
 				},
-				"me": "",
+				"me": "أنا",
 				"myClass": "صفي",
 				"public": "عام",
 				"sharedWithMe": "تمت مشاركته معي",
@@ -819,9 +833,11 @@
 			"addComponent": "عنصر",
 			"addComponentAria": "أضف مكونًا إلى مساحة العمل هذه",
 			"addJournal": "مجلة",
+			"addJournalAria": "",
 			"addJournalScratch": "أنشئ دفتر يوميات من الصفر",
 			"addJournalTemplate": "أضف قالبًا للمجلة",
 			"addWorkspace": "إضافة مساحة عمل",
+			"addWorkspaceAria": "",
 			"addWorkspaceDropdown": "مساحة العمل",
 			"addWorkspaceError": "خطأ في إضافة مساحة العمل",
 			"addWorkspaceLoading": "إضافة...",
@@ -1137,6 +1153,10 @@
 			"working": "العمل قيد التقدم"
 		}
 	},
+	"dataUpload": {
+		"chooseDataFile": "",
+		"useStudyData": ""
+	},
 	"dataUsage": {
 		"and": "و",
 		"educationLabel": "نعم، ولكن فقط للاستخدام في البرامج التعليمية والمجتمعية",
@@ -1183,20 +1203,35 @@
 	"developA": "تطوير {{تطوير}}",
 	"developHeaderDescription": "قم بإنشاء وتحرير وإدارة دراساتك ومهامك واستطلاعاتك هنا.",
 	"developNew": "تطوير جديد",
+	"developNewMenu": {
+		"block": "",
+		"study": "",
+		"survey": "",
+		"task": "",
+		"visual": ""
+	},
 	"developProjects": {
 		"activeProjects": "المشاريع النشطة",
 		"allProjects": "جميع المشاريع",
 		"archivedProjects": "المشاريع المؤرشفة",
 		"classFilterPlaceholder": "حدد الطبقات",
+		"empty": "",
 		"filterByClass": "تصفية حسب الفئة",
 		"filterByStatus": "تصفية حسب الحالة",
 		"unnamedClass": "فصل"
 	},
+	"developSections": "",
 	"developStudies": {
 		"classFilterPlaceholder": "حدد الطبقات",
+		"empty": "",
 		"filterByClass": "تصفية حسب الفئة",
 		"filterByStatus": "تصفية حسب الحالة",
 		"unnamedClass": "فصل"
+	},
+	"developTasks": {
+		"emptyBlock": "",
+		"emptySurvey": "",
+		"emptyTask": ""
 	},
 	"duplicateEditBlock": "قم بتكرار وتحرير كتلة MindHive الموجودة مسبقًا ومعلماتها.",
 	"duplicateEditSurvey": "قم بتكرار وتحرير استطلاع MindHive الموجود مسبقًا ومعامِلاته.",
@@ -1204,10 +1239,10 @@
 	"durationHelp": "ما هو الوقت التقريبي الذي سيستغرقه شخص ما لإكمال {{taskType}}؟",
 	"engine": {
 		"copy": "ينسخ",
-		"cycleLinkPrevented": "",
-		"cycleLinkPreventedTitle": "",
+		"cycleLinkPrevented": "سيؤدي هذا الربط إلى تدفق دائري بلا نهاية صحيحة. اختر مسارًا مختلفًا حتى تتمكن الدراسة من الانتهاء.",
+		"cycleLinkPreventedTitle": "ممنوع التدفق الدائري",
 		"save": "يحفظ",
-		"saveFailed": "",
+		"saveFailed": "تعذر حفظ الدراسة: {{message}}. يرجى التحقق من اتصالك والمحاولة مرة أخرى.",
 		"studyLocked": "تم قفل الدراسة"
 	},
 	"externalDataWarning": "لن يتم حفظ البيانات في قاعدة بيانات MH",
@@ -1285,9 +1320,48 @@
 		"status": "حالة"
 	},
 	"inner": {
+		"addMilestoneToBoard": "",
+		"addMilestoneToBoardAria": "",
+		"addMilestoneToBoardFailed": "",
 		"addSection": "إضافة قسم",
+		"addingMilestoneToBoard": "",
+		"associateCardsFailed": "",
+		"associateCardsPlaceholder": "",
+		"associateCardsSaving": "",
+		"associateCardsUnsavedLeave": "",
+		"associateCardsUnsavedSwitch": "",
+		"cancel": "",
+		"close": "",
+		"deleteItems": "",
+		"deleteItemsConfirmBody": "",
+		"deleteItemsConfirmCardsOnlyNote": "",
+		"deleteItemsConfirmMixedBody": "",
+		"deleteItemsConfirmSectionsBody": "",
+		"deleteItemsConfirmTitle": "",
+		"deleteItemsFailed": "",
+		"deleteMilestones": "",
+		"deleteMilestonesBody": "",
+		"deleteMilestonesCustomNote": "",
+		"deleteMilestonesDefaultNote": "",
+		"editAddedMilestone": "",
+		"firstSectionTitle": "",
+		"linkCardsToAddedMilestone": "",
+		"linkMilestoneToCards": "",
+		"milestoneAddedToBoard": "",
+		"milestonesNotOnBoard": "",
 		"newSection": "قسم جديد",
-		"sectionTitlePlaceholder": "أدخل عنوان القسم"
+		"removeItemsCardsHeading": "",
+		"removeItemsDelete": "",
+		"removeItemsDeleted": "",
+		"removeItemsMilestonesHeading": "",
+		"removeItemsMilestonesInSectionsNote": "",
+		"removeItemsRemovedFromBoard": "",
+		"removeMilestonesFromBoard": "",
+		"removeMilestonesFromBoardBody": "",
+		"save": "",
+		"sectionTitlePlaceholder": "أدخل عنوان القسم",
+		"selectItem": "",
+		"selectSection": ""
 	},
 	"interests": "الإهتمامات",
 	"introductionVideo": "فيديو تعريفي",
@@ -1309,6 +1383,8 @@
 		"comments": "تعليقات",
 		"commentsPlaceholder": "أضف تعليقك هنا...",
 		"expandOriginalEntry": "قم بالتوسيع لرؤية إدخالك الأصلي",
+		"originalEntry": "إدخالك الأصلي",
+		"previousEntries": "إدخالاتك السابقة",
 		"forTeacherAndCollaborators": "للمعلمين وزملاء المشروع فقط",
 		"instructions": "تعليمات",
 		"lockedMessage": "يتم تحرير البطاقة حاليًا بواسطة",
@@ -1338,7 +1414,7 @@
 	},
 	"menu": {
 		"addBlock": "أضف كتلة",
-		"settings": "",
+		"settings": "إعدادات",
 		"studyFlow": "تدفق الدراسة",
 		"studySettings": "إعدادات الدراسة"
 	},
@@ -1360,6 +1436,7 @@
 	"myStudies": "دراستي",
 	"mySurveys": "استطلاعاتي",
 	"myTasks": "مهامي",
+	"myVisuals": "",
 	"navigation": {
 		"back": "خلف",
 		"cloneSavePrompt": "غيّر اسم الدراسة وانقر على زر الحفظ",
@@ -1376,31 +1453,35 @@
 	"newProject": {
 		"addCollaborators": "إضافة المتعاونين",
 		"alreadyAssociatedTitle": "لديك بالفعل مشروع مرتبط بهذه الفئة",
-		"alreadyAssociatedTitleStudy": "",
+		"alreadyAssociatedTitleStudy": "لديك بالفعل دراسة مرتبطة بهذا الفصل",
 		"alreadyAssociatedWarning": "لا تستمر في المضي قدمًا إلا إذا كنت تعرف ما تفعله.",
-		"alreadyAssociatedWarningStudy": "",
+		"alreadyAssociatedWarningStudy": "لا تتابع ما لم تكن تعرف ما تفعله.",
 		"backToHome": "← العودة إلى الصفحة الرئيسية",
 		"createProject": "إنشاء مشروع",
-		"createStudy": "",
+		"createStudy": "إنشاء دراسة",
 		"giveNameAlert": "أعط مشروعك اسمًا",
-		"giveNameAlertStudy": "",
+		"giveNameAlertStudy": "أعطِ دراستك اسماً",
 		"goBackHome": "العودة إلى المنزل",
 		"nameMessage": "أعطِ مشروعك اسمًا. هذا ليس عنوان الدراسة، بل ما ترغب في تسميته مساحة عملك.",
-		"nameMessageStudy": "",
+		"nameMessageStudy": "أعطِ مكتبك اسماً. هذا هو الاسم الذي تريد أن تطلقه على مساحة عملك.",
 		"namePlaceholder": "اسم مشروعي هو",
-		"namePlaceholderStudy": "",
+		"namePlaceholderStudy": "اسم دراستي هو",
 		"nameYourProject": "قم بتسمية مشروعك",
-		"nameYourStudy": "",
+		"nameYourStudy": "سمِّ دراستك",
 		"noTemplatesSubtitle": "لبدء مشروع، ستحتاج إلى قالب لوحة مشروع. قد لا يتوفر لدى معلمك قالب لوحة مشروع مرتبط بهذه الحصة.",
 		"noTemplatesTitle": "لا توجد قوالب لوحة المشروع في الفصل",
+		"publicTemplateWarningBody": "",
+		"publicTemplateWarningTitle": "",
 		"selectClass": "حدد الفصل",
-		"selectTemplate": "",
-		"selectTemplateAlert": "",
-		"selectTemplateHelp": "",
-		"templateClassLabel": "",
-		"templateOptionLabel": "",
+		"selectTemplate": "حدد قالب",
+		"selectTemplateAlert": "يرجى اختيار نموذج الاقتراح",
+		"selectTemplateHelp": "اختر نموذج لوحة المشروع الذي أتاحه لك معلمك لنسخه.",
+		"selectTemplateHelpPublic": "",
+		"templateClassLabel": "الفئة: {{className}}",
+		"templateOptionLabel": "{{templateName}} — {{className}}",
+		"templatePublicLabel": "",
 		"untitledProject": "مشروع بلا عنوان",
-		"untitledStudy": ""
+		"untitledStudy": "دراسة بدون عنوان"
 	},
 	"notes": {
 		"noNotes": "لم يتم إدخال أي ملاحظات بعد. انقر بزر الماوس الأيمن لإضافة ملاحظات."
@@ -1492,6 +1573,10 @@
 	},
 	"participate": "يشارك",
 	"participateAsGuest": "المشاركة كضيف",
+	"partSettings": {
+		"closeWithoutSaving": "",
+		"saveAndClose": ""
+	},
 	"pleaseLogin": "الرجاء تسجيل الدخول أولاً!",
 	"preview": {
 		"description": "وصف",
@@ -1523,6 +1608,8 @@
 		"selectExistingStudy": "حدد الدراسة الموجودة",
 		"selectStudyFirst": "حدد الدراسة أولا",
 		"study": "يذاكر:",
+		"studyNotLinkedToClassBody": "",
+		"studyNotLinkedToClassTitle": "",
 		"typeDeleteAlert": "الرجاء كتابة DELETE لحذف مشروعك",
 		"typeDeleteToConfirm": "اكتب \"حذف\" للتأكيد"
 	},
@@ -1547,6 +1634,7 @@
 		"delete": "يمسح",
 		"editingClassProjectTemplateSubtitle": "حدد كيف تريد نقل التغييرات من لوحة المشروع هذه إلى نسخ طلابك.",
 		"editingClassProjectTemplateTitle": "نموذج مشروع تحرير الفصل",
+		"editTitle": "",
 		"expandCollapseTemplateBanner": "توسيع أو تصغير قسم القالب",
 		"makeTemplate": "جعل لوحة المشروع هذه قالبًا عامًا",
 		"name": "اسم الاقتراح",
@@ -1643,6 +1731,10 @@
 		"linkToProposal": "رابط إلى الاقتراح",
 		"selectCard": "اختر البطاقة"
 	},
+	"proposalTemplates": {
+		"create": "",
+		"myTemplates": ""
+	},
 	"resource": "الموارد",
 	"resources": "موارد",
 	"resourcesCards": {
@@ -1734,7 +1826,16 @@
 	},
 	"reviewProposal": {
 		"feedback": "تعليق",
-		"instruction": "بمجرد تقديم مقترحك أو دراستك، ستظهر مراجعاتك هنا."
+		"instruction": "بمجرد تقديم مقترحك أو دراستك، ستظهر مراجعاتك هنا.",
+		"needChecklist": "",
+		"needProjectBoard": "",
+		"step1": "",
+		"step2": "",
+		"submitProposal": "",
+		"submitProposalConfirm": "",
+		"submitStudyConfirm": "",
+		"submitStudyForFeedback": "",
+		"viewSubmission": ""
 	},
 	"reviewTabs": {
 		"howTab": "كيف",
@@ -1886,14 +1987,19 @@
 	"section": {
 		"addCard": "إضافة بطاقة",
 		"addCardBtn": "[ انقر لإضافة بطاقة ]",
+		"addCardMenu": {
+			"ariaLabel": "",
+			"milestone": "",
+			"project": ""
+		},
 		"card": "بطاقة",
 		"cards": "بطاقات",
 		"cardsCount": "{{count}} بطاقة{{count == 1 ? '' : 's'}}",
 		"createCardModal": {
 			"alreadyAddedLabel": "{{label}} (تمت إضافته بالفعل)",
 			"alreadyAddedTooltip": "هذه نقطة التفتيش موجودة بالفعل على اللوحة",
-			"buildFormSubtitle": "",
-			"buildFormTitle": "",
+			"buildFormSubtitle": "يقتصر هذا على لوحة القوالب هذه. أضف البطاقات والحقول أدناه، ثم انشرها. سترث نسخ الطلاب كل ما تنشره.",
+			"buildFormTitle": "أنشئ نموذج التقييم: \"{{title}}\"",
 			"cancel": "يلغي",
 			"categories": {
 				"action": "بطاقة الحركة",
@@ -1912,10 +2018,11 @@
 				"selectSourcePlaceholder": "اختر خطوة مراجعة"
 			},
 			"customPreview": "يُنشئ خطوة مراجعة مخصصة مع تسمية خاصة بها.",
+			"defaultFormReadOnly": "",
 			"editForm": "نموذج التعديل",
 			"editFormHint": "تتوفر خاصية تعديل النماذج في مكان آخر",
-			"finishBuilding": "",
-			"finishDraftConfirm": "",
+			"finishBuilding": "ينهي",
+			"finishDraftConfirm": "نموذج التقييم هذا لا يزال مسودة. لن يراه الطلاب أثناء المراجعة حتى تنشره. هل تُكمله على أي حال؟",
 			"formTemplate": {
 				"blank": "نموذج فارغ",
 				"defaultLabel": "{{label}}",
@@ -1928,25 +2035,27 @@
 			},
 			"newCheckpoint": "+ بطاقة حركة جديدة",
 			"noPreview": "لا يوجد نموذج تقييم مرتبط بهذا النوع من البطاقات.",
+			"noStudyQuestionnaire": "",
+			"openingEditor": "",
 			"previewLabel": "معاينة نموذج المراجعة",
 			"previewLoading": "جاري تحميل المعاينة...",
 			"proposalPreview": "يضيف بطاقة اقتراح عادية مع حقول محتوى للطلاب.",
-			"publish": "",
-			"publishing": "",
+			"publish": "انشر…",
+			"publishing": "نشر...",
 			"publishModal": {
-				"body": "",
-				"cancel": "",
-				"changelogLabel": "",
-				"changelogPlaceholder": "",
-				"confirm": "",
-				"confirmBusy": "",
-				"errorHeading": "",
-				"siblingWarning": "",
-				"title": ""
+				"body": "سيبدأ برنامج العرض في تقديم هذا الإصدار في النطاق {{scope}} على الفور.",
+				"cancel": "يلغي",
+				"changelogLabel": "ما الذي تغير؟ (اختياري)",
+				"changelogPlaceholder": "مثال: تمت إضافة حقل رقم IRB؛ تمت إعادة ترتيب بطاقة نطاق المشروع.",
+				"confirm": "تأكيد النشر",
+				"confirmBusy": "نشر...",
+				"errorHeading": "تعذر النشر:",
+				"siblingWarning": "تنبيه - سيتم أرشفة الإصدار الحالي v{{version}} تلقائيًا بحيث يبقى إصدار واحد فقط منشور لكل نطاق نشطًا.",
+				"title": "نشر \"{{title}}\" v{{version}}؟"
 			},
 			"scratchPreview": "أنشئ نموذج مراجعة مبدئيًا يحتوي على بطاقة فارغة واحدة، واربطه بهذه الخطوة. انشر النموذج في لوحة التحكم قبل ظهوره في قسم المراجعة.",
-			"statusDraft": "",
-			"statusPublished": "",
+			"statusDraft": "مسودة",
+			"statusPublished": "نشرت",
 			"steps": {
 				"cardType": "نوع البطاقة",
 				"checkpoint": "نقطة تفتيش",
@@ -1969,6 +2078,7 @@
 			}
 		},
 		"deleteSectionConfirm": "هل أنت متأكد من رغبتك في حذف قسم الاقتراحات هذا؟ سيتم حذف جميع البطاقات في هذا القسم أيضًا. لا يمكن التراجع عن هذا الإجراء.",
+		"editTitle": "",
 		"enterNewTitle": "الرجاء إدخال عنوان",
 		"newCard": "بطاقة جديدة",
 		"newCardPlaceholder": "أدخل عنوان بطاقة جديد",
@@ -1976,8 +2086,8 @@
 		"sectionTitlePlaceholder": "أدخل عنوان القسم"
 	},
 	"selector": {
-		"addBlockAria": "",
-		"addFavoriteAria": "",
+		"addBlockAria": "أضف بلوك",
+		"addFavoriteAria": "أضف إلى المفضلة",
 		"basicBlocks": {
 			"description": "هل ترغب في إضافة تعليمات مخصصة للمشاركين أو تضمين رابط و/أو فيديو في إجراءات دراستك؟ حدد كتلة أساسية وحرّرها.",
 			"title": "الكتل الأساسية"
@@ -1987,9 +2097,9 @@
 			"myFavorite": "أُفضله",
 			"ownedByMe": "مملوكة لي"
 		},
-		"infoAria": "",
-		"previewAria": "",
-		"removeFavoriteAria": "",
+		"infoAria": "معلومات الحظر",
+		"previewAria": "معاينة الكتلة",
+		"removeFavoriteAria": "إزالة من المفضلة",
 		"searchPlaceholder": "🔍 بحث",
 		"studyDesign": {
 			"betweenSubjects": "التصميم بين المواضيع",
@@ -2000,8 +2110,8 @@
 		},
 		"surveys": {
 			"buildOwn": "ألا تجد أداة لقياس أحد جوانب دراستك؟ أنشئها بنفسك باستخدام أداة إنشاء الاستبيانات وبمساعدة المعلم.",
-			"buildOwnLine1": "",
-			"buildOwnLine2": "",
+			"buildOwnLine1": "ألا تجد أداة لقياس أحد عناصر دراستك؟",
+			"buildOwnLine2": "أنشئ استبيانك الخاص باستخدام أداة إنشاء الاستبيانات ومساعدة المعلم.",
 			"description": "هل ترغب في قياس مواقف المشاركين أو تجاربهم أو آرائهم من خلال تقرير ذاتي؟ اختر من بين هذه المجموعة من الاستبيانات المُعتمدة.",
 			"title": "الاستطلاعات"
 		},
@@ -2011,9 +2121,9 @@
 		},
 		"templates": {
 			"description": "ألا ترغب في البدء من الصفر؟ اختر وعدّل تصميم دراسة جاهزًا باستخدام أحد القوالب المتوفرة في هذا البنك.",
-			"openStudyAria": "",
+			"openStudyAria": "دراسة مفتوحة",
 			"title": "القوالب",
-			"tryThisFlow": ""
+			"tryThisFlow": "جرب هذه الطريقة"
 		}
 	},
 	"selectWhichToClone": "حدد {{taskType}} الذي تريد استنساخه أدناه.",
@@ -2097,21 +2207,21 @@
 	"studyDescription": "الدراسة مشروع بحثي يطرح سؤالاً بحثياً. ويمكن أن يتألف من عدة مهام و/أو استبيانات.",
 	"studyFlow": {
 		"empty": {
-			"description": "",
-			"title": ""
+			"description": "أضف مربعات إلى اللوحة وقم بتوصيلها لمعرفة كيفية انتقال المشاركين خلال دراستك.",
+			"title": "لا يوجد مسار دراسي حتى الآن"
 		},
 		"noTasks": {
-			"description": "",
-			"title": ""
+			"description": "قم بربط المهام أو الاستبيانات بسير دراستك لمعاينتها هنا.",
+			"title": "لا توجد مهام في هذا المسار"
 		},
 		"preview": {
-			"branch": "",
-			"collapseAria": "",
-			"defaultPath": "",
-			"expandAria": "",
-			"legend": "",
-			"probabilityAria": "",
-			"taskCount": ""
+			"branch": "الفرع: {{name}}",
+			"collapseAria": "مسار الانهيار {{name}}",
+			"defaultPath": "المسار الافتراضي",
+			"expandAria": "توسيع المسار {{name}}",
+			"legend": "تمت محاكاة أكثر من 100 جولة مشاركة. يتم ترتيب المسارات حسب عدد مرات حدوثها.",
+			"probabilityAria": "{{frequency}} بالمئة من عمليات التشغيل المحاكاة",
+			"taskCount": "{{count}} مهمة"
 		}
 	},
 	"studyManager": {
@@ -2154,6 +2264,9 @@
 	},
 	"submit": "يُقدِّم",
 	"submitStudy": {
+		"goToStudyBuilder": "الانتقال إلى منشئ الدراسة",
+		"createStudyFirst": "أنشئ دراستك قبل إرسالها لجمع البيانات.",
+		"noStudyYet": "لا يحتوي مشروعك على دراسة بعد.",
 		"appearInFeedbackCenter": "ستظهر دراستك في مركز الملاحظات.",
 		"completeAllRequired": "يرجى استكمال جميع البطاقات المطلوبة قبل تقديم اقتراحك للحصول على ردود الفعل.",
 		"dataCollection": "جمع البيانات",
@@ -2203,8 +2316,8 @@
 		"type": "النوع",
 		"variableName": "اسم المتغير",
 		"variableNamePlaceholder": "مثلاً: response_1 (يُستخدم لتخزين الإجابة)",
-		"variableNameStoredAs": "",
-		"variableNameStoredAsFallback": "",
+		"variableNameStoredAs": "مخزنة كـ: {{keys}}",
+		"variableNameStoredAsFallback": "يتم تخزينها على النحو التالي: يتم إنشاؤها تلقائيًا من رأس الصفحة إذا تُركت فارغة",
 		"vas": "مقياس بصري"
 	},
 	"surveyDescription": "في الاستطلاع، يتم طرح أسئلة على المشاركين حول أنفسهم، أو حول سلوكهم، أو حول مشاعرهم.",
@@ -2279,6 +2392,7 @@
 		"deactivate": "إلغاء التنشيط",
 		"description": "أضف خطوات مراجعة مخصصة إلى نموذج الفصل الدراسي هذا. كل خطوة تُنشئ بطاقة عمل يستخدمها الطلاب لتقديم أعمالهم للحصول على ملاحظات.",
 		"hasActionCard": "بطاقة الإجراء المرتبطة",
+		"platformDefault": "",
 		"stepDescription": "وصف",
 		"stepTitle": "عنوان الخطوة",
 		"title": "خطوات المراجعة"
@@ -2288,6 +2402,7 @@
 	"tiptap": {
 		"insertImageAria": "إدراج الصورة",
 		"insertImagePrompt": "أدخل عنوان URL للصورة:",
+		"linkPrompt": "",
 		"mediaCancelEdit": "يلغي",
 		"mediaCanvaExportThumb": "تصدير ملفات PDF من Canva",
 		"mediaDelete": "يمسح",
@@ -2328,7 +2443,33 @@
 		"mediaUploading": "جارٍ التحميل...",
 		"mediaUploadNew": "تحميل صورة جديدة",
 		"pasteImageNoMediaScope": "لا يمكنك لصق الصور هنا. استخدم زر الصورة وأدخل رابط الصورة.",
-		"pasteImageUploadFailed": "تعذر تحميل الصورة الملصقة. تحقق من اتصالك وحاول مرة أخرى."
+		"pasteImageUploadFailed": "تعذر تحميل الصورة الملصقة. تحقق من اتصالك وحاول مرة أخرى.",
+		"toolbar": {
+			"insertLink": "",
+			"redo": "",
+			"tableAddColumnAfter": "",
+			"tableAddColumnBefore": "",
+			"tableAddRowAfter": "",
+			"tableAddRowBefore": "",
+			"tableDeleteColumn": "",
+			"tableDeleteRow": "",
+			"tableDeleteTable": "",
+			"tableInsert": "",
+			"tableMergeCells": "",
+			"tableOptions": "",
+			"tableSplitCell": "",
+			"tableToggleHeaderCell": "",
+			"tableToggleHeaderColumn": "",
+			"tableToggleHeaderRow": "",
+			"toggleBlockquote": "",
+			"toggleBold": "",
+			"toggleBulletList": "",
+			"toggleHeading1": "",
+			"toggleItalic": "",
+			"toggleNumberedList": "",
+			"toggleUnderline": "",
+			"undo": ""
+		}
 	},
 	"title": "منشئ الدراسة",
 	"titleText": "العنوان",
@@ -2353,38 +2494,38 @@
 		"addMore": "أضف المزيد"
 	},
 	"version": {
-		"actionsFor": "",
-		"autoName": "",
-		"cancel": "",
-		"cannotDeleteCollectionVersion": "",
-		"cannotDeleteFavorite": "",
-		"cannotDeleteWithData": "",
-		"confirmChangeCollectionVersion": "",
+		"actionsFor": "الإجراءات الخاصة بـ {{versionName}}",
+		"autoName": "الإصدار {{number}}",
+		"cancel": "يلغي",
+		"cannotDeleteCollectionVersion": "تُستخدم هذه النسخة لجمع البيانات ولا يمكن حذفها. اختر نسخة أخرى لجمع البيانات أولاً.",
+		"cannotDeleteFavorite": "هذه النسخة مُصنّفة على أنها مهمة ولا يمكن حذفها. قم بإزالة النجمة أولاً.",
+		"cannotDeleteWithData": "لا يمكن حذف هذه النسخة لأن {{count}} سجلاً مجمعاً تشير إليها.",
+		"confirmChangeCollectionVersion": "بدأ جمع البيانات بالفعل. إذا قمت بتغيير إصدار جمع البيانات، فسيتم تصنيف السجلات التي يتم جمعها من الآن فصاعدًا بهذا الإصدار. هل تريد المتابعة؟",
 		"confirmDelete": "هل أنت متأكد أنك تريد حذف {{versionName}}؟",
-		"confirmLoadUnsaved": "",
+		"confirmLoadUnsaved": "توجد تغييرات غير محفوظة على اللوحة. سيتم استبدالها بهذه النسخة. احفظ الدراسة أولاً إذا كنت ترغب في الاحتفاظ بها. هل تريد تحميل هذه النسخة على أي حال؟",
 		"createdOn": "تم إنشاؤه في",
-		"dataCollectionBadge": "",
-		"dataCollectionVersion": "",
+		"dataCollectionBadge": "جمع البيانات",
+		"dataCollectionVersion": "إصدار جمع البيانات",
 		"delete": "يمسح",
 		"description": "وصف",
 		"enterVersionName": "الرجاء إدخال اسم الإصدار",
-		"headerNote": "",
-		"invalidDiagram": "",
+		"headerNote": "في كل مرة تقوم فيها بحفظ تصميم دراسة معدل، يتم تخزينه هنا كإصدار.",
+		"invalidDiagram": "تعذر تحميل مخطط هذه النسخة.",
 		"load": "حمولة",
-		"loadedNote": "",
-		"loading": "",
-		"markAsImportant": "",
-		"missingDiagram": "",
+		"loadedNote": "{{versionName}} موجود على اللوحة ولكن لم يتم حفظه بعد. احفظ الدراسة للاحتفاظ بها.",
+		"loading": "جارٍ تحميل الإصدارات...",
+		"markAsImportant": "ضع علامة على هذا المهم",
+		"missingDiagram": "لا تحتوي هذه النسخة على مخطط محفوظ لتحميله.",
 		"name": "اسم",
-		"noVersionSaved": "",
-		"onlyImportant": "",
-		"removeFromImportant": "",
-		"rename": "",
-		"renameVersion": "",
-		"save": "",
+		"noVersionSaved": "لم يتم حفظ أي نسخة بعد. احفظ الدراسة لتخزين النسخة الأولى من تصميمك.",
+		"onlyImportant": "المهم فقط ({{count}})",
+		"removeFromImportant": "قم بإزالة من الإصدارات المهمة",
+		"rename": "إعادة تسمية",
+		"renameVersion": "إعادة تسمية الإصدار",
+		"save": "يحفظ",
 		"title": "نسخة الدراسة",
-		"unknownVersion": "",
-		"useForDataCollection": ""
+		"unknownVersion": "إصدار لم يعد متوفراً",
+		"useForDataCollection": "يُستخدم لجمع البيانات"
 	},
 	"videoNotSupported": "الفيديو غير مدعوم",
 	"viewer": {
@@ -2414,5 +2555,21 @@
 		"visualAnalogueScale": "مقياس تناظري بصري"
 	},
 	"visualize": "تصور",
-	"whatWouldYouLikeToDevelop": "ماذا تريد أن تطور؟"
+	"visualsComingSoon": "",
+	"whatWouldYouLikeToDevelop": "ماذا تريد أن تطور؟",
+	"createFromJsPsych": "Create from a jsPsych experiment",
+	"createFromJsPsychDescription": "Upload a jsPsych experiment as a zip. MindHive provides jsPsych and its plugins.",
+	"jsPsych": {
+		"title": "Experiment title",
+		"description": "Experiment description",
+		"archive": "jsPsych experiment (zip)",
+		"refused": "This archive can't be used yet:",
+		"envelopeTitle": "What MindHive provides: jsPsych {{version}}",
+		"ruleEntry": "Put an index.html at the top of the zip; it is the page the task opens.",
+		"ruleNoBundle": "Don't include jsPsych or its plugins, or load them from a CDN: MindHive adds them. Use the globals, such as initJsPsych and jsPsychHtmlKeyboardResponse.",
+		"ruleParams": "Build and run your timeline inside MindHive.onInit(…) and read settings from MindHive.params. Declare them in an optional mindhive.json: { \"parameters\": [{ \"name\": \"trials\", \"type\": \"number\", \"value\": 20 }] }.",
+		"ruleAggregate": "Return an object from on_finish to save summary results.",
+		"pluginsAvailable": "{{count}} plugins available",
+		"pluginsExcluded": "Not available: plugins that need a camera, microphone or eye tracker"
+	}
 }

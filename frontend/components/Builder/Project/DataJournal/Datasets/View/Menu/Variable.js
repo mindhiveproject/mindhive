@@ -1,15 +1,22 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import DropdownMenu from "../../../../../../DesignSystem/DropdownMenu";
+import Modal from "../../../../../../DesignSystem/Modal";
+import Button from "../../../../../../DesignSystem/Button";
+import Input from "../../../../../../DesignSystem/Input";
 import { normalizeVariableName } from "../../../../../../../lib/normalizeVariableName";
+import { nameProblem } from "./Operations/Field";
 
 export default function Variable({
   column,
   onVariableChange,
+  variables,
   allowRename = false,
 }) {
   const { t } = useTranslation("builder");
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
 
   const isHidden = !!column?.hide;
   const label = column?.displayName || column?.field;
@@ -34,6 +41,21 @@ export default function Variable({
     { name: label },
     { default: "More actions for {{name}}" },
   );
+
+  const normalizedRename = normalizeVariableName(renameValue);
+  // the column's own key or current name is fine; another column's is not
+  const renameTaken =
+    nameProblem(renameValue, variables, column?.field) === "taken";
+  const closeRename = () => setRenameOpen(false);
+  const submitRename = () => {
+    if (!normalizedRename || renameTaken) return;
+    onVariableChange({
+      variable: column?.field,
+      property: "displayName",
+      value: normalizedRename,
+    });
+    setRenameOpen(false);
+  };
 
   const toggleVisibility = () => {
     onVariableChange({
@@ -79,19 +101,8 @@ export default function Variable({
           </div>
         ),
         onClick: () => {
-          const newName = prompt(
-            t("dataJournal.datasetMenu.variable.renamePrompt", {}, {
-              default: "Please enter new name:",
-            }),
-          );
-          const trimmed = normalizeVariableName(newName);
-          if (trimmed) {
-            onVariableChange({
-              variable: field,
-              property: "displayName",
-              value: trimmed,
-            });
-          }
+          setRenameValue(label || "");
+          setRenameOpen(true);
         },
       });
     }
@@ -112,7 +123,7 @@ export default function Variable({
       });
     }
     return items;
-  }, [allowRename, canRename, canDelete, column?.field, onVariableChange, t]);
+  }, [label, canRename, canDelete, column?.field, onVariableChange, t]);
 
   return (
     <div className={isHidden ? "variableRow hidden" : "variableRow"}>
@@ -135,6 +146,7 @@ export default function Variable({
         {showActionsMenu ? (
           <div className="variableRowActions">
             <DropdownMenu
+              portal
               ariaLabel={moreMenuAria}
               trigger={
                 <img
@@ -153,6 +165,57 @@ export default function Variable({
           </div>
         ) : null}
       </div>
+      {canRename ? (
+        <Modal
+          open={renameOpen}
+          onClose={closeRename}
+          title={t("dataJournal.datasetMenu.variable.renameTitle", {}, {
+            default: "Rename variable",
+          })}
+          actions={
+            <>
+              <Button variant="text" type="button" onClick={closeRename}>
+                {t("dataJournal.datasetMenu.variable.renameCancel", {}, {
+                  default: "Cancel",
+                })}
+              </Button>
+              <Button
+                variant="filled"
+                type="button"
+                disabled={!normalizedRename || renameTaken}
+                onClick={submitRename}
+              >
+                {t("dataJournal.datasetMenu.variable.renameSave", {}, {
+                  default: "Save",
+                })}
+              </Button>
+            </>
+          }
+        >
+          <Input
+            label={t("dataJournal.datasetMenu.variable.renameLabel", {}, {
+              default: "New name",
+            })}
+            value={renameValue}
+            onChange={setRenameValue}
+            invalid={renameTaken}
+            hint={
+              renameTaken
+                ? t("dataJournal.datasetMenu.variable.renameTaken", {}, {
+                    default: "Another column already has this name.",
+                  })
+                : undefined
+            }
+            autoFocus
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                submitRename();
+              }
+            }}
+          />
+        </Modal>
+      ) : null}
     </div>
   );
 }

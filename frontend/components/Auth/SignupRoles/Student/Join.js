@@ -1,68 +1,72 @@
 import { useMutation, useQuery } from "@apollo/client";
 import Link from "next/link";
 import { useRouter } from "next/dist/client/router";
-
-import { GET_CLASS } from "../../../Queries/Classes";
-import { GET_CLASSES } from "../../../Queries/Classes";
+import useTranslation from "next-translate/useTranslation";
 
 import {
-  JOIN_CLASS_AS_STUDENT_MUTATION,
-  JOIN_CLASS_AS_MENTOR_MUTATION,
-} from "../../../Mutations/User";
+  CLASS_JOIN_PREVIEW,
+  studentClassesRefetch,
+  teacherClassesRefetch,
+} from "../../../Queries/Classes";
+
+import { JOIN_CLASS_MUTATION } from "../../../Mutations/User";
 import { CURRENT_USER_QUERY } from "../../../Queries/User";
 import { SignupForm } from "../../../styles/StyledForm";
+import Button from "../../../DesignSystem/Button";
 
 export default function JoinClass({ user, role, classCode, invitationCode }) {
   const router = useRouter();
+  const { t } = useTranslation("classes");
 
   const query =
     role === "mentor"
       ? { action: "select", code: classCode, i: invitationCode }
       : { action: "select", code: classCode };
 
-  const { data, loading, error } = useQuery(GET_CLASS, {
+  const { data, loading, error } = useQuery(CLASS_JOIN_PREVIEW, {
     variables: { code: classCode },
   });
 
   const [joinClassAsStudent, { loading: joinClassAsStudentLoading }] =
-    useMutation(JOIN_CLASS_AS_STUDENT_MUTATION, {
+    useMutation(JOIN_CLASS_MUTATION, {
       variables: {
-        id: user?.id,
         classCode: classCode,
+        role: "student",
       },
       refetchQueries: [
         { query: CURRENT_USER_QUERY },
-        {
-          query: GET_CLASSES,
-          variables: {
-            input: {
-              students: { some: { id: { equals: user?.id } } },
-            },
-          },
-        },
+        studentClassesRefetch(user?.id),
       ],
     });
 
   const [joinClassAsMentor, { loading: joinClassAsMentorLoading }] =
-    useMutation(JOIN_CLASS_AS_MENTOR_MUTATION, {
+    useMutation(JOIN_CLASS_MUTATION, {
       variables: {
-        id: user?.id,
         classCode: classCode,
+        role: "mentor",
+        invitationCode: invitationCode || null,
       },
-      refetchQueries: [{ query: CURRENT_USER_QUERY }],
+      refetchQueries: [
+        { query: CURRENT_USER_QUERY },
+        teacherClassesRefetch(user?.id),
+      ],
     });
 
-  const myclass = data?.class || undefined;
+  const myclass = data?.classJoinPreview || undefined;
 
   if (!myclass) {
     return (
       <SignupForm>
         <div className="classFoundScreen">
           <h1>
-            No class found for the code <i>{classCode}</i>
+            {t("joinClassFlow.noClassFound", { code: classCode }, {
+              default: "No class found for the code {{code}}",
+            })}
           </h1>
           <Link href="/signup/student">
-            <button className="primaryBtn">Go back</button>
+            <Button variant="outline">
+              {t("joinClassFlow.goBack", {}, { default: "Go back" })}
+            </Button>
           </Link>
         </div>
       </SignupForm>
@@ -72,37 +76,50 @@ export default function JoinClass({ user, role, classCode, invitationCode }) {
   return (
     <SignupForm>
       <div className="classFoundScreen">
-        <h1>Do you want to join the following class as a {role}?</h1>
+        <h1>
+          {t("joinClassFlow.wantToJoin", { role }, {
+            default: "Do you want to join the following class as a {{role}}?",
+          })}
+        </h1>
 
         <div className="classInformation">
-          {myclass.title} - {myclass.creator.username}
+          {myclass.title} - {myclass.creatorUsername}
         </div>
 
         <div className="navigationBtns">
           <Link href={`/signup/${role}`}>
-            <button className="secondaryBtn">No, go back</button>
+            <Button variant="outline" style={{ width: "100%" }}>
+              {t("joinClassFlow.noGoBack", {}, { default: "No, go back" })}
+            </Button>
           </Link>
 
           {user ? (
-            <button
+            <Button
+              variant="filled"
+              style={{ width: "100%" }}
+              disabled={joinClassAsStudentLoading || joinClassAsMentorLoading}
               onClick={async () => {
-                if (role === "mentor") {
-                  await joinClassAsMentor();
-                  router.push({
-                    pathname: "/dashboard/myclasses",
-                  });
-                }
-                if (role === "student") {
-                  await joinClassAsStudent();
-                  router.push({
-                    pathname: "/dashboard/classes",
-                  });
+                try {
+                  if (role === "mentor") {
+                    await joinClassAsMentor();
+                    router.push({
+                      pathname: "/dashboard/myclasses",
+                    });
+                  }
+                  if (role === "student") {
+                    await joinClassAsStudent();
+                    router.push({
+                      pathname: "/dashboard/classes",
+                    });
+                  }
+                } catch (err) {
+                  // e.g. a mentor link without a valid invitation code
+                  alert(err.message);
                 }
               }}
-              className="primaryBtn"
             >
-              Yes, continue
-            </button>
+              {t("joinClassFlow.yesContinue", {}, { default: "Yes, continue" })}
+            </Button>
           ) : (
             <Link
               href={{
@@ -110,7 +127,9 @@ export default function JoinClass({ user, role, classCode, invitationCode }) {
                 query: query,
               }}
             >
-              <button className="primaryBtn">Yes, continue</button>
+              <Button variant="filled" style={{ width: "100%" }}>
+                {t("joinClassFlow.yesContinue", {}, { default: "Yes, continue" })}
+              </Button>
             </Link>
           )}
         </div>

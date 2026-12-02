@@ -31,6 +31,7 @@
 			"signUpAsSponsor": "",
 			"wrongRole": ""
 		},
+		"confirmPassword": "",
 		"email": "E-mail",
 		"forgotPassword": "Mot de passe oublié?",
 		"login": "Se connecter",
@@ -40,8 +41,11 @@
 			"bannerTitle": "",
 			"invalid": ""
 		},
+		"next": "",
 		"password": "Mot de passe",
 		"requestReset": "Demande de réinitialisation",
+		"reset": "",
+		"resetTitle": "",
 		"username": "Nom d'utilisateur"
 	},
 	"cancel": "Annuler",
@@ -97,14 +101,56 @@
 		"science": "Vous pouvez utiliser mes données à des fins scientifiques et/ou éducatives"
 	},
 	"definitionForm": {
-		"fieldRequired": "",
+		"fieldRequired": "Ce champ est requis.",
+		"file": {
+			"current": "Actuel :",
+			"download": "",
+			"downloadVideo": "Télécharger la vidéo",
+			"previewVideo": "",
+			"readyToUpload": "",
+			"remove": "",
+			"replaceConfirm": ""
+		},
 		"fixMultipleFields": "",
 		"fixSingleField": "",
 		"invalidFormat": "",
+		"linkList": {
+			"add": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"remove": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"url": ""
+		},
 		"max": "",
 		"maxLength": "",
+		"mediaAssetList": {
+			"add": "",
+			"addFromLibrary": "",
+			"alreadyAdded": "",
+			"changeFromLibrary": "",
+			"comment": "",
+			"commentPlaceholder": "",
+			"empty": "",
+			"emptyReadonly": "",
+			"media": "",
+			"remove": "",
+			"replaceUpload": "",
+			"title": "",
+			"titlePlaceholder": "",
+			"upload": ""
+		},
 		"min": "",
+		"resourcePreview": {
+			"download": "",
+			"noDescription": "",
+			"openLink": ""
+		},
 		"saveFailed": "",
+		"selectRequired": "",
 		"wordLimit": ""
 	},
 	"discoverDescription": "Parcourez notre collection d'études, de tâches et d'enquêtes créées par des lycéens du programme MindHive et des scientifiques partenaires. Participez aux études ou prévisualisez les tâches et les enquêtes.",
@@ -226,6 +272,14 @@
 		"title": "Paramètres de langue",
 		"updatePreferences": "Mettre à jour les préférences"
 	},
+	"loading": "Chargement...",
+	"mediaLibrary": {
+		"choose": "",
+		"empty": "",
+		"title": "",
+		"upload": "Télécharger l'image",
+		"uploading": "Téléchargement en cours..."
+	},
 	"members": {
 		"typeUsername": "Tapez le nom d'utilisateur"
 	},
@@ -239,7 +293,25 @@
 		"tasks": "Tâches et enquêtes",
 		"teachers": "Enseignants"
 	},
+	"opportunities": {
+		"close": "Fermer",
+		"columns": {
+			"actions": "Actions",
+			"name": "Nom",
+			"status": "Statut",
+			"visibility": "Visibilité"
+		},
+		"delete": "SUPPRIMER",
+		"deleteConfirm": "",
+		"edit": "Modifier",
+		"empty": "",
+		"loading": "Chargement...",
+		"newButton": "",
+		"title": ""
+	},
 	"pagination": {
+		"goToPage": "",
+		"navLabel": "",
 		"next": "Suivant",
 		"of": "de {{pageCount}}",
 		"page": "Page",
@@ -296,8 +368,19 @@
 		"proceedNextTask": "Passer à la tâche suivante",
 		"thankYou": "Merci d'avoir participé à cette tâche !"
 	},
+	"remove": "SUPPRIMER",
 	"reviewed": {
 		"menuTitle": "Révisé"
+	},
+	"runtime": {
+		"configurationError": "",
+		"jsPsychFrameTitle": "",
+		"jsPsychShellLoading": "",
+		"jsPsychShellReady": "",
+		"loadingLabJs": "",
+		"loadingLabJsDescription": "",
+		"p5Shell": "",
+		"starting": ""
 	},
 	"save": "Sauvegarder",
 	"searchMembers": {
@@ -338,7 +421,7 @@
 		"loginHere": "Connectez-vous ici",
 		"participant": "Participant à l'étude",
 		"scientist": "Scientifique",
-		"sponsor": "",
+		"sponsor": "Sponsor",
 		"sponsorNyuCuspRecommendation": "",
 		"student": "Étudiant",
 		"teacher": "Professeur",
@@ -386,6 +469,7 @@
 		"level": "Niveau",
 		"myTags": "Mes tags",
 		"noParentTag": "Aucune balise parent",
+		"save": "",
 		"searchPlaceholder": "Rechercher des tags",
 		"secondLevel": "Deuxième niveau",
 		"selectParentTag": "Sélectionner la balise parent",
@@ -429,5 +513,12 @@
 	"userPath": {
 		"guestMessage": "Vous participez en tant qu'invité. Votre identifiant public est {{id}}",
 		"startNextTask": "Démarrer la tâche suivante"
+	},
+	"blockTags": {
+		"createdByYou": "Created by you",
+		"collaborator": "Collaborator",
+		"runtimeLabjs": "Lab.js",
+		"runtimeJspsych": "jsPsych",
+		"runtimeP5": "p5.js"
 	}
 }

@@ -12,6 +12,7 @@ export default function Question({
   item,
   handleItemChange,
   answer,
+  hiddenTaskIds,
 }) {
   const { t } = useTranslation("builder");
   const { responseType } = item;
@@ -19,21 +20,25 @@ export default function Question({
   const questionNumber = item?.name ? `Q${item.name}` : "";
 
   if (responseType === "selectOne") {
-    const options = item?.responseOptions.map((r) => ({
+    const options = (item?.responseOptions || []).map((r) => ({
       key: r.value,
       value: r.value,
       content: (
         <div className="dropdownOption">
-          <img src={`/assets/icons/status/${r?.icon}.svg`} />
+          {r?.icon ? (
+            <img src={`/assets/icons/status/${r.icon}.svg`} alt="" />
+          ) : null}
           <div>
             <div className="title">{r?.title}</div>
-            <div className="subtitle">{r?.subtitle}</div>
+            {r?.subtitle ? <div className="subtitle">{r.subtitle}</div> : null}
           </div>
         </div>
       ),
       text: (
         <div className="dropdownSelectedOption">
-          <img src={`/assets/icons/status/${r?.icon}.svg`} />
+          {r?.icon ? (
+            <img src={`/assets/icons/status/${r.icon}.svg`} alt="" />
+          ) : null}
           <div>
             <div className="title">{r?.title}</div>
           </div>
@@ -70,6 +75,7 @@ export default function Question({
           name={item?.name}
           handleItemChange={handleItemChange}
           answer={answer || []}
+          hiddenTaskIds={hiddenTaskIds}
         />
       </div>
     );
@@ -103,17 +109,22 @@ export default function Question({
           className="answer"
           onChange={({ target }) => updateSubAnswer("subA", target.value)}
         />
+        {/* Only ask for a second answer when a sub-prompt actually asks
+            something — board-scoped form copies can lose their sub-labels,
+            leaving a stray unlabelled box. */}
         {item.subQuestionB && (
-          <div className="subtitle">{item.subQuestionB}</div>
+          <>
+            <div className="subtitle">{item.subQuestionB}</div>
+            <textarea
+              type="text"
+              id={`${item.name}-subB`}
+              name={`${item.name}-subB`}
+              value={answerObj.subB}
+              className="answer"
+              onChange={({ target }) => updateSubAnswer("subB", target.value)}
+            />
+          </>
         )}
-        <textarea
-          type="text"
-          id={`${item.name}-subB`}
-          name={`${item.name}-subB`}
-          value={answerObj.subB}
-          className="answer"
-          onChange={({ target }) => updateSubAnswer("subB", target.value)}
-        />
       </div>
     );
   }

@@ -25,8 +25,12 @@ const securityHeaders = [
     value: "strict-origin-when-cross-origin",
   },
   {
+    // camera/microphone are opened by yq-data's video and audio receivers
+    // (face tracking, rPPG, voice emotion) during a data-source session. An
+    // empty allowlist disables getUserMedia site-wide, so those must be
+    // self. Third parties in iframes still get nothing.
     key: "Permissions-Policy",
-    value: "camera=(), microphone=(), geolocation=(), interest-cohort=()",
+    value: "camera=(self), microphone=(self), geolocation=(), interest-cohort=()",
   },
   {
     key: "Content-Security-Policy",
@@ -48,14 +52,20 @@ const securityHeaders = [
       // + any HTTPS (covers external direct video URLs and future CDN-served files).
       "media-src 'self' http://localhost:4444 https: data: blob:",
       // Fetch/XHR: self + MindHive backends + Google auth
-      // cdn.jsdelivr.net: Pyodide fetches .wasm and package files at runtime
+      // cdn.jsdelivr.net: Pyodide fetches .wasm and package files at runtime;
+      // also yq-data's MediaPipe FaceLandmarker fetches its wasm runtime from here
       // pypi.org: Pyodide micropip queries PyPI to resolve Python package metadata
       // files.pythonhosted.org: Pyodide micropip downloads wheel files from here
       // ws://localhost:4444: dev collaborative-editing WebSocket (Hocuspocus);
       // production uses wss://*.mindhive.science (already covered above).
       // sheets.googleapis.com: Block Documentation admin tool reads Google Sheets metadata + values
       // challenges.cloudflare.com: Turnstile challenge API
-      "connect-src 'self' http://localhost:4444 ws://localhost:4444 ws://localhost:4445 https://*.mindhive.science https://accounts.google.com https://apis.google.com wss://*.mindhive.science https://cdn.jsdelivr.net https://pypi.org https://files.pythonhosted.org https://api.cloudinary.com https://sheets.googleapis.com https://challenges.cloudflare.com",
+      // wss://localhost:6868: EMOTIV Cortex API, always local to whoever's headset is
+      // connecting (researcher or participant machine) — never a MindHive-hosted origin,
+      // so this is the same in dev and production builds.
+      // storage.googleapis.com: yq-data's face_landmark receiver downloads its
+      // FaceLandmarker .task model from Google's hosted MediaPipe model bucket
+      "connect-src 'self' http://localhost:4444 ws://localhost:4444 ws://localhost:4445 https://*.mindhive.science https://accounts.google.com https://apis.google.com wss://*.mindhive.science wss://localhost:6868 https://cdn.jsdelivr.net https://storage.googleapis.com https://pypi.org https://files.pythonhosted.org https://api.cloudinary.com https://sheets.googleapis.com https://challenges.cloudflare.com",
       // iframes for Google OAuth popup + supported Connect Opportunity video embeds
       // challenges.cloudflare.com: Turnstile challenge iframe
       "frame-src 'self' https://accounts.google.com https://docs.google.com https://drive.google.com https://calendar.google.com https://www.google.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.loom.com https://challenges.cloudflare.com",
@@ -88,6 +98,9 @@ const securityHeaders = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // The deploy script builds into a side directory (NEXT_DIST_DIR) so the
+  // live server keeps serving .next, then swaps it in just before restart.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   // Replaces the deleted .babelrc (next/babel + babel-plugin-styled-components):
   // SWC's styled-components transform provides the same ssr/displayName behavior.
   compiler: {
@@ -98,6 +111,17 @@ const nextConfig = {
   // Run `npm run lint` manually.
   eslint: {
     ignoreDuringBuilds: true,
+  },
+  // Deprecated Connect Opportunities UI now lives under Sponsor Connect.
+  // Full page loads (bookmarks, emails, Update.window.open) still hit this.
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/connect/opportunities",
+        destination: "/dashboard/sponsor-connect/opportunities",
+        permanent: true,
+      },
+    ];
   },
   // Non-production: browser Apollo uses same-origin /api/graphql (see config.js). Proxy to Keystone.
   // `npm run dev` runs `node server` without NODE_ENV=development; rewrites must still apply.
@@ -134,7 +158,12 @@ const nextConfig = {
   async headers() {
     return [
       {
-        source: "/(.*)",
+        // Task documents (jsPsych and p5) and the pinned jsPsych and p5 files
+        // are loaded by a sandboxed frame with a null origin. They set their
+        // own headers (pages/api/runtime/*): the app's CSP
+        // would cut tasks off the network, and its same-site CORP would block
+        // the frame from loading them at all.
+        source: "/((?!api/runtime/(?:task|visual|jspsych|p5)/).*)",
         headers: securityHeaders,
       },
     ];
@@ -149,6 +178,12 @@ const nextConfig = {
         "lib/maplibreGlPlotlyCssNoop.js",
       ),
     };
+    // face-api (pulled in by yq-data) has a Node-only `require` branch webpack
+    // can't analyse; harmless in the browser, but it's logged on every compile.
+    config.ignoreWarnings = [
+      ...(config.ignoreWarnings || []),
+      { module: /@vladmandic\/face-api/ },
+    ];
     return config;
   },
   i18n: {

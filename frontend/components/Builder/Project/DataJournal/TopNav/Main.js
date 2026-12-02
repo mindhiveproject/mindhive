@@ -5,7 +5,9 @@ import useTranslation from "next-translate/useTranslation";
 
 import { StyledTopNavigation } from "../styles/StyledDataJournal"; // Adjust path
 import Button from "../../../../DesignSystem/Button";
+import ButtonGroup from "../../../../DesignSystem/ButtonGroup";
 import Chip from "../../../../DesignSystem/Chip";
+import { AddIcon } from "../../../../DesignSystem/Icons";
 import Breadcrumbs from "./Breadcrumbs/Main";
 
 import { UPDATE_VIZCHAPTER } from "../../../../Mutations/VizChapter";
@@ -14,11 +16,12 @@ import { GET_WORKSPACE } from "../../../../Queries/DataWorkspace";
 import { GET_DATA_JOURNAL } from "../../../../Queries/DataJournal";
 import { GET_DATA_JOURNALS } from "../../../../Queries/DataArea";
 
-import { DATASET_SCOPES } from "../../../../../lib/dataJournalDatasources";
+import { visibleDatasetScopes } from "../../../../../lib/dataJournalDatasources";
 import { useDataJournal } from "../Context/DataJournalContext"; // Adjust path
 
 import AddWorkspace from "../SideNav/AddWorkspace";
 import AddComponentButton from "../SideNav/AddComponentButton";
+import tidyLayout, { isLayoutTidy } from "../Helpers/tidyLayout";
 
 function journalsWhereClause(projectId, studyId) {
   if (projectId && studyId) {
@@ -40,32 +43,30 @@ const DATASET_SCOPE_META = {
   me: {
     i18nKey: "dataJournal.datasets.scopes.me",
     defaultLabel: "Me",
-    iconSrc: "/assets/icons/user.svg",
   },
   uploaded: {
     i18nKey: "dataJournal.datasets.scopes.uploaded",
     defaultLabel: "Uploaded",
-    iconSrc: "/assets/icons/uploaded.svg",
   },
   sharedWithMe: {
     i18nKey: "dataJournal.datasets.scopes.sharedWithMe",
     defaultLabel: "Shared with me",
-    iconSrc: "/assets/icons/share.svg",
   },
   myClass: {
     i18nKey: "dataJournal.datasets.scopes.myClass",
     defaultLabel: "My class",
-    iconSrc: "/assets/icons/education.svg",
   },
   classNetwork: {
     i18nKey: "dataJournal.datasets.scopes.classNetwork",
     defaultLabel: "Class network",
-    iconSrc: "/assets/icons/group.svg",
   },
   public: {
     i18nKey: "dataJournal.datasets.scopes.public",
     defaultLabel: "Public",
-    iconSrc: "/assets/icons/status/publicTemplate.svg",
+  },
+  simulated: {
+    i18nKey: "dataJournal.datasets.scopes.simulated",
+    defaultLabel: "Simulated",
   },
 };
 
@@ -78,17 +79,34 @@ export default function TopNavigation() {
     navigateToDatasets,
     datasetScope,
     setDatasetScope,
+    datasetDetailOpen,
     requestOpenAddDataset,
     selectedJournal: journal,
     setSelectedJournal,
     workspace,
+    updateWorkspace,
     projectId,
     studyId,
-    setActiveComponent,
-    setIsAddComponentPanelOpen,
-    setLeftPanelMode,
-    setSidebarVisible,
+    user,
   } = useDataJournal();
+
+  const workspaceLayout = workspace?.layout || [];
+  const canTidy = Boolean(workspace?.id) && !isLayoutTidy(workspaceLayout);
+  const handleTidy = () => {
+    if (!canTidy) return;
+    updateWorkspace({ layout: tidyLayout(workspaceLayout) });
+  };
+
+  const visibleScopes = visibleDatasetScopes(user);
+  const scopeItems = visibleScopes
+    .filter((scope) => DATASET_SCOPE_META[scope])
+    .map((scope) => {
+      const meta = DATASET_SCOPE_META[scope];
+      return {
+        value: scope,
+        label: tBuilder(meta.i18nKey, {}, { default: meta.defaultLabel }),
+      };
+    });
 
   const [editingTarget, setEditingTarget] = useState(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -190,13 +208,6 @@ export default function TopNavigation() {
     }
   };
 
-  const openAddComponentPanel = () => {
-    setActiveComponent(null);
-    setLeftPanelMode("addComponent");
-    setIsAddComponentPanelOpen(true);
-    setSidebarVisible(true);
-  };
-
   return (
     <StyledTopNavigation
       className={area === "datasets" ? "withDatasetScopes" : undefined}
@@ -207,7 +218,6 @@ export default function TopNavigation() {
           label={t("dataJournal.topNav.journals", "Journals")}
           selected={area === "journals"}
           onClick={() => setArea("journals")}
-          shape="square"
           style={{
             border: "none",
             background: area === "journals" ? LEFT_NAV_SELECTED_BG : "transparent",
@@ -233,7 +243,6 @@ export default function TopNavigation() {
           label={t("dataJournal.topNav.datasets", "Datasets")}
           selected={area === "datasets"}
           onClick={navigateToDatasets}
-          shape="square"
           style={{
             border: "none",
             background: area === "datasets" ? LEFT_NAV_SELECTED_BG : "transparent",
@@ -255,57 +264,40 @@ export default function TopNavigation() {
         />
       </div>
 
-      <div className="centerColumn">
-        {area === "datasets" && (
-          <div className="datasetScopeNavWithAdd">
-            <Button
-              type="button"
-              variant="tonal"
-              style={{ display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "#336F8A", color: "#FFFFFF", border: "none", height: "fit-content", padding: "6px 12px" }}
-              className="addDatasetNavBtn"
-              leadingIcon={
-                <p style={{ fontSize: "24px", fontWeight: "700", lineHeight: "20px", letterSpacing: "0", color: "#FFFFFF" }}>+</p>
-              }
-              onClick={requestOpenAddDataset}
-            >
-              {tBuilder("dataJournal.datasets.addDataset", {}, {
-                default: "Add dataset",
-              })}
-            </Button>
-            <div className="datasetScopeNav" role="tablist">
-              <span style={{ fontSize: "14px", fontWeight: "400", lineHeight: "20px", letterSpacing: "0", color: "#5D5763" }}>Filter by:</span>
-            {DATASET_SCOPES.map((scope) => {
-              const meta = DATASET_SCOPE_META[scope];
-              if (!meta) return null;
-              return (
-              <Chip
-                key={scope}
-                className="datasetScopeChip"
-                role="tab"
-                aria-selected={datasetScope === scope}
-                label={tBuilder(meta.i18nKey, {}, { default: meta.defaultLabel })}
-                selected={datasetScope === scope}
-                onClick={() => setDatasetScope(scope)}
-                shape="square"
-                leading={
-                  <img
-                    src={meta.iconSrc}
-                    alt=""
-                    width="20"
-                    height="20"
-                    aria-hidden
-                  />
-                }
-                style={{
-                  border: "none",
-                  background:
-                    datasetScope === scope ? LEFT_NAV_SELECTED_BG : "transparent",
-                  backgroundColor:
-                    datasetScope === scope ? LEFT_NAV_SELECTED_BG : "transparent",
-                }}
-              />
-            );
+      {area === "datasets" && (
+        <div className="datasetAddSlot">
+          <Button
+            type="button"
+            variant="subtle"
+            className="addDatasetNavBtn"
+            leadingIcon={<AddIcon />}
+            onClick={requestOpenAddDataset}
+          >
+            {tBuilder("dataJournal.datasets.addDataset", {}, {
+              default: "Add dataset",
             })}
+          </Button>
+        </div>
+      )}
+
+      <div className="centerColumn">
+        {area === "datasets" && !datasetDetailOpen && (
+          <div className="datasetScopeNavWithAdd">
+            <div className="datasetScopeNav">
+              <span className="MH-Type-Label-Base" style={{ color: "#5D5763" }}>
+                {tBuilder("dataJournal.datasets.scopes.filterBy", {}, {
+                  default: "Filter by:",
+                })}
+              </span>
+              <ButtonGroup
+                size="XSmall"
+                aria-label={tBuilder("dataJournal.datasets.scopes.ariaLabel", {}, {
+                  default: "Filter datasets",
+                })}
+                items={scopeItems}
+                value={datasetScope}
+                onChange={setDatasetScope}
+              />
             </div>
           </div>
         )}
@@ -341,8 +333,20 @@ export default function TopNavigation() {
             <AddWorkspace journalId={journal?.id} />
             <AddComponentButton
               disabled={!workspace?.id}
-              onClick={openAddComponentPanel}
+              side="bottom"
+              align="end"
             />
+            <Button
+              type="button"
+              variant="subtle"
+              onClick={handleTidy}
+              disabled={!canTidy}
+              title={tBuilder("dataJournal.topNav.tidyHint", {}, {
+                default: "Move components up to remove empty space",
+              })}
+            >
+              {tBuilder("dataJournal.topNav.tidy", {}, { default: "Tidy" })}
+            </Button>
           </div>
         )}
         {/* <SaveWorkspace workspace={workspace} /> */}

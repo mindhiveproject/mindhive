@@ -2,6 +2,8 @@ import Link from "next/link";
 import useTranslation from "next-translate/useTranslation";
 
 import { isOpenForComments } from "../../../../../lib/milestoneStatus";
+import Chip from "../../../../DesignSystem/Chip";
+import StudentTaskChips from "../../StudentTaskChips";
 
 export default function Card({
   stage,
@@ -9,6 +11,9 @@ export default function Card({
   status,
   isOpenForCommentsQuery,
   milestones = [],
+  matchedTasks = [],
+  studentTasks = [],
+  studentNames = [],
   onClick,
   className = "",
   style,
@@ -29,6 +34,13 @@ export default function Card({
     const lastSpaceIndex = truncated.lastIndexOf(" ");
     return title.substr(0, lastSpaceIndex) + "...";
   };
+
+  // Filter matches that are student picks already show as student chips.
+  const studentTaskIds = new Set(studentTasks.map((task) => task.id));
+  const matchedTaskIds = new Set(matchedTasks.map((task) => task.id));
+  const matchedSuggestions = matchedTasks.filter(
+    (task) => !studentTaskIds.has(task.id)
+  );
 
   const reviewCount = project?.reviews?.filter((r) => r?.stage === status).length;
 
@@ -63,6 +75,36 @@ export default function Card({
         </div>
       </div>
       <div className="p13">{shortenTitle(project?.title)}</div>
+      {/* Only passed for the class's teachers, teaching team and mentors. */}
+      {studentNames.length > 0 ? (
+        <div className="studentNames" aria-label={t("review.studentNames")}>
+          {studentNames.map((name) => (
+            <Chip
+              key={name}
+              label={name}
+              variant="neutral"
+              title={t("review.studentNames")}
+              style={{ maxWidth: "100%" }}
+            />
+          ))}
+        </div>
+      ) : null}
+      {/* Tasks & surveys students picked on the cards submitted with this
+          milestone; the ones matching the task filter are highlighted. */}
+      <StudentTaskChips tasks={studentTasks} highlightedIds={matchedTaskIds} />
+      {/* Filtered tasks & surveys mentors suggested to this proposal. */}
+      {matchedSuggestions.length > 0 ? (
+        <div className="suggestedTasks">
+          {matchedSuggestions.map((task) => (
+            <Chip
+              key={task.id}
+              label={task.title}
+              variant="static"
+              style={{ maxWidth: "100%" }}
+            />
+          ))}
+        </div>
+      ) : null}
       <div className="imageContainer">
         {imageURL ? (
           <img src={imageURL} alt={project?.title} />

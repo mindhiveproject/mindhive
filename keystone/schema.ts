@@ -14,6 +14,7 @@ import { Permission } from "./schemas/Permission";
 import { Class } from "./schemas/Class";
 import { ClassNetwork } from "./schemas/ClassNetwork";
 import { NetworkInvite } from "./schemas/NetworkInvite";
+import { TaskShareInvite } from "./schemas/TaskShareInvite";
 import { Report } from "./schemas/Report";
 import { Journal } from "./schemas/Journal";
 import { Post } from "./schemas/Post";
@@ -46,8 +47,17 @@ import { VizChapter } from "./schemas/VizChapter";
 import { VizSection } from "./schemas/VizSection";
 import { Resource } from "./schemas/Resource";
 import { Log } from "./schemas/Log";
+import { Ticket } from "./schemas/Ticket";
+import { TicketAnnotation } from "./schemas/TicketAnnotation";
+import { SurfaceDesign } from "./schemas/SurfaceDesign";
 import { Datasource } from "./schemas/Datasource";
+import { DataSourceBlock } from "./schemas/DataSourceBlock";
+import { StudyDataSource } from "./schemas/StudyDataSource";
+import { StudyDataSourceRecord } from "./schemas/StudyDataSourceRecord";
 import { Visual } from "./schemas/YQVisual";
+import { VisualCodeFile } from "./schemas/YQVisualCodeFile";
+import { VisualDataSource } from "./schemas/YQVisualDataSource";
+import { JsPsychExperiment } from "./schemas/JsPsychExperiment";
 import { Friendship } from "./schemas/YQFriendship";
 import { YQGenAI } from "./schemas/YQGenAI";
 import { YQTag } from "./schemas/YQTag";
@@ -68,6 +78,9 @@ import { FormCard } from "./schemas/FormCard";
 import { FormField } from "./schemas/FormField";
 import { OpportunityReviewNote } from "./schemas/OpportunityReviewNote";
 import { Milestone } from "./schemas/Milestone";
+import { DoeRetainedRecord } from "./schemas/DoeRetainedRecord";
+import { RetentionRun } from "./schemas/RetentionRun";
+import { RetentionSetting } from "./schemas/RetentionSetting";
 
 // see https://keystonejs.com/docs/fields/overview for the full list of fields
 //   this is a few common fields for an example
@@ -94,6 +107,7 @@ export const lists: Lists = {
   Class,
   ClassNetwork,
   NetworkInvite,
+  TaskShareInvite,
   Report,
   Journal,
   Post,
@@ -126,8 +140,17 @@ export const lists: Lists = {
   VizSection,
   Resource,
   Log,
+  Ticket,
+  TicketAnnotation,
+  SurfaceDesign,
   Datasource,
+  DataSourceBlock,
+  StudyDataSource,
+  StudyDataSourceRecord,
   Visual,
+  VisualCodeFile,
+  VisualDataSource,
+  JsPsychExperiment,
   Friendship,
   YQTag,
   YQGenAI,
@@ -148,4 +171,7 @@ export const lists: Lists = {
   FormField,
   OpportunityReviewNote,
   Milestone,
+  DoeRetainedRecord,
+  RetentionRun,
+  RetentionSetting,
 };

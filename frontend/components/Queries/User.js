@@ -51,6 +51,9 @@ export const SPONSOR_ONBOARDING_STATE = gql`
         opportunitiesCreated {
           id
         }
+        opportunitiesSponsored {
+          id
+        }
       }
     }
   }
@@ -58,7 +61,7 @@ export const SPONSOR_ONBOARDING_STATE = gql`
 
 // get the current user
 export const CURRENT_USER_QUERY = gql`
-  query {
+  query CURRENT_USER_QUERY {
     authenticatedItem {
       ... on Profile {
         id
@@ -70,6 +73,9 @@ export const CURRENT_USER_QUERY = gql`
         permissions {
           name
           canManageForms
+          canManageTickets
+          canRunRetention
+          canDeleteDoeData
         }
         image {
           id
@@ -87,8 +93,17 @@ export const CURRENT_USER_QUERY = gql`
         }
         studentIn {
           id
+          hiddenTasks {
+            id
+          }
+          hiddenStudies {
+            id
+          }
         }
         teacherIn {
+          id
+        }
+        teachingTeamIn {
           id
         }
         mentorIn {
@@ -122,6 +137,12 @@ export const CURRENT_USER_QUERY = gql`
         favoritePeople {
           id
         }
+        favoriteOpportunities {
+          id
+        }
+        favoriteClasses {
+          id
+        }
         bio
         location
         language
@@ -132,7 +153,7 @@ export const CURRENT_USER_QUERY = gql`
 
 // get the information about user's classes
 export const GET_USER_CLASSES = gql`
-  query {
+  query GET_USER_CLASSES {
     authenticatedItem {
       ... on Profile {
         id
@@ -141,11 +162,13 @@ export const GET_USER_CLASSES = gql`
           title
           code
           createdAt
+          settings
           networks {
             classes {
               id
               title
               code
+              settings
             }
           }
           templateProposal {
@@ -164,15 +187,41 @@ export const GET_USER_CLASSES = gql`
           title
           code
           createdAt
+          settings
           networks {
             classes {
               id
               title
               code
+              settings
             }
           }
           templateProposal {
             id
+            title
+          }
+          classTemplateBoards {
+            id
+            title
+          }
+        }
+        teachingTeamIn {
+          id
+          title
+          code
+          createdAt
+          settings
+          networks {
+            classes {
+              id
+              title
+              code
+              settings
+            }
+          }
+          templateProposal {
+            id
+            title
           }
           classTemplateBoards {
             id
@@ -184,12 +233,22 @@ export const GET_USER_CLASSES = gql`
           title
           code
           createdAt
+          settings
           networks {
             classes {
               id
               title
               code
+              settings
             }
+          }
+          templateProposal {
+            id
+            title
+          }
+          classTemplateBoards {
+            id
+            title
           }
         }
       }
@@ -199,7 +258,7 @@ export const GET_USER_CLASSES = gql`
 
 // get the information about studies the user participated in
 export const GET_USER_STUDIES = gql`
-  query {
+  query GET_USER_STUDIES {
     authenticatedItem {
       ... on Profile {
         id
@@ -271,6 +330,10 @@ export const GET_USER = gql`
         id
         title
         isMain
+        usedInClass {
+          id
+          title
+        }
         isHidden
         createdAt
         updatedAt
@@ -279,6 +342,10 @@ export const GET_USER = gql`
         id
         title
         isMain
+        usedInClass {
+          id
+          title
+        }
         isHidden
         createdAt
         updatedAt
@@ -355,50 +422,38 @@ export const GET_USER = gql`
   }
 `;
 
-// get study participants for Test & Collect
-export const GET_STUDY_PARTICIPANTS = gql`
-  query GET_STUDY_PARTICIPANTS($studyId: ID!) {
-    profiles(where: { participantIn: { some: { id: { equals: $studyId } } } }) {
-      id
-      publicId
-      publicReadableId
-      type
-      info
-      generalInfo
-      studiesInfo
-      datasets {
-        isCompleted
-        isIncluded
-        token
-        studyStatus
-        studyVersion
-        study {
-          id
-        }
+// get study participants, guests and their results for Test & Collect,
+// access-checked once at the study level (keystone lib/studyCollect.js)
+export const GET_STUDY_COLLECT_DATA = gql`
+  query GET_STUDY_COLLECT_DATA($studyId: ID!) {
+    studyCollectData(studyId: $studyId) {
+      participants {
+        ...StudyCollectParticipantFields
+      }
+      guests {
+        ...StudyCollectParticipantFields
       }
     }
   }
-`;
 
-export const GET_STUDY_GUESTS = gql`
-  query GET_STUDY_GUESTS($studyId: ID!) {
-    guests(where: { participantIn: { some: { id: { equals: $studyId } } } }) {
+  fragment StudyCollectParticipantFields on StudyCollectParticipant {
+    id
+    publicId
+    publicReadableId
+    type
+    info
+    generalInfo
+    studiesInfo
+    datasets {
       id
-      publicId
-      publicReadableId
-      type
-      info
-      generalInfo
-      studiesInfo
-      datasets {
-        isCompleted
-        isIncluded
-        token
-        studyStatus
-        studyVersion
-        study {
-          id
-        }
+      isCompleted
+      isIncluded
+      hasSummary
+      token
+      studyStatus
+      studyVersion
+      study {
+        id
       }
     }
   }
@@ -449,6 +504,7 @@ export const PUBLIC_USER_QUERY = gql`
       id
       username
       email
+      publicMail
       publicId
       publicReadableId
       type
@@ -557,44 +613,14 @@ export const GET_ALL_USERS = gql`
   }
 `;
 
-// Shared search filter for Connect Bank list + pagination count queries.
-const CONNECT_USERS_SEARCH_OR = `
-        OR: [
-          { username: { contains: $search, mode: insensitive } }
-          { publicReadableId: { contains: $search, mode: insensitive } }
-          { publicId: { contains: $search, mode: insensitive } }
-          { firstName: { contains: $search, mode: insensitive } }
-          { lastName: { contains: $search, mode: insensitive } }
-          { location: { contains: $search, mode: insensitive } }
-          { organization: { contains: $search, mode: insensitive } }
-          { bio: { contains: $search, mode: insensitive } }
-          { bioInformal: { contains: $search, mode: insensitive } }
-          { interests: { some: { title: { contains: $search, mode: insensitive } } } }
-        ]`;
-
-// query to get public non-student users for Connect Bank
+// query to get public Connect Bank users (case-insensitive search via backend)
 export const GET_CONNECT_USERS = gql`
   query GET_CONNECT_USERS($skip: Int, $take: Int, $search: String) {
-    profiles(
-      skip: $skip
-      take: $take
-      where: {
-        AND: [
-          { isPublic: { equals: true } }
-          {
-            permissions: {
-              some: {
-                name: { in: ["ADMIN", "TEACHER", "SCIENTIST", "MENTOR"] }
-              }
-            }
-          }
-        ]
-        ${CONNECT_USERS_SEARCH_OR}
-      }
-    ) {
+    searchConnectUsers(skip: $skip, take: $take, search: $search) {
       id
       username
       email
+      publicMail
       publicId
       publicReadableId
       permissions {
@@ -632,18 +658,10 @@ export const GET_CONNECT_USERS = gql`
   }
 `;
 
-// count public non-student users for Connect Bank pagination
+// count public Connect Bank users for pagination
 export const PAGINATION_CONNECT_USERS_QUERY = gql`
   query PAGINATION_CONNECT_USERS_QUERY($search: String) {
-    profilesCount(
-      where: {
-        AND: [
-          { isPublic: { equals: true } }
-          { NOT: { permissions: { some: { name: { equals: "STUDENT" } } } } }
-        ]
-        ${CONNECT_USERS_SEARCH_OR}
-      }
-    )
+    searchConnectUsersCount(search: $search)
   }
 `;
 
@@ -852,6 +870,7 @@ export const GET_PUBLIC_PROFILE = gql`
       id
       username
       email
+      publicMail
       publicId
       publicReadableId
       type
@@ -881,7 +900,7 @@ export const GET_PUBLIC_PROFILE = gql`
 
 // query all users that a user follows
 export const MY_FAVORITE_PEOPLE = gql`
-  query {
+  query MY_FAVORITE_PEOPLE {
     authenticatedItem {
       ... on Profile {
         id
@@ -889,6 +908,7 @@ export const MY_FAVORITE_PEOPLE = gql`
           id
           username
           email
+          publicMail
           publicId
           publicReadableId
           permissions {
@@ -933,7 +953,7 @@ export const MY_FAVORITE_PEOPLE = gql`
 
 // get short updates for notifying the user
 export const GET_UPDATES = gql`
-  query {
+  query GET_USER_UPDATES {
     authenticatedItem {
       ... on User {
         id
@@ -952,7 +972,7 @@ export const GET_UPDATES = gql`
 
 // get full updates for the news page
 export const GET_FULL_UPDATES = gql`
-  query {
+  query GET_FULL_UPDATES {
     authenticatedItem {
       ... on User {
         id
@@ -1033,7 +1053,7 @@ export const PUBLIC_USERS_QUERY = gql`
 
 // get the current user
 export const LIGHT_USER_QUERY = gql`
-  query {
+  query LIGHT_USER_QUERY {
     authenticatedItem {
       ... on User {
         id
@@ -1067,7 +1087,7 @@ export const GET_PERSON_ID_BY_WALLET = gql`
 
 // query the full profile of the user
 export const GET_PROFILE = gql`
-  query {
+  query GET_PROFILE {
     authenticatedItem {
       ... on Profile {
         id
@@ -1100,6 +1120,9 @@ export const GET_PROFILE = gql`
           id
         }
         teacherIn {
+          id
+        }
+        teachingTeamIn {
           id
         }
         mentorIn {
@@ -1158,6 +1181,7 @@ export const GET_PROFILE = gql`
             firstName
             lastName
             email
+            publicMail
             image {
               keystoneImage {
                 url
@@ -1211,6 +1235,7 @@ export const GET_PROFILE = gql`
             firstName
             lastName
             email
+            publicMail
             image {
               keystoneImage {
                 url

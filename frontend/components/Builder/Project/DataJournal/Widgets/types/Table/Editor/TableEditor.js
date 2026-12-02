@@ -234,7 +234,6 @@ export default function TableEditor({ content, onChange, sectionId }) {
                   </label>
                   {isSelected ? (
                     <Chip
-                      shape="square"
                       selected={isExpanded}
                       leading={FUNNEL_CHIP_ICON}
                       label={
@@ -311,6 +310,7 @@ export default function TableEditor({ content, onChange, sectionId }) {
                       })()
                     ) : (
                       <DropdownSelect
+                        portal
                         ariaLabel={t("dataJournal.table.editor.filters.dropdownAria", { column: label }, {
                           default: "Filter {{column}}",
                         })}

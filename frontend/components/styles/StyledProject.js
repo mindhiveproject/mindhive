@@ -4,10 +4,8 @@ export const StyledLinkedProjects = styled.div`
   display: grid;
   margin-top: 20px;
 
-  font-family: Nunito;
-  font-size: 18px;
-  font-weight: 500;
-  line-height: 40px;
+  font: var(--MH-Type-Label-Large);
+  letter-spacing: 0;
   text-align: left;
   text-underline-position: from-font;
   text-decoration-skip-ink: none;
@@ -26,23 +24,24 @@ export const StyledLinkedProjects = styled.div`
 const StyledProject = styled.div`
   display: grid;
   height: 100vh;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   align-content: baseline;
   grid-template-rows: auto 1fr;
+  overflow-x: hidden;
   .navigation {
-    display: grid;
-    // position: sticky;
-    // top: 0;
-    // z-index: 105;
-    // background: #ffffff;
-    // box-shadow: 0px 2px 12px rgba(15, 56, 75, 0.08);
-    .firstLine {
-      display: grid;
-      align-items: center;
-      grid-template-columns: auto 1fr auto;
-      grid-gap: 20px;
-      padding: 8px 8px 8px 16px;
-      min-height: 55px;
-    }
+    display: flex;
+    align-items: center;
+    column-gap: 20px;
+    padding: 8px 8px 8px 16px;
+    min-height: 55px;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    background: var(--MH-Theme-Neutrals-White, #ffffff);
+    border-bottom: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
 
     .on {
     }
@@ -80,103 +79,79 @@ const StyledProject = styled.div`
         }
       }
     }
-    .middle {
-      display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
-      grid-gap: 20px;
+    /* Class-supervised study's stage (StudyStageChip), next to the title. */
+    .navStudyStage {
+      flex: 0 0 auto;
+      display: flex;
       align-items: center;
-      .title {
-        color: #00635a;
-      }
-      span.studyTitle {
-        display: block;
-        width: 100%;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        max-width: 100%;
-        font-family: Inter;
-        font-size: 22px;
-        font-style: normal;
-        font-weight: 500;
-        line-height: 28px;
-        color: var(--MH-Theme-Neutrals-Black, #171717);
-        text-align: left;
-        text-underline-position: from-font;
-        text-decoration-skip-ink: none;
-      }
+    }
+    /* Same rules as StyledBuilder's .navigationUnified (Navigation/Main.js):
+       the title shrinks before the tabs, which hold --tabs-min. */
+    .navTitle {
+      flex: 0 1 auto;
+      min-width: 0;
+      max-width: 360px;
+      overflow: hidden;
+    }
+    &.navBar--xl .navTitle {
+      max-width: 480px;
+    }
+    span.studyTitle {
+      display: block;
+      width: 100%;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+      font: var(--MH-Type-Title-Large);
+      letter-spacing: 0;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+      text-align: left;
+      text-underline-position: from-font;
+      text-decoration-skip-ink: none;
     }
     .right {
-      display: grid;
-      grid-template-columns: 1fr auto;
-      grid-gap: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
       .connectArea {
-        display: grid;
-        grid-template-columns: 1fr auto;
-        grid-gap: 5px;
+        display: flex;
         align-items: center;
+        gap: 0;
       }
     }
-    .secondLine {
-      /* Project journey tab bar (Figma Navbar 2187:2324) */
+    .builderNavbar {
+      /* Project journey tab bar (Figma Navbar 2187:2324) — rendered via the
+         shared Navbar component (variant="underline" dense). Takes the
+         remaining middle space so ResizeObserver collapse tracks available
+         width (same idea as the study-builder side panel). */
+      flex: 1 1 0;
+      min-width: var(--tabs-min, 240px);
       padding: 0 8px;
-      background: #F6F9F8;
-      border-bottom: 1px solid #E6E6E6;
-      border-top: 1px solid #E6E6E6;
-
-      .menu {
-        display: flex;
-        align-items: center;
-        gap: 4px;
+      overflow: hidden;
+    }
+    &.navBar--md {
+      column-gap: 12px;
+    }
+    &.navBar--sm {
+      flex-wrap: wrap;
+      column-gap: 8px;
+      row-gap: 4px;
+      padding: 8px 8px 0 8px;
+      .navTitle {
+        flex: 1 1 0;
+        max-width: none;
       }
-
-      .menuTitle {
-        display: flex;
-        align-items: center;
-        padding: 0px 8px 8px 8px;
-        border-bottom: 4px solid transparent;
-        cursor: pointer;
-
-        .titleWithIcon {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          white-space: nowrap;
-
-          img {
-            width: 24px;
-            height: 24px;
-            flex-shrink: 0;
-          }
-
-          p {
-            font-family: Inter, sans-serif;
-            font-size: 14px;
-            font-weight: 500;
-            line-height: 20px;
-            color: #171717;
-            margin: 0;
-          }
-        }
-      }
-
-      .selectedMenuTitle {
-        border-bottom-color: #f2be42;
-      }
-
-      @media (max-width: 800px) {
-        .menu {
-          flex-wrap: wrap;
-          row-gap: 8px;
-        }
-
-        .menuTitle {
-          flex: 1 1 45%;
-        }
-
-        .menuTitle .titleWithIcon {
-          white-space: normal;
+      .builderNavbar {
+        order: 10;
+        flex: 1 0 100%;
+        min-width: 0;
+        padding: 0;
+        overflow-x: auto;
+        .navbar-container {
+          justify-content: space-around;
         }
       }
     }
@@ -188,8 +163,8 @@ const StyledProject = styled.div`
     grid-template-columns: auto 1fr auto;
     grid-gap: 20px;
     height: 64px;
-    border: 1px solid var(--MH-Theme-Neutrals-Light, #E6E6E6);
-    background: var(--MH-Theme-Neutrals-White, #FFF);
+    border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    background: var(--MH-Theme-Neutrals-White, #ffffff);
     .left {
       display: grid;
       .icon {
@@ -213,11 +188,8 @@ const StyledProject = styled.div`
       color: var(--MH-Theme-Neutrals-Black, #171717);
       text-overflow: ellipsis;
       white-space: nowrap;
-      font-family: Inter;
-      font-size: 22px;
-      font-style: normal;
-      font-weight: 600;
-      line-height: 28px;
+      font: var(--MH-Type-Title-Large);
+      letter-spacing: 0;
       text-align: left;
       text-underline-position: from-font;
       text-decoration-skip-ink: none;
@@ -228,45 +200,16 @@ const StyledProject = styled.div`
       grid-template-columns: 1fr auto;
       grid-gap: 10px;
       align-items: center;
-      .saveButton {
-        display: flex;
-        height: 40px;
-        padding: 8px 24px;
-        justify-content: center;
-        align-items: center;
-        gap: 8px;
-        border-radius: 100px;
-        background: var(--MH-Theme-Primary-Dark, #336F8A);
-        border: 1px solid var(--MH-Theme-Neutrals-White, #336F8A);
-
-        text-align: center;
-        /* MH-Theme/label/base */
-        font-family: Inter;
-        font-size: 14px;
-        font-style: normal;
-        font-weight: 600;
-        line-height: 20px; /* 142.857% */
-          &:hover {
-            background: var(--MH-Theme-Accent-Medium, #F9D978);
-            color: var(--MH-Theme-Accent-Dark, #5D5763);
-            border: 1px solid var(--MH-Theme-Accent-Dark, #5D5763);
-            border-color: var(--MH-Theme-Accent-Dark, #5D5763);
-          }
-      }
-      .disabled {
-        opacity: 50%;
-      }
+      /* The save/submit button here is DesignSystem/Button (variant="filled")
+         now — no local CSS to keep in sync with it. */
       .iconBtn {
         display: grid;
         grid-template-columns: auto 1fr;
         grid-gap: 10px;
       }
       .lockText {
-        font-family: "Nunito";
-        font-style: normal;
-        font-weight: 400;
-        font-size: 16px;
-        line-height: 22px;
+        font: var(--MH-Type-Body-Base);
+        letter-spacing: 0;
         display: flex;
         align-items: center;
         color: #666666;
@@ -276,20 +219,17 @@ const StyledProject = styled.div`
         color: #3d85b0;
         border: 1px solid #3d85b0;
         border-radius: 100px;
-        font-family: Nunito;
-        font-size: 20px;
-        font-weight: 700;
-        line-height: var(--LabelLargeLineHeight);
-        letter-spacing: var(--LabelLargeTracking);
+        font: var(--MH-Type-Label-Base);
+        letter-spacing: 0;
         text-align: center;
         text-underline-position: from-font;
         text-decoration-skip-ink: none;
         padding: 10px 24px;
       }
       .off {
-        background: var(--MH-Theme-Neutrals-Light, #E6E6E6);
-        color: var(--MH-Theme-Neutrals-Dark, #6A6A6A);
-        border: 1px solid var(--MH-Theme-Neutrals-Light, #E6E6E6);
+        background: var(--MH-Theme-Neutrals-Light, #e6e6e6);
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+        border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
       }
     }
   }

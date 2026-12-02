@@ -2,9 +2,21 @@
  * Data Journal datasource list filters and delete eligibility helpers.
  */
 
-/** @typedef {"me" | "uploaded" | "sharedWithMe" | "myClass" | "classNetwork" | "public"} DatasetScope */
+/** @typedef {"me" | "uploaded" | "sharedWithMe" | "myClass" | "classNetwork" | "public" | "simulated"} DatasetScope */
 
-/** Atomic scopes that compose {@link DatasetScope} `"me"` (everything the user can see). */
+/** Roles that may create and see SIMULATED datasets (mirrors the Keystone Datasource access filter). */
+const SIMULATED_DATASET_ROLES = ["TESTER", "ADMIN"];
+
+/**
+ * @param {{ permissions?: Array<{ name?: string | null }> | null } | null | undefined} user
+ */
+export function isTesterUser(user) {
+  return (user?.permissions || []).some((p) =>
+    SIMULATED_DATASET_ROLES.includes(p?.name),
+  );
+}
+
+/** Library tabs after "me" (everything the user can see). "classNetwork" is shown to testers only. */
 /** @type {Exclude<DatasetScope, "me">[]} */
 export const DATASET_ATOMIC_SCOPES = [
   "uploaded",
@@ -16,6 +28,22 @@ export const DATASET_ATOMIC_SCOPES = [
 
 /** @type {DatasetScope[]} */
 export const DATASET_SCOPES = ["me", ...DATASET_ATOMIC_SCOPES];
+
+/** Tabs only testers see: simulated data, and class network (under construction). */
+export const TESTER_ONLY_DATASET_SCOPES = ["classNetwork", "simulated"];
+
+/**
+ * Library tabs for this user, in display order.
+ * @param {{ permissions?: Array<{ name?: string | null }> | null } | null | undefined} user
+ * @returns {DatasetScope[]}
+ */
+export function visibleDatasetScopes(user) {
+  const tester = isTesterUser(user);
+  const scopes = [...DATASET_SCOPES, "simulated"];
+  return tester
+    ? scopes
+    : scopes.filter((scope) => !TESTER_ONLY_DATASET_SCOPES.includes(scope));
+}
 
 /**
  * Newest-first by `updatedAt`, falling back to `createdAt`.
@@ -32,31 +60,22 @@ export function sortDatasourcesByMostRecent(datasources) {
 }
 
 /**
- * Sentinel where-clauses used when a scope has no matching class context.
- * @param {Record<string, unknown> | null | undefined} where
- */
-function isEmptyScopeSentinel(where) {
-  const idEquals = where?.id?.equals;
-  return typeof idEquals === "string" && idEquals.startsWith("__no_matching");
-}
-
-/**
  * @param {string[]} classIds
  * @returns {Record<string, unknown> | null}
  */
 function studyOrProjectInClassesWhere(classIds) {
   if (!classIds?.length) return null;
-  const or = [
-    { study: { classes: { some: { id: { in: classIds } } } } },
-    { project: { usedInClass: { id: { in: classIds } } } },
-    {
-      project: {
-        templateForClasses: { some: { id: { in: classIds } } },
+  return {
+    OR: [
+      { study: { classes: { some: { id: { in: classIds } } } } },
+      { project: { usedInClass: { id: { in: classIds } } } },
+      {
+        project: {
+          templateForClasses: { some: { id: { in: classIds } } },
+        },
       },
-    },
-  ];
-  if (or.length === 1) return or[0];
-  return { OR: or };
+    ],
+  };
 }
 
 /**
@@ -73,6 +92,37 @@ function attachedToCurrentContextWhere({ projectId, studyId }) {
 }
 
 /**
+ * Datasets reached through a study or project board `userId` works on (author
+ * or collaborator of the study, or of a board linked to it). A display
+ * grouping only: the server decides what is readable
+ * (keystone/lib/datasourceAccess.js).
+ * @param {string} userId
+ */
+function studyOrBoardTeamWhere(userId) {
+  const team = {
+    OR: [
+      { author: { id: { equals: userId } } },
+      { collaborators: { some: { id: { equals: userId } } } },
+    ],
+  };
+  return {
+    OR: [
+      {
+        study: {
+          OR: [...team.OR, { proposal: { some: team } }],
+        },
+      },
+      { project: team },
+    ],
+  };
+}
+
+/**
+ * Where-clause for one dataset library tab. The server already limits every
+ * query to the datasets the user may read (public, shared with their class,
+ * or theirs through authorship, a study or a board), so these clauses only
+ * group that set into tabs.
+ *
  * @param {{
  *   scope: DatasetScope,
  *   projectId?: string | null,
@@ -81,7 +131,7 @@ function attachedToCurrentContextWhere({ projectId, studyId }) {
  *   directClassIds?: string[],
  *   networkClassIds?: string[],
  * }} params
- * @returns {Record<string, unknown> | null}
+ * @returns {Record<string, unknown>}
  */
 export function buildDatasourcesWhereForScope({
   scope,
@@ -91,49 +141,42 @@ export function buildDatasourcesWhereForScope({
   directClassIds = [],
   networkClassIds = [],
 }) {
-  const scopeParams = {
-    projectId,
-    studyId,
-    userId,
-    directClassIds,
-    networkClassIds,
-  };
-
   switch (scope) {
-    case "me": {
-      // Union of every visibility path the user can see.
-      const or = DATASET_ATOMIC_SCOPES.map((atomicScope) =>
-        buildDatasourcesWhereForScope({ ...scopeParams, scope: atomicScope })
-      ).filter((where) => where && !isEmptyScopeSentinel(where));
-      if (or.length === 0) return null;
-      if (or.length === 1) return or[0];
-      return { OR: or };
-    }
+    case "me":
+      // everything the server lets this user read
+      return {};
 
     case "uploaded":
-      if (!userId) return null;
+      if (!userId) return { id: { equals: "__no_matching_user__" } };
       return {
         AND: [
           { author: { id: { equals: userId } } },
           { dataOrigin: { equals: "UPLOADED" } },
+          // copies (of a teacher's or a template's dataset) sit under "Me"
+          { isCopy: { equals: false } },
         ],
       };
 
     case "sharedWithMe":
-      if (!userId) return null;
+      if (!userId) return { id: { equals: "__no_matching_user__" } };
       return {
         AND: [
-          { collaborators: { some: { id: { equals: userId } } } },
           { author: { id: { not: { equals: userId } } } },
+          studyOrBoardTeamWhere(userId),
         ],
       };
 
-    case "myClass": {
-      const classFilter = studyOrProjectInClassesWhere(directClassIds);
-      return classFilter ?? { id: { equals: "__no_matching_classes__" } };
-    }
+    case "myClass":
+      // only what a teacher explicitly shared with one of the user's classes
+      if (!directClassIds.length) {
+        return { id: { equals: "__no_matching_classes__" } };
+      }
+      return {
+        sharedWithClasses: { some: { id: { in: directClassIds } } },
+      };
 
     case "classNetwork": {
+      // testers only, under construction
       const contextFilter = attachedToCurrentContextWhere({ projectId, studyId });
       const networkFilter = studyOrProjectInClassesWhere(networkClassIds);
       if (!contextFilter || !networkFilter) {
@@ -142,20 +185,14 @@ export function buildDatasourcesWhereForScope({
       return { AND: [contextFilter, networkFilter] };
     }
 
+    case "simulated":
+      return { dataOrigin: { equals: "SIMULATED" } };
+
     case "public":
-      return {
-        journal: {
-          some: {
-            AND: [
-              { isPublic: { equals: true } },
-              { isTemplate: { equals: true } },
-            ],
-          },
-        },
-      };
+      return { isPublic: { equals: true } };
 
     default:
-      return buildDatasourcesWhere({ projectId, studyId, userId });
+      return {};
   }
 }
 
@@ -195,7 +232,8 @@ export function collectDatasourceLinkedClassIds(datasource) {
  *   collaborators?: Array<{ id?: string | null }> | null,
  *   project?: { id?: string | null, usedInClass?: { id?: string | null } | null, templateForClasses?: Array<{ id?: string | null }> | null } | null,
  *   study?: { id?: string | null, classes?: Array<{ id?: string | null }> | null } | null,
- *   journal?: Array<{ isPublic?: boolean | null, isTemplate?: boolean | null }> | null,
+ *   isPublic?: boolean | null,
+ *   sharedWithClasses?: Array<{ id?: string | null }> | null,
  * }} datasource
  * @param {{
  *   userId?: string | null,
@@ -221,26 +259,23 @@ export function getDatasourceVisibilityScopes(datasource, context) {
   if (
     userId &&
     datasource?.author?.id === userId &&
-    datasource?.dataOrigin === "UPLOADED"
+    datasource?.dataOrigin === "UPLOADED" &&
+    !datasource?.isCopy
   ) {
     matched.push("uploaded");
   }
 
-  if (
-    userId &&
-    datasource?.author?.id !== userId &&
-    (datasource?.collaborators || []).some((c) => c?.id === userId)
-  ) {
-    matched.push("sharedWithMe");
-  }
-
-  const linkedClassIds = collectDatasourceLinkedClassIds(datasource);
+  const sharedClassIds = (datasource?.sharedWithClasses || [])
+    .map((c) => c?.id)
+    .filter(Boolean);
   if (
     directClassIds.length > 0 &&
-    linkedClassIds.some((id) => directClassIds.includes(id))
+    sharedClassIds.some((id) => directClassIds.includes(id))
   ) {
     matched.push("myClass");
   }
+
+  const linkedClassIds = collectDatasourceLinkedClassIds(datasource);
 
   const inCurrentContext =
     (projectId != null &&
@@ -255,9 +290,7 @@ export function getDatasourceVisibilityScopes(datasource, context) {
     matched.push("classNetwork");
   }
 
-  if (
-    (datasource?.journal || []).some((j) => j?.isPublic && j?.isTemplate)
-  ) {
+  if (datasource?.isPublic) {
     matched.push("public");
   }
 
@@ -265,59 +298,12 @@ export function getDatasourceVisibilityScopes(datasource, context) {
 }
 
 /**
- * Broad list filter (journal attach modal, legacy). Prefer {@link buildDatasourcesWhereForScope} in dataset library tabs.
- * @param {{ projectId?: string | null, studyId?: string | null, userId?: string | null }} params
- * @returns {Record<string, unknown> | null}
+ * Datasource list for the journal attach window: the same set as the
+ * library's "me" tab, i.e. everything the server lets the user read.
+ * @returns {Record<string, unknown>}
  */
-export function buildDatasourcesWhere({ projectId, studyId, userId }) {
-  const or = [];
-
-  if (projectId && studyId) {
-    or.push({ project: { id: { equals: projectId } } });
-    or.push({ study: { id: { equals: studyId } } });
-  } else if (projectId) {
-    or.push({ project: { id: { equals: projectId } } });
-  } else if (studyId) {
-    or.push({ study: { id: { equals: studyId } } });
-  }
-
-  const vizJournalScope = [];
-  if (projectId) {
-    vizJournalScope.push({ project: { id: { equals: projectId } } });
-  }
-  if (studyId) {
-    vizJournalScope.push({ study: { id: { equals: studyId } } });
-  }
-  if (vizJournalScope.length > 0) {
-    or.push({
-      journal: {
-        some: {
-          vizJournal: {
-            OR: vizJournalScope,
-          },
-        },
-      },
-    });
-  }
-
-  if (userId) {
-    or.push({ author: { id: { equals: userId } } });
-  }
-
-  or.push({
-    journal: {
-      some: {
-        AND: [
-          { isPublic: { equals: true } },
-          { isTemplate: { equals: true } },
-        ],
-      },
-    },
-  });
-
-  if (or.length === 0) return null;
-  if (or.length === 1) return or[0];
-  return { OR: or };
+export function buildDatasourcesWhere() {
+  return buildDatasourcesWhereForScope({ scope: "me" });
 }
 
 /**
@@ -349,6 +335,38 @@ export function isDatasourceDeleteDisabled(datasource, userId) {
 }
 
 /**
+ * A live dataset reads its rows from a study as they come in (study and
+ * template origins); everything else is a static file. Only static datasets
+ * can be copied with a template journal for now: a copy cannot keep a live
+ * link to a study its maker does not work on.
+ * @param {{ dataOrigin?: string | null } | null | undefined} datasource
+ */
+export function isLiveDatasource(datasource) {
+  return (
+    datasource?.dataOrigin === "STUDY" || datasource?.dataOrigin === "TEMPLATE"
+  );
+}
+
+/**
+ * Who reaches a dataset besides classes and public (keystone/lib/
+ * datasourceAccess.js): "team" when the people on its study or project board
+ * can read it; otherwise "collaborators" when its author named some; otherwise
+ * "private" (its author alone — a fresh copy, or nothing to share with).
+ * @param {{ sharedWithTeam?: boolean | null, study?: { id?: string | null } | null, project?: { id?: string | null } | null, collaborators?: unknown[] | null } | null | undefined} datasource
+ * @returns {"team" | "collaborators" | "private"}
+ */
+export function getDatasourceTeamAudience(datasource) {
+  if (
+    datasource?.sharedWithTeam !== false &&
+    (datasource?.study?.id || datasource?.project?.id)
+  ) {
+    return "team";
+  }
+  if ((datasource?.collaborators || []).length > 0) return "collaborators";
+  return "private";
+}
+
+/**
  * @param {{ collaboratorsCanEdit?: boolean | null, collaborators?: Array<{ id?: string | null }> | null, author?: { id?: string | null } | null }} datasource
  * @param {string | undefined | null} userId
  */
@@ -359,16 +377,19 @@ export function isDatasourceEditableCollaborator(datasource, userId) {
 
 /**
  * @param {object} datasource
- * @param {{ userId?: string | null, currentVizPartId?: string | null }} context
+ * @param {{ userId?: string | null }} context
  * @returns {"editable" | "copyOnWrite" | "readOnly"}
  */
 export function getDatasourceWriteMode(datasource, context) {
-  const { userId, currentVizPartId } = context || {};
+  const { userId } = context || {};
   if (!userId) return "readOnly";
   if (datasource?.author?.id === userId) return "editable";
+  // Collaborators edit in place, shared dataset or not (they may still make a
+  // copy); everyone else edits a copy (mirrors the Datasource update rule).
   if (isDatasourceEditableCollaborator(datasource, userId)) return "editable";
-  if (currentVizPartId) return "copyOnWrite";
-  return "readOnly";
+  // Anyone else signed in edits a copy of their own, journal or not: a copy
+  // is attached to a journal only when the board has exactly one.
+  return "copyOnWrite";
 }
 
 /**
@@ -462,7 +483,7 @@ export function getSharingRecipientEntries(study, project, excludeUserId) {
  *   author?: { id?: string | null } | null,
  * }} datasource
  * @param {{ projectId?: string | null, studyId?: string | null, userId?: string | null }} context
- * @returns {"workspace" | "viaPart" | "yourLibrary" | "other"}
+ * @returns {"workspace" | "classShared" | "viaPart" | "yourLibrary" | "other"}
  */
 export function getDatasourceListInclusionKind(datasource, context) {
   const { projectId, studyId, userId } = context || {};
@@ -473,6 +494,13 @@ export function getDatasourceListInclusionKind(datasource, context) {
     (studyId != null && studyId !== "" && sid === studyId);
 
   if (inWorkspace) return "workspace";
+
+  if (
+    (datasource?.sharedWithClasses?.length ?? 0) > 0 &&
+    (!userId || datasource?.author?.id !== userId)
+  ) {
+    return "classShared";
+  }
 
   const journalCount = datasource?.journal?.length ?? 0;
   if (journalCount > 0) return "viaPart";

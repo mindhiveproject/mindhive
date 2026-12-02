@@ -1,6 +1,6 @@
 # Proposal Board Propagation – Rules
 
-*last updated: Mar 8th 2026 (consolidated class/resources/assignments propagation)*
+*last updated: Aug 20th 2026 (claimed leftover publicId matching)*
 
 ## Scope
 
@@ -8,18 +8,24 @@ When a **template** proposal board (with `prototypeFor` clones) is edited, propa
 
 ## Matching (backend)
 
-- **Sections**: By **position index** (template and clone sections ordered by `position`; clone section at index `i` corresponds to template section at index `i`).
-- **Cards**: By **position index** within each section (same ordering). No publicId used in matching.
+Implemented in `boardPropagationMatch.js` / `boardPropagation.ts` (claimed-set aware):
+
+- **Template row with a `publicId`**: match that id on an unclaimed clone row. No match → create (genuinely new).
+- **Template row without a `publicId`** (including `""`): pair with the next unclaimed clone row that also has no `publicId`, in position order among that leftover subset. If none remain → **skip** (do not create; avoids duplicating old columns when a new id’d section was added).
+- Empty string is treated as missing. After a successful leftover pair, sync stamps one shared `publicId` on **both** template and clone.
+- **Delete**: only clone rows whose `publicId` proves they came from a template row that is gone. PublicId-less extras are left alone (manual cleanup).
+
+Scenario checks: `node mutations/utils/boardPropagationMatch.scenarios.js` (from `keystone/`).
 
 ## Template-owned (propagate to clones)
 
 ### Sections
 
-- Add/delete sections so clone section list matches template. Update `title`, `description`, `position`, and `publicId` when creating/updating.
+- Add/delete sections so clone section list matches template (per matching rules above). Update `title`, `description`, `position`, and `publicId` when creating/updating.
 
 ### Cards
 
-- **Existing clone cards**: Sync `title`, `description`, `type`, `shareType`, `position`, `publicId`, relations (`resources`, `assignments`, `studies`, `tasks`), and **settings** (merged; see below). **Do not** overwrite `content` unless see below.
+- **Existing clone cards**: Sync `title`, `description`, `type`, `shareType`, `position`, `publicId`, relations (`resources`, `assignments`, `studies`, `tasks`), the `milestone` link (connected to the template card's milestone, or disconnected when the template card has none), and **settings** (merged; see below). **Do not** overwrite `content` unless see below.
 - **Content**: Overwrite clone card `content` only when the template card id is in `cardIdsWithContentUpdate` (teacher changed the placeholder in this run). Otherwise preserve student’s content.
 - **Settings**: On existing clone cards, merge template card settings into clone settings. Add or update any key from the template; **only `settings.status`** is never overwritten (student progress status is preserved). All other setting keys (e.g. `includeInReport`, `includeInReviewSteps`) come from the template.
 - **New clone cards** (card added on template): Create with template’s title, description, type, shareType, position, content, settings (status "Not started"), publicId, and relations.
@@ -37,14 +43,14 @@ When a **template** proposal board (with `prototypeFor` clones) is edited, propa
 ## Backend
 
 - **Mutation**: `applyTemplateBoardChanges(templateBoardId: ID!, cardIdsWithContentUpdate: [ID!])`. Implemented in `keystone/mutations/applyTemplateBoardChanges.ts` and `keystone/mutations/utils/boardPropagation.ts`.
-- **Idempotent**: Same template state → same clone state. Match by index; no publicId required for existing data.
+- **Idempotent** when every row has a stable shared `publicId`: same template state → same clone state.
 
 ### Class templates, student boards, resources & assignments
 
 When a `ProposalBoard` is used as a **class template** (`Class.templateProposal` / `ProposalBoard.templateForClasses`) and cloned into **student boards** (`Class.studentProposals` with `clonedFrom` set), the same propagation rules above apply, with additional mutations that wire up resources and assignments:
 
 - `copyProposalBoard.ts` – creates initial clone boards (student boards) from a template, copying sections/cards and:
-  - connecting **resources/studies/tasks** by reusing the same IDs as the template;
+  - connecting **studies/tasks** by reusing the same IDs as the template, and **resources** too for student boards (a copy made into a class template gets its own class-owned resource copies; see `assignment-resources-board-propagation.md` §5);
   - for **assignments**: if the source board is a class template, reuse the same assignment IDs; otherwise create new assignments linked to the new cards.
 - `setResourceTemplateCards.ts` – sets which **template cards** a `Resource` is linked to for a given class, then propagates that link to matching cards on all student boards for that class (match by card `publicId`, or section `publicId` + `position`, or section/card index via `templateCloneMatch.ts`).
 - `setAssignmentTemplateCards.ts` – same as above but for `Assignment`.

@@ -3,8 +3,10 @@ import "moment-duration-format";
 import Link from "next/link";
 import ChangeDatasetStatuses from "./ChangeStatuses";
 import useTranslation from "next-translate/useTranslation";
+import { collectHref } from "../../../shared/identity";
+import { runIsDone } from "../../../../../lib/runInclusion";
 
-export default function Row({ studyId, participant, consents, type }) {
+export default function Row({ query, studyId, participant, consents, type }) {
   const { t } = useTranslation("builder");
   const studyInfo = (participant?.studiesInfo &&
     participant?.studiesInfo[studyId]) || { info: { path: [] } };
@@ -54,15 +56,14 @@ export default function Row({ studyId, participant, consents, type }) {
   return (
     <div className="tableRow">
       <Link
-        href={{
-          pathname: `/builder/studies`,
-          query: {
-            selector: studyId,
-            tab: `collect`,
+        href={collectHref({
+          area: query?.area,
+          selector: query?.selector,
+          extraQuery: {
             id: participant?.publicId,
             type: participant?.type?.toLowerCase(),
           },
-        }}
+        })}
       >
         <div>
           <a>{participant?.publicId}</a>
@@ -75,7 +76,7 @@ export default function Row({ studyId, participant, consents, type }) {
       <div>
         {
           participant?.datasets?.filter(
-            (dataset) => dataset?.isCompleted && dataset?.study?.id === studyId
+            (dataset) => runIsDone(dataset) && dataset?.study?.id === studyId
           ).length
         }
       </div>

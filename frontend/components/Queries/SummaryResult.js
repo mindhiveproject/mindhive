@@ -11,6 +11,15 @@ export const STUDY_SUMMARY_RESULTS = gql`
         token
         isIncluded
       }
+      dataSourceRecords {
+        profile {
+          publicId
+        }
+        guest {
+          publicId
+        }
+        steps
+      }
       summaryResults {
         id
         metadataId
@@ -18,6 +27,7 @@ export const STUDY_SUMMARY_RESULTS = gql`
         type
         user {
           id
+          publicId
           publicReadableId
           studiesInfo
           studentIn {
@@ -43,5 +53,14 @@ export const STUDY_SUMMARY_RESULTS = gql`
         updatedAt
       }
     }
+  }
+`;
+
+// The included participant rows of a study dataset, served through the
+// dataset so anyone who may read it gets them (keystone/lib/datasourceStudyRows.js).
+// Returns JSON: { flow, includedCount, summaryResults, dataSourceRecords }.
+export const DATASOURCE_STUDY_ROWS = gql`
+  query DATASOURCE_STUDY_ROWS($datasourceId: ID!) {
+    datasourceStudyRows(datasourceId: $datasourceId)
   }
 `;

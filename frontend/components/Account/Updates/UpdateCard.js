@@ -28,7 +28,7 @@ const Row = styled.div`
   box-sizing: border-box;
   opacity: ${({ $unread }) => ($unread ? 1 : 0.78)};
   box-shadow: ${({ $unread }) =>
-    $unread ? "inset 3px 0 0 0 var(--MH-Theme-Primary-Base, #337C84)" : "none"};
+    $unread ? "inset 3px 0 0 0 #337C84" : "none"};
 
   .body {
     display: flex;
@@ -50,31 +50,26 @@ const Row = styled.div`
     width: 8px;
     height: 8px;
     border-radius: 50%;
-    background: var(--MH-Theme-Primary-Base, #337C84);
+    background: #337C84;
   }
 
   .title {
-    font-family: "Lato", sans-serif;
-    font-weight: 600;
-    font-size: 14px;
-    line-height: 20px;
+    font: var(--MH-Type-Title-Small);
+    letter-spacing: 0;
     color: #171717;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .message {
-    font-family: "Lato", sans-serif;
-    font-weight: 400;
-    font-size: 13px;
-    line-height: 18px;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #5f6871;
   }
 
   .time {
-    font-family: "Lato", sans-serif;
-    font-size: 12px;
-    line-height: 16px;
+    font: var(--MH-Type-Body-Base);
+    letter-spacing: 0;
     color: #969696;
   }
 

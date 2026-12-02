@@ -1,4 +1,3 @@
-import { useRouter } from "next/router";
 import { useQuery } from "@apollo/client";
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
@@ -12,11 +11,8 @@ const LinkButton = styled.a`
   display: inline-flex;
   align-items: center;
   padding: 6px 12px;
-  font-family: Lato, sans-serif;
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 18px;
-  letter-spacing: 0.05em;
+  font: var(--MH-Type-Label-Base);
+  letter-spacing: 0;
   text-align: center;
   border-radius: 100px;
   cursor: pointer;
@@ -43,51 +39,30 @@ const LinkButton = styled.a`
 import {
   CLASS_PROJECTS_QUERY,
 } from "../../../../Queries/Proposal";
-import ProjectsTemplatePanel from "./ProjectsTemplatePanel";
-import ProjectsBoardEditor from "./ProjectsBoardEditor";
-import CreateTemplateBoardModal from "../Modals/CreateTemplateBoardModal";
 import OwnedItemsShowcase from "../utils/OwnedItemsShowcase";
 import { filterOwnedClassItems } from "../utils/ownedClassItems";
+import JustOneSecondNotice from "../../../../DesignSystem/JustOneSecondNotice";
+import { useClassTablePrefs } from "../useClassTablePrefs";
 
+// Class project boards list, used read-only by the student class page. The
+// teacher's Projects tab is gone: board management lives in Settings.
 export default function ClassProjects({
   myclass,
   user,
-  query,
   readOnly = false,
 }) {
   const { t } = useTranslation("classes");
-  const router = useRouter();
-  const { action, board, template } = query || {};
-  const isEditing = !readOnly && action === "edit" && !!board;
 
-  const closeCreateModal = () => {
-    router.replace({
-      pathname: `/dashboard/myclasses/${myclass?.code}`,
-      query: { page: "projects" },
-    });
-  };
-
-  // useQuery must run on every render (Rules of Hooks). Skip the network call
-  // when we're in edit mode so we don't fire an unused query, but keep the
-  // hook itself unconditional — otherwise toggling `action` between renders
-  // changes the hook count and React throws "Rendered more hooks than during
-  // the previous render.".
-  const { data } = useQuery(CLASS_PROJECTS_QUERY, {
+  const { data, loading } = useQuery(CLASS_PROJECTS_QUERY, {
     variables: { classId: myclass?.id },
-    skip: isEditing,
+    skip: !myclass?.id,
+  });
+  const tablePrefs = useClassTablePrefs(myclass?.id, "projects", {
+    defaultPageSize: 20,
   });
 
-  if (isEditing) {
-    return (
-      <ProjectsBoardEditor
-        myclass={myclass}
-        user={user}
-        boardId={board}
-      />
-    );
-  }
-
   const projects = data?.proposalBoards || [];
+  const isProjectsQueryPending = loading && !data;
   const ownedProjects =
     readOnly && user?.id
       ? filterOwnedClassItems(projects, user.id)
@@ -100,6 +75,10 @@ export default function ClassProjects({
     ].filter(Boolean);
     return [...new Set(names)].join(", ");
   };
+
+  const canSeeStaffProjectColumns = (user?.permissions || []).some(
+    (p) => p?.name === "TEACHER" || p?.name === "MENTOR"
+  );
 
   const ProjectBoardRenderer = (params) => {
     const project = params?.data;
@@ -151,52 +130,40 @@ export default function ClassProjects({
         wordBreak: "break-word",
       },
     },
-    {
-      field: "createdAt",
-      headerName: t("projects.dateCreated"),
-      valueGetter: (params) => params?.data?.createdAt || null,
-      valueFormatter: (params) =>
-        params.value ? moment(params.value).format("MMMM D, YYYY") : "",
-      filter: "agDateColumnFilter",
-      sortable: true,
-      flex: 1,
-      minWidth: 150,
-    },
-    {
-      field: "viewBoard",
-      headerName: t("projects.viewBoard", {}, { default: "View board" }),
-      cellRenderer: ProjectBoardRenderer,
-      suppressFilter: true,
-      sortable: false,
-      flex: 0,
-      minWidth: 130,
-      maxWidth: 150,
-      cellStyle: {
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-      },
-    },
+    ...(canSeeStaffProjectColumns
+      ? [
+          {
+            field: "createdAt",
+            headerName: t("projects.dateCreated"),
+            valueGetter: (params) => params?.data?.createdAt || null,
+            valueFormatter: (params) =>
+              params.value ? moment(params.value).format("MMMM D, YYYY") : "",
+            filter: "agDateColumnFilter",
+            sortable: true,
+            flex: 1,
+            minWidth: 150,
+          },
+          {
+            field: "viewBoard",
+            headerName: t("projects.viewBoard", {}, { default: "View board" }),
+            cellRenderer: ProjectBoardRenderer,
+            suppressFilter: true,
+            sortable: false,
+            flex: 0,
+            minWidth: 130,
+            maxWidth: 150,
+            cellStyle: {
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            },
+          },
+        ]
+      : []),
   ];
 
   return (
     <div className="classTabPage projects">
-      {!readOnly && (
-        <CreateTemplateBoardModal
-          open={action === "create"}
-          onClose={closeCreateModal}
-          myclass={myclass}
-          user={user}
-          initialTemplateId={template || null}
-        />
-      )}
-
-      {!readOnly && (
-        <section className="classTabSection">
-          <ProjectsTemplatePanel myclass={myclass} user={user} />
-        </section>
-      )}
-
       <section className="classTabSection">
         <div className="classTabSectionHeader">
           <h3>
@@ -231,21 +198,35 @@ export default function ClassProjects({
           }
           actionLabel={t("projects.viewBoard", {}, { default: "View board" })}
         />
-        {projects.length === 0 ? (
+        {isProjectsQueryPending ? (
+          <div style={{ display: "flex", justifyContent: "center" }}>
+            <JustOneSecondNotice
+              message={{
+                h1: t("projects.loadingStudentBoardsTitle", {}, {
+                  default: "Loading student projects",
+                }),
+                p: t("projects.loadingStudentBoardsBody", {}, {
+                  default:
+                    "Fetching the student project boards linked to this class.",
+                }),
+              }}
+            />
+          </div>
+        ) : projects.length === 0 ? (
           <div className="classTabEmpty">
             <div>{t("projects.noProjectsYet")}</div>
           </div>
         ) : (
           <div className="classTabTable ag-theme-quartz">
             <AgGridReact
+              domLayout="autoHeight"
               rowData={projects}
               columnDefs={columnDefs}
               getRowId={(params) => params.data?.id}
               pagination
-              paginationPageSize={20}
               paginationPageSizeSelector={[10, 20, 50, 100]}
-              autoSizeStrategy={{ type: "fitGridWidth", defaultMinWidth: 100 }}
               defaultColDef={{ resizable: true, sortable: true, filter: true }}
+              {...tablePrefs}
             />
           </div>
         )}

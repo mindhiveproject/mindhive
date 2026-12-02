@@ -1,29 +1,22 @@
 import React, { useState, useEffect, useRef } from "react";
 import ReactHTMLParser from "react-html-parser";
-import { useMutation, useApolloClient } from "@apollo/client";
+import { useMutation } from "@apollo/client";
 import sortBy from "lodash/sortBy";
 import { Container } from "react-smooth-dnd";
-import { v1 as uuidv1 } from "uuid";
 import useTranslation from "next-translate/useTranslation";
+import clsx from "clsx";
 
 import Card from "./Card";
 import ActionCard from "./ActionCard";
-import CreateCardModal from "./CreateCardModal";
 import Button from "../../DesignSystem/Button";
-import { CARD_CATEGORY_ACTION } from "./cardTypeOptions";
+import IconButton from "../../DesignSystem/IconButton";
+import DropdownMenu from "../../DesignSystem/DropdownMenu";
+import { MilestoneIcon, ProjectCardIcon } from "../../DesignSystem/Icons";
 
-import { PROPOSAL_QUERY } from "../../Queries/Proposal";
-import {
-  CREATE_TEMPLATE_MILESTONE,
-  RESOLVE_MILESTONES_FOR_BOARD,
-} from "../../Queries/Milestone";
+import { PROPOSAL_BOARD_VIEW_QUERY } from "../../Queries/Proposal";
 import { isActionCard } from "../../../lib/milestones";
 
-import {
-  CREATE_CARD,
-  UPDATE_CARD_POSITION,
-  DELETE_CARD,
-} from "../../Mutations/Proposal";
+import { UPDATE_CARD_POSITION } from "../../Mutations/Proposal";
 
 const Section = ({
   board,
@@ -31,7 +24,6 @@ const Section = ({
   sections,
   boardId,
   onUpdateSection,
-  deleteSection,
   onCardChange,
   openCard,
   proposalBuildMode,
@@ -45,33 +37,48 @@ const Section = ({
   hasClones,
   autoOpenCreateCardAction = false,
   onAddMilestoneModalOpened,
+  cardSelectMode = false,
+  selectKind = null,
+  selectedCardIds = [],
+  selectedSectionIds = [],
+  associateActiveActionCardId = null,
+  onToggleCardSelection,
+  onToggleSectionSelection,
 }) => {
   const { t } = useTranslation("builder");
   const { cards } = section;
   const numOfCards = cards.length;
   // const sortedCards = sortBy(cards, item => item.position);
 
-  const [createCardModalOpen, setCreateCardModalOpen] = useState(false);
-  const [createCardInitialCategory, setCreateCardInitialCategory] = useState("");
   const addMilestoneOpenedRef = useRef(false);
+
+  const openCreateProposalCard = () => {
+    openCard?.({ createProposalCard: true, sectionId: section.id });
+  };
+
+  const openCreateMilestone = () => {
+    openCard?.({ createMilestone: true, sectionId: section.id });
+  };
 
   useEffect(() => {
     if (!autoOpenCreateCardAction || addMilestoneOpenedRef.current) return;
     addMilestoneOpenedRef.current = true;
-    setCreateCardInitialCategory(CARD_CATEGORY_ACTION);
-    setCreateCardModalOpen(true);
+    openCreateMilestone();
     onAddMilestoneModalOpened?.();
   }, [autoOpenCreateCardAction, onAddMilestoneModalOpened]);
   const [isEditingSectionTitle, setIsEditingSectionTitle] = useState(false);
   const [editingSectionTitle, setEditingSectionTitle] = useState("");
 
-  const client = useApolloClient();
-  const [createCard, createCardState] = useMutation(CREATE_CARD);
-  const [createTemplateMilestone, createTemplateMilestoneState] = useMutation(
-    CREATE_TEMPLATE_MILESTONE
-  );
   const [updateCard, updateCardState] = useMutation(UPDATE_CARD_POSITION);
-  const [deleteCard, deleteCardState] = useMutation(DELETE_CARD);
+
+  const isSectionSelected = selectedSectionIds.includes(section.id);
+  const isDeleteSelect = cardSelectMode && selectKind !== "associate";
+
+  const handleSectionHeaderClick = () => {
+    if (isDeleteSelect) {
+      onToggleSectionSelection?.(section.id);
+    }
+  };
 
   const onUpdateCard = (payload, sectionId, position, isDiffColumn) => {
     const { id, title, content, isEditedBy, assignedTo, settings } = payload;
@@ -93,7 +100,7 @@ const Section = ({
       update: (cache, { data: { updateProposalCard } }) => {
         // Read the data from the cache for this query.
         const data = cache.readQuery({
-          query: PROPOSAL_QUERY,
+          query: PROPOSAL_BOARD_VIEW_QUERY,
           variables: { id: boardId },
         });
         if (data) {
@@ -137,7 +144,7 @@ const Section = ({
           }
 
           cache.writeQuery({
-            query: PROPOSAL_QUERY,
+            query: PROPOSAL_BOARD_VIEW_QUERY,
             variables: { id: boardId },
             data: {
               proposalBoard: {
@@ -245,222 +252,6 @@ const Section = ({
     }
   };
 
-  const finishAfterCardCreate = async (cardId) => {
-    const openCreatedCard = () => {
-      if (cardId) {
-        openCard({ id: cardId });
-      }
-    };
-
-    const proposalQuery = await client.query({
-      query: PROPOSAL_QUERY,
-      variables: { id: boardId },
-      fetchPolicy: "network-only",
-    });
-    const proposal = proposalQuery?.data?.proposalBoard;
-
-    if (proposalBuildMode && proposal?.prototypeFor?.length > 0) {
-      if (autoUpdateStudentBoards && propagateToClones) {
-        try {
-          await propagateToClones();
-        } catch (error) {
-          console.error("Auto-propagate after card add failed:", error);
-        }
-        openCreatedCard();
-      } else {
-        onTemplateChangedWithoutPropagation?.();
-        openCreatedCard();
-      }
-    } else {
-      openCreatedCard();
-    }
-  };
-
-  const addCardMutation = async ({ sectionId, title, type, milestoneId }) => {
-    if (!title) {
-      return alert(
-        t("section.enterNewTitle", {}, { default: "Please enter a title" })
-      );
-    }
-
-    const publicId = uuidv1();
-    const position =
-      cards && cards.length > 0
-        ? cards[cards.length - 1].position + 16384
-        : 16384;
-
-    const newCard = await createCard({
-      variables: {
-        boardId,
-        title,
-        sectionId,
-        position,
-        publicId,
-        type,
-        milestone: milestoneId ? { connect: { id: milestoneId } } : null,
-        settings: { status: "Not started" },
-      },
-      update: (cache, { data: { createProposalCard } }) => {
-        const data = cache.readQuery({
-          query: PROPOSAL_QUERY,
-          variables: { id: boardId },
-        });
-        if (data) {
-          const sections = data.proposalBoard.sections.map((section) => {
-            if (section.id === sectionId) {
-              if (!section.cards) {
-                section.cards = [];
-              }
-              const newSection = {
-                ...section,
-                cards: [...section.cards, createProposalCard],
-              };
-              return newSection;
-            }
-            return section;
-          });
-
-          cache.writeQuery({
-            query: PROPOSAL_QUERY,
-            variables: { id: boardId },
-            data: {
-              proposalBoard: {
-                ...data?.proposalBoard,
-                sections,
-              },
-            },
-          });
-        }
-      },
-      optimisticResponse: {
-        // PROPOSAL_QUERY.sections.cards selects many fields on ProposalCard.
-        // We enumerate them here so Apollo's cache write doesn't emit
-        // "Missing field" warnings and downstream Card / ActionCard render
-        // paths don't crash on `card.milestone.key` etc. during the
-        // optimistic window. Nested Milestone fields are given null
-        // placeholders; the real values arrive via the mutation response
-        // (and via refetchQueries if configured).
-        __typename: "Mutation",
-        createProposalCard: {
-          __typename: "ProposalCard",
-          id: uuidv1(),
-          boardId,
-          publicId,
-          title,
-          content: null,
-          revisedContent: null,
-          comment: null,
-          type,
-          position,
-          settings: { status: "Not started" },
-          section: {
-            __typename: "ProposalSection",
-            id: sectionId,
-            title: null,
-          },
-          milestone: milestoneId
-            ? {
-                __typename: "Milestone",
-                id: milestoneId,
-                key: null,
-                actionCardType: null,
-                reviewStage: null,
-                statusTarget: null,
-                legacyBoardStatusField: null,
-                legacyOpenForCommentsField: null,
-                logEventName: null,
-                formDefinitionKeyPattern: null,
-                title: null,
-                formDefinition: null,
-              }
-            : null,
-          assignedTo: [],
-          isEditedBy: null,
-        },
-      },
-    });
-
-    setCreateCardModalOpen(false);
-    await finishAfterCardCreate(newCard?.data?.createProposalCard?.id);
-  };
-
-  const createCustomMilestone = async ({
-    title,
-    description,
-    sectionId,
-    clonedFromMilestoneId,
-    sourceFormDefinitionKey,
-    canReviewPermissionNames,
-  }) => {
-    if (!title) {
-      alert(
-        t("section.enterNewTitle", {}, { default: "Please enter a title" })
-      );
-      return null;
-    }
-
-    const result = await createTemplateMilestone({
-      variables: {
-        input: {
-          templateBoardId: boardId,
-          title,
-          description,
-          sectionId,
-          clonedFromMilestoneId,
-          sourceFormDefinitionKey,
-          canReviewPermissionNames,
-          showInFeedbackCenter: true,
-          statusTarget: "board",
-        },
-      },
-      refetchQueries: [
-        { query: PROPOSAL_QUERY, variables: { id: boardId } },
-        { query: RESOLVE_MILESTONES_FOR_BOARD, variables: { boardId } },
-      ],
-      awaitRefetchQueries: true,
-    });
-
-    // Return the created milestone (including formDefinition.id) so the
-    // modal can transition to the embedded form-editor step. The modal
-    // stays open; final close + finishAfterCardCreate happens once the
-    // user clicks Finish (via onFinishCustomMilestoneEdit below).
-    return result?.data?.createTemplateMilestone || null;
-  };
-
-  const finishCustomMilestoneEdit = async (milestone) => {
-    const actionCardId = milestone?.actionCards?.[0]?.id || null;
-    setCreateCardModalOpen(false);
-    await finishAfterCardCreate(actionCardId);
-  };
-
-  const deleteCardMutation = (id) => {
-    deleteCard({
-      variables: {
-        id,
-      },
-      onCompleted: () => {
-        if (autoUpdateStudentBoards && propagateToClones) {
-          propagateToClones().catch((e) =>
-            console.error("Auto-propagate after card delete failed:", e)
-          );
-        } else if (hasClones && onTemplateChangedWithoutPropagation) {
-          onTemplateChangedWithoutPropagation();
-        }
-      },
-      update: (cache, payload) => {
-        cache.evict({ id: cache.identify(payload.data.deleteProposalCard) });
-      },
-      optimisticResponse: {
-        __typename: "Mutation",
-        deleteProposalCard: {
-          id,
-          __typename: "ProposalCard",
-          section: null,
-        },
-      },
-    });
-  };
-
   const startSectionTitleEdit = () => {
     setEditingSectionTitle(section.title || "");
     setIsEditingSectionTitle(true);
@@ -490,10 +281,34 @@ const Section = ({
   };
 
   return (
-    <div className="section">
-      <div className="column-drag-handle">
-        <div className="firstLine">
-          {isEditingSectionTitle ? (
+    <div
+      className={clsx(
+        "section",
+        isDeleteSelect && isSectionSelected && "sectionSelectSelected"
+      )}
+    >
+      <div
+        className="column-drag-handle"
+        onClick={isDeleteSelect ? handleSectionHeaderClick : undefined}
+      >
+        <div
+          className={clsx("firstLine", isDeleteSelect && "firstLineSelectMode")}
+        >
+          {isDeleteSelect ? (
+            <input
+              type="checkbox"
+              className="sectionSelectCheckbox"
+              checked={isSectionSelected}
+              readOnly
+              tabIndex={-1}
+              aria-label={t(
+                "inner.selectSection",
+                {},
+                { default: "Select section" }
+              )}
+            />
+          ) : null}
+          {isEditingSectionTitle && !cardSelectMode ? (
             <input
               className="sectionTitleInput"
               type="text"
@@ -512,16 +327,30 @@ const Section = ({
             <>
               <div
                 className="sectionTitle"
-                onClick={!isPreview ? startSectionTitleEdit : undefined}
-                style={!isPreview ? { cursor: "pointer" } : undefined}
+                onClick={
+                  !isPreview && !cardSelectMode ? startSectionTitleEdit : undefined
+                }
+                style={
+                  !isPreview && !cardSelectMode ? { cursor: "pointer" } : undefined
+                }
               >
                 {ReactHTMLParser(section.title)}
               </div>
-              {!isPreview && (
-                <img
-                  src="/assets/icons/proposal/edit.svg"
-                  onClick={startSectionTitleEdit}
-                  alt=""
+              {!isPreview && !cardSelectMode && (
+                <IconButton
+                  variant="subtle"
+                  ariaLabel={t("section.editTitle", {}, {
+                    default: "Edit section title",
+                  })}
+                  title={t("section.editTitle", {}, {
+                    default: "Edit section title",
+                  })}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    startSectionTitleEdit();
+                  }}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  icon={<img src="/assets/icons/pencil.svg" alt="" />}
                 />
               )}
             </>
@@ -554,7 +383,8 @@ const Section = ({
           }}
           dropPlaceholderAnimationDuration={200}
           lockAxis={
-            (isPreview || !settings?.allowMovingCards) && !proposalBuildMode
+            cardSelectMode ||
+            ((isPreview || !settings?.allowMovingCards) && !proposalBuildMode)
               ? "undefined"
               : null
           }
@@ -566,7 +396,7 @@ const Section = ({
                   <ActionCard
                     key={card.id}
                     card={card}
-                    onDeleteCard={deleteCardMutation}
+                    sectionId={section.id}
                     boardId={boardId}
                     openCard={openCard}
                     proposalBuildMode={proposalBuildMode}
@@ -574,6 +404,11 @@ const Section = ({
                     isPreview={isPreview}
                     settings={settings}
                     submitStatuses={submitStatuses}
+                    cardSelectMode={cardSelectMode}
+                    selectKind={selectKind}
+                    isSelected={selectedCardIds.includes(card.id)}
+                    isAssociateActive={associateActiveActionCardId === card.id}
+                    onToggleCardSelection={onToggleCardSelection}
                   />
                 );
               } else {
@@ -581,7 +416,7 @@ const Section = ({
                   <Card
                     key={card.id}
                     card={card}
-                    onDeleteCard={deleteCardMutation}
+                    sectionId={section.id}
                     boardId={boardId}
                     openCard={openCard}
                     proposalBuildMode={proposalBuildMode}
@@ -589,6 +424,10 @@ const Section = ({
                     isPreview={isPreview}
                     settings={settings}
                     submitStatuses={submitStatuses}
+                    cardSelectMode={cardSelectMode}
+                    selectKind={selectKind}
+                    isSelected={selectedCardIds.includes(card.id)}
+                    onToggleCardSelection={onToggleCardSelection}
                   />
                 );
               }
@@ -598,58 +437,57 @@ const Section = ({
           )}
         </Container>
       </div>
-      {(proposalBuildMode || (!isPreview && settings?.allowAddingCards)) && (
+      {!cardSelectMode &&
+        (proposalBuildMode || (!isPreview && settings?.allowAddingCards)) && (
         <div className="newInput">
-          <Button
-            onClick={() => setCreateCardModalOpen(true)}
-            variant="primary"
-            size="small"
-          >
-            {t("section.addCard", {}, { default: "Add card" })}
-          </Button>
-        </div>
-      )}
-      <CreateCardModal
-        board={board}
-        creating={
-          createCardState.loading || createTemplateMilestoneState.loading
-        }
-        onClose={() => {
-          setCreateCardModalOpen(false);
-          setCreateCardInitialCategory("");
-        }}
-        onCreateCard={addCardMutation}
-        onCreateCustomMilestone={createCustomMilestone}
-        onFinishCustomMilestoneEdit={finishCustomMilestoneEdit}
-        open={createCardModalOpen}
-        sectionId={section.id}
-        sections={sections}
-        initialCardCategory={createCardInitialCategory}
-      />
-      {(proposalBuildMode || settings?.allowAddingSections) && (
-        <div className="deleteBtn">
-          <img
-            src="/assets/icons/proposal/delete.svg"
-            onClick={() => {
-              if (section?.cards?.length === 0) {
-                deleteSection(section.id);
-                return;
-              }
-              if (
-                confirm(
-                  t(
-                    "section.deleteSectionConfirm",
-                    "Are you sure you want to delete this proposal section? All cards in this section will be deleted as well. This action cannot be undone."
-                  )
-                )
-              ) {
-                deleteSection(section.id);
-              }
-            }}
+          <DropdownMenu
+            ariaLabel={t(
+              "section.addCardMenu.ariaLabel",
+              {},
+              { default: "Add a card or milestone" }
+            )}
+            // Portal: the board's scroll wrapper clips the panel, and the
+            // proposal styles' bare `button` rule would restyle its rows.
+            portal
+            align="start"
+            renderTrigger={({ onClick, open, ariaLabel }) => (
+              <Button
+                variant="subtle"
+                leadingIcon={<img src="/assets/icons/plus.svg" alt="" />}
+                type="button"
+                aria-label={ariaLabel}
+                aria-expanded={open}
+                aria-haspopup="menu"
+                onClick={onClick}
+              >
+                {t("section.addCard", {}, { default: "Add" })}
+              </Button>
+            )}
+            items={[
+              {
+                key: "project",
+                icon: <ProjectCardIcon width={18} height={18} />,
+                label: t(
+                  "section.addCardMenu.project",
+                  {},
+                  { default: "Card" }
+                ),
+                onClick: () => openCreateProposalCard(),
+              },
+              {
+                key: "milestone",
+                icon: <MilestoneIcon width={18} height={18} />,
+                label: t(
+                  "section.addCardMenu.milestone",
+                  {},
+                  { default: "Milestone" }
+                ),
+                onClick: () => openCreateMilestone(),
+              },
+            ]}
           />
         </div>
       )}
-
     </div>
   );
 };

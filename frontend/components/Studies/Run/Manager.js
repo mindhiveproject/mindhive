@@ -3,14 +3,19 @@ import { useQuery, useMutation } from "@apollo/client";
 
 import TaskRun from "../../Tasks/Run/Main";
 import Prompt from "./Prompt/Main";
+import StudyDataSourcesRuntime from "./DataSources/Main";
 
 import { UPDATE_USER_STUDY_INFO } from "../../Mutations/User";
 import { UPDATE_GUEST_STUDY_INFO } from "../../Mutations/Guest";
-import { UPDATE_STUDY } from "../../Mutations/Study";
+import { RECORD_STUDY_CONDITIONS } from "../../Mutations/Study";
 
 import { CURRENT_USER_QUERY } from "../../Queries/User";
 import { GET_GUEST } from "../../Queries/Guest";
 import { STUDY_COMPONENTS } from "../../Queries/Study";
+import {
+  selectCondition as selectStudyCondition,
+  conditionFlow,
+} from "../../../lib/studyConditions";
 
 export default function Manager({
   user,
@@ -24,10 +29,12 @@ export default function Manager({
   const { data: studyComponentsData } = useQuery(STUDY_COMPONENTS, {
     variables: { studyId: study?.id },
   });
-  const components = { ...studyComponentsData?.study?.components } || {};
+  const components = { ...studyComponentsData?.study?.components };
 
   const { path } = info;
-  const [currentStep, setCurrentStep] = useState({});
+  // null until the step is resolved below: the task must not mount (and start
+  // a run) with a step-less, version-less first render.
+  const [currentStep, setCurrentStep] = useState(null);
 
   // find out the current step
   useEffect(() => {
@@ -43,7 +50,7 @@ export default function Manager({
         }
         setCurrentStep(step);
       } else {
-        setCurrentStep(path[path.length - 1]);
+        setCurrentStep(path[path.length - 1] ?? {});
       }
     }
     if (info) {
@@ -52,7 +59,7 @@ export default function Manager({
   }, [info]);
 
   const [page, setPage] = useState("test"); // two pages: test and post
-  const [token, setToken] = useState(undefined); // token is used to find saved data in the dataset to modify them if needed
+  const [runToken, setRunToken] = useState(undefined);
   const [nextStep, setNextStep] = useState(undefined); // next task for participant
 
   const [updateUserStudyInfo] = useMutation(UPDATE_USER_STUDY_INFO, {
@@ -61,16 +68,13 @@ export default function Manager({
   });
 
   const [updateGuestStudyInfo] = useMutation(UPDATE_GUEST_STUDY_INFO, {
-    variables: { id: user?.id },
+    variables: { publicId: user?.publicId },
     refetchQueries: [
       { query: GET_GUEST, variables: { publicId: user?.publicId } },
     ],
   });
 
-  const [
-    updateStudyConditionsInfo,
-    { data: studyData, loading: studyLoading, error: studyError },
-  ] = useMutation(UPDATE_STUDY, {
+  const [recordStudyConditions] = useMutation(RECORD_STUDY_CONDITIONS, {
     refetchQueries: [
       { query: STUDY_COMPONENTS, variables: { studyId: study?.id } },
     ],
@@ -80,45 +84,8 @@ export default function Manager({
     setPage(undefined);
   };
 
-  const getRandomInt = (min, max) => {
-    min = Math.ceil(min);
-    max = Math.floor(max);
-    return Math.floor(Math.random() * (max - min) + min); // The maximum is exclusive and the minimum is inclusive
-  };
-
-  const selectCondition = ({ conditions }) => {
-    let probabilities = conditions
-      .map((condition, num) => {
-        const placesTaken = components[condition?.label] || 0;
-        let placesLeft =
-          parseInt(condition?.probability) - parseInt(placesTaken);
-        if (placesLeft < 0) placesLeft = 0;
-        return Array.from(`${num}`.repeat(placesLeft));
-      })
-      .flat();
-
-    let multiplier = 2;
-    while (probabilities?.length === 0) {
-      probabilities = conditions
-        .map((condition, num) => {
-          const placesTaken = components[condition?.label] || 0;
-          let placesLeft =
-            parseInt(condition?.probability * multiplier) -
-            parseInt(placesTaken);
-          if (placesLeft < 0) placesLeft = 0;
-          return Array.from(`${num}`.repeat(placesLeft));
-        })
-        .flat();
-      multiplier++;
-    }
-
-    const rand = getRandomInt(0, probabilities.length);
-    const conditionNumber = parseInt(probabilities[rand]);
-    return {
-      conditionName: conditions[conditionNumber]?.name,
-      conditionLabel: conditions[conditionNumber]?.label,
-    };
-  };
+  const selectCondition = ({ conditions }) =>
+    selectStudyCondition({ conditions, components });
 
   const getNextSteps = ({ currentFlow, currentPosition, path, nextSteps }) => {
     if (!currentFlow || currentFlow.length === 0) {
@@ -164,17 +131,15 @@ export default function Manager({
     // between-subjects conditions block
     if (currentStage?.type === "design") {
       // check whether the assignment to a condition is completed or not (is in the path or not)
-      let label;
+      let assigned;
       if (path.map((step) => step?.id).includes(currentStage?.id)) {
         // continue searching inside of the condition branch
-        label = path
-          .filter((step) => step?.id === currentStage?.id)
-          .map((step) => step?.conditionLabel)[0];
+        assigned = path.find((step) => step?.id === currentStage?.id);
       } else {
         const { conditionName, conditionLabel } = selectCondition({
           conditions: currentStage?.conditions,
         });
-        label = conditionLabel;
+        assigned = { conditionName, conditionLabel };
         nextSteps.push({
           ...currentStage,
           type: "branching",
@@ -183,9 +148,7 @@ export default function Manager({
           conditionLabel,
         });
       }
-      const [branchedFlow] = currentStage?.conditions
-        .filter((c) => c?.label === label)
-        .map((c) => c.flow);
+      const branchedFlow = conditionFlow(currentStage?.conditions, assigned);
       return getNextSteps({
         currentFlow: branchedFlow,
         currentPosition: 0,
@@ -208,7 +171,11 @@ export default function Manager({
     return nextSteps;
   };
 
-  const onTaskFinish = async ({ token, currentStep, isTaskRetaken }) => {
+  const onTaskFinish = async ({
+    runToken: completedRunToken,
+    currentStep,
+    isTaskRetaken,
+  }) => {
     let updatedPath = path.map((step) => {
       if (step?.id === currentStep?.id) {
         if (isTaskRetaken) {
@@ -242,20 +209,16 @@ export default function Manager({
         setNextStep(undefined);
         updatedPath = updatedPath.concat({ type: "end" });
         // update the study information with the condition name(s) that was used for this participant
+        // counted by condition name (label for paths recorded without one)
         const takenConditions = updatedPath
           .filter((stage) => stage?.type === "branching")
-          .map((stage) => stage?.conditionLabel);
+          .map((stage) => stage?.conditionName || stage?.conditionLabel);
         if (takenConditions?.length) {
-          takenConditions.map((taken) => {
-            components[taken] = components[taken] + 1 || 1;
-          });
-          // save study info
-          await updateStudyConditionsInfo({
+          // the server increments the counters (refetched for the next run)
+          await recordStudyConditions({
             variables: {
-              id: study?.id,
-              input: {
-                components,
-              },
+              studyId: study?.id,
+              conditionLabels: takenConditions.filter(Boolean),
             },
           });
         }
@@ -289,37 +252,44 @@ export default function Manager({
       window.location = redirectPage;
     } else {
       setPage("post");
-      setToken(token);
+      setRunToken(completedRunToken);
     }
   };
 
-  if (page === "test" && (task || currentStep?.componentID)) {
+  // One StudyDataSourcesRuntime wraps the whole participation rather than
+  // being remounted per page: it owns live device connections and the
+  // aggregate recorder, both of which need to survive the test -> post
+  // transition, not reconnect/restart at the worst possible moment.
+  if (
+    currentStep &&
+    ((page === "test" && (task || currentStep?.componentID)) ||
+      page === "post")
+  ) {
     return (
-      <TaskRun
-        user={user}
-        study={study}
-        id={task || currentStep?.componentID}
-        testVersion={version || currentStep?.testId}
-        currentStep={currentStep}
-        isTaskRetaken={task && version}
-        onFinish={onTaskFinish}
-        isSavingData
-      />
-    );
-  }
-
-  if (page === "post") {
-    return (
-      <Prompt
-        user={user}
-        study={study}
-        studiesInfo={studiesInfo}
-        info={info}
-        currentStep={currentStep}
-        nextStep={nextStep}
-        closePrompt={closePrompt}
-        token={token}
-      />
+      <StudyDataSourcesRuntime study={study} user={user} currentStepId={currentStep?.id}>
+        {page === "test" ? (
+          <TaskRun
+            user={user}
+            study={study}
+            id={task || currentStep?.componentID}
+            testVersion={version || currentStep?.testId}
+            currentStep={currentStep}
+            isTaskRetaken={task && version}
+            onFinish={onTaskFinish}
+            isSavingData
+          />
+        ) : (
+          <Prompt
+            user={user}
+            study={study}
+            studiesInfo={studiesInfo}
+            currentStep={currentStep}
+            nextStep={nextStep}
+            closePrompt={closePrompt}
+            runToken={runToken}
+          />
+        )}
+      </StudyDataSourcesRuntime>
     );
   }
 }

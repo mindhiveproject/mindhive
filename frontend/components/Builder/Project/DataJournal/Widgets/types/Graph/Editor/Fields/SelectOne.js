@@ -46,6 +46,7 @@ export default function SelectOne({
       .map((o) => ({
         value: String(o?.value ?? ""),
         label: o?.text ?? String(o?.value ?? ""),
+        group: o?.group,
       }));
     return [clearRow, ...rows];
   }, [options, t]);
@@ -85,6 +86,7 @@ export default function SelectOne({
   return (
     <FieldRow label={title}>
       <DropdownSelect
+        portal
         ariaLabel={title}
         placeholder={placeholder}
         value={normalized}

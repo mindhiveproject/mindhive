@@ -13,7 +13,22 @@ import {
   virtual,
 } from "@keystone-6/core/fields";
 import { sendNotificationEmail } from "../lib/mail";
+import {
+  archiveAppointmentRequestUpdates,
+  notifyAppointmentRequestUpdates,
+} from "../lib/appointmentRequestNotifications";
+import {
+  displayName as stakeholderDisplayName,
+  getNotificationRecipients,
+  getPrimarySponsor,
+  getOpportunityStakeholderIds,
+} from "../lib/opportunityStakeholders";
+import {
+  isSponsorOpportunityLockedByRound,
+  SPONSOR_LOCK_ALLOWED_UPDATE_KEYS,
+} from "../lib/opportunitySponsorLock";
 
+import { signedInWrites } from "../access";
 const frontendUrl = () =>
   (process.env.NODE_ENV === "development"
     ? process.env.FRONTEND_URL_DEV
@@ -28,129 +43,42 @@ function reviewerDisplayName(p: any) {
   );
 }
 
+const FORM_APPOINTMENT_REQUEST_BODY =
+  "Sponsor requested a meeting to discuss this proposal further. Thank you for your response.";
+
 /**
- * Deep link into a class matching "Review opportunities" panel for a
- * network, matching NetworkAppointmentRequests on the frontend.
+ * Seed an appointment_request note only for rounds already linked on the
+ * opportunity. Skipped when Opportunity.rounds is empty (typical first submit).
  */
-function appointmentReviewLink(
-  recipientId: string,
-  rounds: any[]
-): string {
-  for (const round of rounds || []) {
-    const network = round?.classNetwork;
-    if (!network?.id) continue;
-    const networkRef = network.publicId || network.id;
-    for (const cls of network.classes || []) {
-      if (!cls?.code) continue;
-      const isCreator = cls.creator?.id === recipientId;
-      const isMentor = (cls.mentors || []).some(
-        (m: { id: string }) => m.id === recipientId
-      );
-      if (!isCreator && !isMentor) continue;
-      const params = new URLSearchParams({
-        page: "opportunities",
-        matchingPanel: "review",
-        networkId: networkRef,
+async function seedAppointmentRequestNotes(context: any, opportunity: any) {
+  const rounds = (opportunity?.rounds || []).filter((r: { id?: string }) => r?.id);
+  if (!rounds.length || !opportunity?.id) return;
+
+  for (const round of rounds) {
+    try {
+      await context.sudo().db.OpportunityReviewNote.createOne({
+        data: {
+          body: FORM_APPOINTMENT_REQUEST_BODY,
+          kind: "appointment_request",
+          payload: { source: "form" },
+          opportunity: { connect: { id: String(opportunity.id) } },
+          round: { connect: { id: String(round.id) } },
+        },
       });
-      return `/dashboard/myclasses/${encodeURIComponent(
-        cls.code
-      )}?${params.toString()}`;
+    } catch (e) {
+      // eslint-disable-next-line no-console
+      console.error(
+        `Failed to seed appointment-request note for round ${round.id}:`,
+        e
+      );
     }
-  }
-  return "/dashboard/home";
-}
-
-/**
- * When a sponsor submits with requestsAppointment, notify reviewers
- * (and creators) of non-archived matching rounds on the opportunity's
- * class networks. Opportunity.rounds is usually empty at submit time.
- */
-async function notifyAppointmentRequestUpdates(
-  context: any,
-  opportunity: any
-) {
-  try {
-    if (!opportunity?.requestsAppointment) return;
-
-    const networkIds = (opportunity.classNetworks || [])
-      .map((n: { id: string }) => n?.id)
-      .filter(Boolean);
-    if (networkIds.length === 0) return;
-
-    const rounds = await context.sudo().query.ConnectRound.findMany({
-      where: {
-        classNetwork: { id: { in: networkIds } },
-        status: { not: { equals: "archived" } },
-      },
-      query: `
-        id
-        createdBy { id }
-        reviewers { id }
-        classNetwork {
-          id
-          publicId
-          classes {
-            code
-            creator { id }
-            mentors { id }
-          }
-        }
-      `,
-    });
-
-    if (!rounds?.length) return;
-
-    const mentorId = opportunity.mentor?.id;
-    const recipientIds = new Set<string>();
-    for (const round of rounds) {
-      if (round?.createdBy?.id) recipientIds.add(round.createdBy.id);
-      for (const reviewer of round?.reviewers || []) {
-        if (reviewer?.id) recipientIds.add(reviewer.id);
-      }
-    }
-    if (mentorId) recipientIds.delete(mentorId);
-    if (recipientIds.size === 0) return;
-
-    const mentorName = reviewerDisplayName(opportunity.mentor);
-    const title = opportunity.title || "an opportunity";
-    const content = {
-      title: "Appointment requested",
-      message: `${mentorName} submitted "${title}" and requested an appointment`,
-      linkTitle: "Review",
-    };
-
-    for (const userId of recipientIds) {
-      try {
-        await context.sudo().db.Update.createOne({
-          data: {
-            user: { connect: { id: userId } },
-            updateArea: "CONNECT",
-            link: appointmentReviewLink(userId, rounds),
-            content,
-          },
-        });
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error(
-          `Failed to create appointment-request Update for user ${userId}:`,
-          e
-        );
-      }
-    }
-  } catch (e) {
-    // eslint-disable-next-line no-console
-    console.error("notifyAppointmentRequestUpdates failed:", e);
   }
 }
 
 export const Opportunity = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
-    },
+    // Anyone may read; changes need a signed-in user.
+    operation: signedInWrites,
   },
   fields: {
     title: text({ validation: { isRequired: true } }),
@@ -172,13 +100,31 @@ export const Opportunity = list({
 
     mentor: relationship({
       ref: "Profile.opportunitiesCreated",
+      ui: {
+        description:
+          "Legacy (pre–sponsor/mentor split). Existing production data lives here. Do not use for new opportunities — use Sponsors and Mentors.",
+        createView: { fieldMode: "hidden" },
+        itemView: { fieldMode: "read" },
+      },
+    }),
+
+    sponsors: relationship({
+      ref: "Profile.opportunitiesSponsored",
+      many: true,
+      ui: {
+        description:
+          "Primary sponsors for this opportunity. The creator is auto-added on create via the app.",
+      },
       hooks: {
         async resolveInput({ context, operation, resolvedData, fieldKey }) {
           const current = resolvedData[fieldKey];
           if (operation === "create") {
-            if (current?.connect?.id) return current;
+            const hasConnect =
+              (Array.isArray(current?.connect) && current.connect.length > 0) ||
+              current?.connect?.id;
+            if (hasConnect) return current;
             if (context.session?.itemId) {
-              return { connect: { id: context.session.itemId } };
+              return { connect: [{ id: context.session.itemId }] };
             }
           }
           return current;
@@ -186,9 +132,18 @@ export const Opportunity = list({
       },
     }),
 
+    mentors: relationship({
+      ref: "Profile.opportunitiesMentoring",
+      many: true,
+      ui: {
+        description:
+          "Assigned mentors. Empty means Mentor TBD for new opportunities (unless legacy mentor is set).",
+      },
+    }),
+
     // Sponsoring Organization. One-to-many — each Opportunity has at most one
     // org; an Org has many Opportunities. Auto-attached during opportunity
-    // creation if the mentor belongs to exactly one org.
+    // creation if the sponsor belongs to exactly one org.
     organization: relationship({
       ref: "Organization.opportunities",
     }),
@@ -242,6 +197,18 @@ export const Opportunity = list({
     // rounds keeps separate audit trails.
     reviewNotes: relationship({
       ref: "OpportunityReviewNote.opportunity",
+      many: true,
+    }),
+
+    // Student preview visit sessions (see Log OPPORTUNITY_PREVIEW_VISIT).
+    logs: relationship({
+      ref: "Log.opportunity",
+      many: true,
+    }),
+
+    // Class FAQs (Talk rooms scoped opportunity × class).
+    talks: relationship({
+      ref: "Talk.opportunities",
       many: true,
     }),
 
@@ -350,7 +317,7 @@ export const Opportunity = list({
     proposalData: json(),
 
     // Legacy CUSP fields (kept for existing records; no longer in the editor form)
-    sponsorIsMentor: checkbox({ defaultValue: true }),
+    sponsorIsMentor: checkbox({ defaultValue: false }),
     mentorNotes: text({ ui: { displayMode: "textarea" } }),
     researchQuestion: text({ ui: { displayMode: "textarea" } }),
     dataRequirements: text({ ui: { displayMode: "textarea" } }),
@@ -403,7 +370,40 @@ export const Opportunity = list({
     }),
   },
   hooks: {
-    async resolveInput({ operation, inputData, resolvedData, item }) {
+    async beforeOperation({ operation, item, context, inputData }) {
+      if (operation !== "update" || !item?.id || !inputData) return;
+
+      const sessionId = context.session?.itemId;
+      if (sessionId) {
+        const profile = await context.sudo().query.Profile.findOne({
+          where: { id: String(sessionId) },
+          query: "permissions { name }",
+        });
+        const isAdmin = (profile?.permissions || []).some(
+          (p: { name?: string }) => p?.name === "ADMIN"
+        );
+        if (isAdmin) return;
+      }
+
+      const opp = await context.sudo().query.Opportunity.findOne({
+        where: { id: String(item.id) },
+        query: "id status rounds { status }",
+      });
+      if (!isSponsorOpportunityLockedByRound(opp)) return;
+
+      const keys = Object.keys(inputData).filter(
+        (key) => inputData[key] !== undefined
+      );
+      const disallowed = keys.filter(
+        (key) => !SPONSOR_LOCK_ALLOWED_UPDATE_KEYS.has(key)
+      );
+      if (disallowed.length > 0) {
+        throw new Error(
+          "This opportunity cannot be edited while its matching round is active. Copy it to make changes, or unsubmit to withdraw it."
+        );
+      }
+    },
+    async resolveInput({ operation, inputData, resolvedData, item, context }) {
       // List hooks run after field hooks — must spread resolvedData so auto-set
       // fields (e.g. mentor from session) are not wiped by raw GraphQL input.
       const data = { ...resolvedData };
@@ -412,6 +412,13 @@ export const Opportunity = list({
       // (jsonFieldTypePolyfilledForSQLite on dev SQLite). Do not JSON.stringify
       // here — on PostgreSQL that stores a string scalar in a Json column and
       // breaks GraphQL list resolution ("Expected Iterable") on read.
+
+      // First acknowledgment stamp (form checkbox → column). Keep existing
+      // time on later saves / uncheck; only set when flipping to true with
+      // no prior stamp (create or update).
+      if (data.guidelinesAcknowledged === true && !item?.guidelinesAcknowledgedAt) {
+        data.guidelinesAcknowledgedAt = new Date().toISOString();
+      }
 
       if (operation !== "update" || !data.status) {
         return data;
@@ -434,10 +441,31 @@ export const Opportunity = list({
       ) {
         data.acceptedAt = new Date().toISOString();
       }
-      if (nextStatus === "returned" && prevStatus !== "returned") {
+      if (
+        (nextStatus === "returned" && prevStatus !== "returned") ||
+        (nextStatus === "draft" && prevStatus !== "draft")
+      ) {
         data.preSelectedAt = null;
         data.acceptedAt = null;
       }
+
+      // Sponsor "Turn back to draft" (and any other path to draft): leave the
+      // class network, but drop matching-round membership so students no longer
+      // see it. Teachers can re-add from Available after resubmit.
+      if (nextStatus === "draft" && prevStatus !== "draft") {
+        data.rounds = { set: [] };
+      }
+
+      // When sponsorIsMentor toggles, sync the editing sponsor in/out of mentors.
+      if (data.sponsorIsMentor !== undefined && context.session?.itemId) {
+        const profileId = String(context.session.itemId);
+        if (data.sponsorIsMentor === true) {
+          data.mentors = { connect: [{ id: profileId }] };
+        } else {
+          data.mentors = { disconnect: [{ id: profileId }] };
+        }
+      }
+
       return data;
     },
     // Email reviewers when an opportunity transitions to "pending_review"
@@ -453,8 +481,17 @@ export const Opportunity = list({
         const becameReturned =
           item.status === "returned" &&
           originalItem?.status !== "returned";
+        const appointmentTurnedOff =
+          !Boolean(item.requestsAppointment) &&
+          Boolean(originalItem?.requestsAppointment);
 
-        if (!becamePending && !becameReturned) return;
+        if (appointmentTurnedOff) {
+          await archiveAppointmentRequestUpdates(context, String(item.id));
+        }
+
+        if (!becamePending && !becameReturned) {
+          return;
+        }
 
         const fresh = await context.sudo().query.Opportunity.findOne({
           where: { id: String(item.id) },
@@ -462,7 +499,10 @@ export const Opportunity = list({
             id
             title
             requestsAppointment
+            sponsorIsMentor
             mentor { id email firstName lastName username }
+            sponsors { id email firstName lastName username }
+            mentors { id email firstName lastName username }
             classNetworks { id publicId }
             rounds {
               id
@@ -474,13 +514,19 @@ export const Opportunity = list({
         if (!fresh) return;
 
         const actorId = context.session?.itemId;
-        const mentorId = fresh.mentor?.id;
-        const mentorName = reviewerDisplayName(fresh.mentor);
+        const primarySponsor = getPrimarySponsor(fresh);
+        const sponsorName = stakeholderDisplayName(primarySponsor);
+        const stakeholderIds = getOpportunityStakeholderIds(fresh);
 
-        if (becameReturned && mentorId && mentorId !== actorId) {
-          // Prefer the round from the most recent review note (created just
-          // before status change in ReturnOpportunityModal). Fall back to a
-          // single linked round when unambiguous.
+        if (becameReturned) {
+          const recipients = getNotificationRecipients(fresh).filter(
+            (p) => p?.id && String(p.id) !== String(actorId || "")
+          );
+          if (!recipients.length) return;
+
+          // Prefer the round from the most recent review note. Teachers now
+          // write the return message after status change, so this may miss
+          // until a note exists. Fall back to a single linked round.
           let roundId: string | null = null;
           try {
             const recentNotes = await context
@@ -500,65 +546,73 @@ export const Opportunity = list({
           }
           const linkParams = new URLSearchParams({ op: String(fresh.id) });
           if (roundId) linkParams.set("round", roundId);
-          const relativeLink = `/dashboard/connect/opportunities?${linkParams.toString()}`;
+          const relativeLink = `/dashboard/sponsor-connect/opportunities?${linkParams.toString()}`;
           const absoluteLink = `${frontendUrl()}${relativeLink}`;
 
-          try {
-            await context.sudo().db.Update.createOne({
-              data: {
-                user: { connect: { id: mentorId } },
-                updateArea: "CONNECT",
-                link: relativeLink,
-                content: {
-                  title: "Opportunity returned with comments",
-                  message: `A teacher returned "${fresh.title || "your opportunity"}" with comments. Review the notes and resubmit for review.`,
-                  linkTitle: "Review & resubmit",
-                },
-              },
-            });
-          } catch (e) {
-            // eslint-disable-next-line no-console
-            console.error(
-              `Failed to create mentor return Update for user ${mentorId}:`,
-              e
-            );
-          }
-
-          if (fresh.mentor?.email) {
+          for (const recipient of recipients) {
+            const recipientId = String(recipient.id);
             try {
-              await sendNotificationEmail(
-                fresh.mentor.email,
-                `Your Capstone proposal was returned: "${fresh.title}"`,
-                `Hi ${mentorName},\n\n` +
-                  `A teacher has returned your Capstone proposal "${fresh.title}" for revision. ` +
-                  `Open the link below to read their notes, make changes, and resubmit for review.`,
-                absoluteLink
-              );
+              await context.sudo().db.Update.createOne({
+                data: {
+                  user: { connect: { id: recipientId } },
+                  updateArea: "CONNECT",
+                  link: relativeLink,
+                  content: {
+                    title: "Opportunity returned with comments",
+                    message: `A teacher returned "${fresh.title || "your opportunity"}" with comments. Review the notes and resubmit for review.`,
+                    linkTitle: "Review & resubmit",
+                  },
+                },
+              });
             } catch (e) {
               // eslint-disable-next-line no-console
               console.error(
-                `Mentor return notification failed for ${fresh.mentor.email}:`,
+                `Failed to create return Update for user ${recipientId}:`,
                 e
               );
+            }
+
+            if (recipient.email) {
+              try {
+                await sendNotificationEmail(
+                  recipient.email,
+                  `Your Capstone proposal was returned: "${fresh.title}"`,
+                  `Hi ${stakeholderDisplayName(recipient)},\n\n` +
+                    `A teacher has returned your Capstone proposal "${fresh.title}" for revision. ` +
+                    `Open the link below to read their notes, make changes, and resubmit for review.`,
+                  absoluteLink
+                );
+              } catch (e) {
+                // eslint-disable-next-line no-console
+                console.error(
+                  `Return notification failed for ${recipient.email}:`,
+                  e
+                );
+              }
             }
           }
           return;
         }
 
-        if (!becamePending) return;
+        const shouldRingAppointmentDoorbell =
+          Boolean(fresh.requestsAppointment) && becamePending;
 
-        // Appointment-request Updates only on first submit into pending_review,
-        // not when resubmitting from returned.
-        if (originalItem?.status !== "returned") {
+        if (shouldRingAppointmentDoorbell) {
           await notifyAppointmentRequestUpdates(context, fresh);
         }
+
+        if (becamePending && Boolean(fresh.requestsAppointment)) {
+          await seedAppointmentRequestNotes(context, fresh);
+        }
+
+        if (!becamePending) return;
 
         const seen = new Set<string>();
 
         for (const round of fresh.rounds || []) {
           for (const reviewer of round.reviewers || []) {
             if (!reviewer?.email) continue;
-            if (reviewer.id === mentorId) continue; // skip self-spam
+            if (stakeholderIds.includes(String(reviewer.id))) continue;
             if (seen.has(reviewer.id)) continue;
             seen.add(reviewer.id);
 
@@ -568,7 +622,7 @@ export const Opportunity = list({
                 reviewer.email,
                 `New opportunity to review: "${fresh.title}"`,
                 `Hi ${reviewerDisplayName(reviewer)},\n\n` +
-                  `${mentorName} just submitted "${fresh.title}" for review in the round "${round.title}". ` +
+                  `${sponsorName} just submitted "${fresh.title}" for review in the round "${round.title}". ` +
                   `Open the link below to read the proposal, leave notes, and change its status.`,
                 link
               );

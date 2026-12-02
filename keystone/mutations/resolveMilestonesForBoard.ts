@@ -1,9 +1,19 @@
 // Returns merged global + template-scoped milestones for a proposal board.
 import slugify from "slugify";
+import {
+  canMutateClassTemplateBoard,
+  isClassTemplateBoardAccess,
+  CLASS_TEMPLATE_BOARD_ACCESS_QUERY,
+} from "../access";
 
 function getTemplateBoardId(board: any): string | null {
   if (!board) return null;
   if (board.templateForClasses?.length || board.templatesForClass?.length) {
+    return board.id;
+  }
+  // Independent copies (copyProposalBoard) own their template milestones, so
+  // they resolve from themselves rather than from the board they came from.
+  if (board.templateMilestones?.length) {
     return board.id;
   }
   return board.clonedFrom?.id || null;
@@ -39,9 +49,13 @@ async function resolveMilestonesForBoard(
   { boardId }: { boardId: string },
   context: any
 ) {
-  const board = await context.query.ProposalBoard.findOne({
+  // Sudo: whether the board is a class template depends on its class links,
+  // which a viewer outside the class cannot read; as the caller, the board
+  // would resolve milestones from clonedFrom instead of its own template.
+  const board = await context.sudo().query.ProposalBoard.findOne({
     where: { id: boardId },
-    query: "id clonedFrom { id } templateForClasses { id } templatesForClass { id }",
+    query:
+      "id clonedFrom { id } templateForClasses { id } templatesForClass { id } templateMilestones(take: 1) { id }",
   });
   if (!board) return [];
 
@@ -77,7 +91,12 @@ async function resolveMilestonesForBoard(
 
 export default resolveMilestonesForBoard;
 
-export async function assertTemplateBoardTeacher(
+/**
+ * Gate for create/update/delete of template milestones and board-scoped review
+ * forms. Admins pass; everyone else must be class staff or a board collaborator
+ * on a non-platform class template board.
+ */
+export async function assertCanMutateClassTemplateBoard(
   context: any,
   templateBoardId: string
 ) {
@@ -95,21 +114,36 @@ export async function assertTemplateBoardTeacher(
   );
   if (isAdmin) return;
 
-  const board = await context.query.ProposalBoard.findOne({
+  // Sudo: only feeds the permission checks below (a board collaborator
+  // outside the linked class could not read the class links).
+  const board = await context.sudo().query.ProposalBoard.findOne({
     where: { id: templateBoardId },
-    query: "id templateForClasses { id creator { id } } templatesForClass { id creator { id } }",
+    query: CLASS_TEMPLATE_BOARD_ACCESS_QUERY,
   });
   if (!board) {
     throw new Error("Template board not found.");
   }
-
-  const isCreator = [
-    ...(board.templateForClasses || []),
-    ...(board.templatesForClass || []),
-  ].some((c: any) => c?.creator?.id === session.itemId);
-  if (!isCreator) {
-    throw new Error("Forbidden: you must be the class creator for this template.");
+  if (board.isTemplate) {
+    throw new Error(
+      "Forbidden: platform template boards cannot be edited this way."
+    );
   }
+  if (!isClassTemplateBoardAccess(board)) {
+    throw new Error("Forbidden: this board is not a class template.");
+  }
+  if (!canMutateClassTemplateBoard(session.itemId, board)) {
+    throw new Error(
+      "Forbidden: you must be the class creator, a class mentor, or a board collaborator for this template."
+    );
+  }
+}
+
+/** @deprecated Prefer assertCanMutateClassTemplateBoard */
+export async function assertTemplateBoardTeacher(
+  context: any,
+  templateBoardId: string
+) {
+  return assertCanMutateClassTemplateBoard(context, templateBoardId);
 }
 
 export function slugifyMilestoneKey(title: string, fallback: string) {

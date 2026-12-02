@@ -1,9 +1,11 @@
 import Link from "next/link";
 import useTranslation from "next-translate/useTranslation";
 
+import { NavbarItem, SectionNavbar } from "../../DesignSystem/Navbar";
 import DevelopProjectBank from "../../Projects/Bank/Develop";
 import DevelopStudyBank from "../../Studies/Bank/Develop";
 import DevelopTaskBank from "../../Tasks/Bank/Develop";
+import VisualsBank from "../../Visuals/Bank/Main";
 
 export default function Panels({ query, user }) {
   const { t } = useTranslation("builder");
@@ -13,6 +15,11 @@ export default function Panels({ query, user }) {
     (permission) => permission?.name
   );
 
+  // The visuals section is real now, but early — it stays behind ADMIN and
+  // TESTER until data sources land. Drop this gate to open it up.
+  const canSeeVisuals =
+    userPermissions.includes("ADMIN") || userPermissions.includes("TESTER");
+
   // choose default selector for user dependent on user permissions
   const selectorForUser = userPermissions.includes("SCIENTIST")
     ? selector || "studies"
@@ -20,67 +27,63 @@ export default function Panels({ query, user }) {
 
   return (
     <>
-      <div className="menu" id="myPanel">
-        <Link href="/dashboard/develop/projects">
-          <div
-            className={
-              selectorForUser === "projects"
-                ? "menuTitle selectedMenuTitle"
-                : "menuTitle"
-            }
-          >
-            <p>{t("myProjects")}</p>
-          </div>
-        </Link>
+      <SectionNavbar
+        variant="underline"
+        showRule
+        gapless
+        id="myPanel"
+        aria-label={t("developSections", {}, { default: "Develop sections" })}
+      >
+        <NavbarItem
+          as={Link}
+          href="/dashboard/develop/projects"
+          selected={selectorForUser === "projects"}
+        >
+          {t("myProjects")}
+        </NavbarItem>
 
-        <Link href="/dashboard/develop/studies">
-          <div
-            className={
-              selectorForUser === "studies"
-                ? "menuTitle selectedMenuTitle"
-                : "menuTitle"
-            }
-          >
-            <p>{t("myStudies")}</p>
-          </div>
-        </Link>
+        <NavbarItem
+          as={Link}
+          href="/dashboard/develop/studies"
+          selected={selectorForUser === "studies"}
+        >
+          {t("myStudies")}
+        </NavbarItem>
 
-        <Link href="/dashboard/develop/tasks">
-          <div
-            className={
-              selectorForUser === "tasks"
-                ? "menuTitle selectedMenuTitle"
-                : "menuTitle"
-            }
-          >
-            <p>{t("myTasks")}</p>
-          </div>
-        </Link>
+        <NavbarItem
+          as={Link}
+          href="/dashboard/develop/tasks"
+          selected={selectorForUser === "tasks"}
+        >
+          {t("developTasks.tabTasks", {}, { default: "Tasks" })}
+        </NavbarItem>
 
-        <Link href="/dashboard/develop/surveys">
-          <div
-            className={
-              selectorForUser === "surveys"
-                ? "menuTitle selectedMenuTitle"
-                : "menuTitle"
-            }
-          >
-            <p>{t("mySurveys")}</p>
-          </div>
-        </Link>
+        <NavbarItem
+          as={Link}
+          href="/dashboard/develop/surveys"
+          selected={selectorForUser === "surveys"}
+        >
+          {t("developTasks.tabSurveys", {}, { default: "Surveys" })}
+        </NavbarItem>
 
-        <Link href="/dashboard/develop/blocks">
-          <div
-            className={
-              selectorForUser === "blocks"
-                ? "menuTitle selectedMenuTitle"
-                : "menuTitle"
-            }
+        <NavbarItem
+          as={Link}
+          href="/dashboard/develop/blocks"
+          selected={selectorForUser === "blocks"}
+        >
+          {t("developTasks.tabBlocks", {}, { default: "Blocks" })}
+        </NavbarItem>
+
+        {canSeeVisuals && (
+          <NavbarItem
+            as={Link}
+            href="/dashboard/develop/visuals"
+            selected={selectorForUser === "visuals"}
           >
-            <p>{t("myBlocks")}</p>
-          </div>
-        </Link>
-      </div>
+            {t("myVisuals", {}, { default: "Visuals" })}
+          </NavbarItem>
+        )}
+      </SectionNavbar>
 
       {selectorForUser == "projects" && <DevelopProjectBank user={user} />}
 
@@ -96,6 +99,10 @@ export default function Panels({ query, user }) {
 
       {selectorForUser == "blocks" && (
         <DevelopTaskBank user={user} taskType="BLOCK" />
+      )}
+
+      {canSeeVisuals && selectorForUser == "visuals" && (
+        <VisualsBank user={user} />
       )}
     </>
   );

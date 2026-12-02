@@ -2,8 +2,18 @@
 import { useQuery } from "@apollo/client";
 import { useMemo } from "react";
 import useSWR from "swr";
+import useTranslation from "next-translate/useTranslation";
 
-import { STUDY_SUMMARY_RESULTS } from "../../../../Queries/SummaryResult";
+import { DATASOURCE_STUDY_ROWS } from "../../../../Queries/SummaryResult";
+import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
+import {
+  OVERRIDES_KEY,
+  applyDerivations,
+} from "../../../../../lib/dataJournalDerivations";
+import {
+  planStudyColumnNames,
+  repeatColumnName,
+} from "../../../../../lib/studyColumnNames";
 
 const fetcher = (url) => fetch(url).then((res) => res.json());
 
@@ -14,6 +24,8 @@ export function processRawData({
   modifiedData = [],
   modifiedVariables = [],
   modifiedSettings = {},
+  aggregateColumns = () => ({}),
+  dataSourceGroup = (taskLabel) => taskLabel,
 }) {
   const res = rawdata.map((result) => {
     const userID =
@@ -34,11 +46,20 @@ export function processRawData({
     const component = components
       .filter((c) => c?.testId === result?.testVersion)
       .map((c) => ({
+        name: c?.name,
         subtitle: c?.subtitle,
         condition: c?.conditionLabel,
       }))[0];
     const subtitle = component?.subtitle;
     const condition = component?.condition;
+
+    // the physiological aggregates collected while this participant was on
+    // this task (see lib/yqParticipantAggregates.js), joined by publicId
+    const aggregates = aggregateColumns({
+      publicId:
+        result?.type === "GUEST" ? result?.guest?.publicId : result?.user?.publicId,
+      testVersion: result?.testVersion,
+    });
 
     return {
       general: {
@@ -51,11 +72,43 @@ export function processRawData({
         task: result.task.title,
         testVersion: result.testVersion,
         subtitle,
+        group: dataSourceGroup(subtitle || component?.name),
+        dataSourceFields: Object.keys(aggregates),
       },
       data: {
         ...result.data,
+        ...aggregates,
       },
     };
+  });
+
+  // A saved row only brings back what the study cannot: the columns students
+  // added and the cells they typed into. Study columns always come fresh, so
+  // a participant's later results are not hidden behind an older save.
+  const userFields = new Set(
+    (modifiedVariables || [])
+      .filter((v) => v?.type === "user" && v?.field != null)
+      .map((v) => v.field),
+  );
+  userFields.add(OVERRIDES_KEY);
+  const savedUserValues = (savedRow) => {
+    const out = {};
+    if (!savedRow) return out;
+    for (const key of Object.keys(savedRow)) {
+      if (userFields.has(key)) out[key] = savedRow[key];
+    }
+    return out;
+  };
+
+  // Column names are decided once for the whole study (lib/studyColumnNames.js),
+  // so a column means the same task on every participant's row.
+  const columnName = planStudyColumnNames({
+    rows: res.map((row) => ({
+      testVersion: row?.task?.testVersion,
+      fields: Object.keys(row?.data || {}),
+    })),
+    components,
+    reserved: ["participant", "isMine", ...Object.keys(res[0]?.general || {})],
   });
 
   const allParticipants = res.map((row) => row?.general?.participant);
@@ -69,6 +122,9 @@ export function processRawData({
     const participantData = res.filter(
       (row) => row?.general?.participant === participant
     );
+    // task + field pairs already filled for this participant: a repeated run
+    // of the same task goes to "<field>_<subtitle>", as before
+    const filled = new Set();
 
     participantData.map((row) => {
       generalKeys = Object.keys(row?.general).map((k) => ({
@@ -84,12 +140,20 @@ export function processRawData({
         testVersion: row?.task?.testVersion,
         subtitle: row?.task?.subtitle,
         type: "task",
+        // aggregates are grouped under their task in the variable pickers
+        group: row?.task?.dataSourceFields?.includes(k)
+          ? row?.task?.group
+          : undefined,
       }));
       resultKeys.forEach((key) => {
-        let keyExtended = { ...key };
-        if (data[key?.field]) {
-          keyExtended.field = key?.field + "_" + key?.subtitle;
-        }
+        const slot = `${key?.testVersion}\u0000${key?.field}`;
+        const keyExtended = {
+          ...key,
+          field: filled.has(slot)
+            ? repeatColumnName(key?.field, key?.subtitle)
+            : columnName(key?.testVersion, key?.field),
+        };
+        filled.add(slot);
         data[keyExtended?.field] = row?.data[key?.field];
         if (
           !variableNames
@@ -103,8 +167,8 @@ export function processRawData({
 
     let modifiedParticipantData = {};
     if (modifiedData?.length) {
-      modifiedParticipantData = modifiedData.find(
-        (row) => row?.participant === participant
+      modifiedParticipantData = savedUserValues(
+        modifiedData.find((row) => row?.participant === participant)
       );
     }
 
@@ -125,7 +189,9 @@ export function processRawData({
         const modifiedVariable = modifiedVariables.find(
           (v) => v?.field === variable?.field
         );
-        return modifiedVariable;
+        return variable?.group
+          ? { ...modifiedVariable, group: variable.group }
+          : modifiedVariable;
       } else {
         return {
           field: variable?.field,
@@ -133,6 +199,7 @@ export function processRawData({
           testId: variable?.testVersion,
           subtitle: variable?.subtitle,
           type: variable?.type,
+          group: variable?.group,
           editable: false,
         };
       }
@@ -150,13 +217,19 @@ export function processRawData({
       testId: variable?.testVersion,
       subtitle: variable?.subtitle,
       type: variable?.type,
+      group: variable?.group,
       editable: false,
     }));
   }
 
   const settings = modifiedSettings || {};
 
-  return { data: dataByParticipant, variables, settings };
+  // added columns follow their recipe, new participants included
+  return {
+    data: applyDerivations(dataByParticipant, variables),
+    variables,
+    settings,
+  };
 }
 
 function parseFilePayload(raw, { isModifiedSlice }) {
@@ -170,20 +243,23 @@ function parseFilePayload(raw, { isModifiedSlice }) {
 }
 
 export default function useDatasourceData({ datasource, user }) {
+  const { t } = useTranslation("builder");
   const username = user?.publicReadableId || user?.publicId || user?.id;
   const { dataOrigin, study, content, settings: dsSettings, title, id } =
     datasource || {};
 
   const isStudyLike = dataOrigin === "STUDY" || dataOrigin === "TEMPLATE";
-  const studyIdToUse = isStudyLike ? study?.id : null;
+  const loadsStudyRows = isStudyLike && Boolean(study?.id) && Boolean(id);
 
+  // Study rows come through the dataset, so anyone who may read it (a class it
+  // was shared with, public) gets them, not only the study's researchers.
   const {
     data: studyData,
     loading: studyLoading,
     error: studyError,
-  } = useQuery(STUDY_SUMMARY_RESULTS, {
-    variables: { studyId: studyIdToUse },
-    skip: !studyIdToUse,
+  } = useQuery(DATASOURCE_STUDY_ROWS, {
+    variables: { datasourceId: id },
+    skip: !loadsStudyRows,
   });
 
   const modAddr =
@@ -193,7 +269,7 @@ export default function useDatasourceData({ datasource, user }) {
     modAddr?.month != null &&
     modAddr?.day != null &&
     modAddr?.token
-      ? `/api/data/${modAddr.year}/${modAddr.month}/${modAddr.day}/${modAddr.token}?type=modified`
+      ? `/api/data/${modAddr.year}/${modAddr.month}/${modAddr.day}/${modAddr.token}?type=modified&datasource=${datasource?.id}`
       : null;
 
   const { data: modifiedStudyFileRaw, error: modifiedStudyFileErr } = useSWR(
@@ -201,11 +277,24 @@ export default function useDatasourceData({ datasource, user }) {
     fetcher
   );
 
-  const isUploadLike = dataOrigin === "UPLOADED" || dataOrigin === "SIMULATED";
-  const uploadedAddr = isUploadLike ? content?.uploaded?.address : null;
+  const isInlineSimulated =
+    dataOrigin === "SIMULATED" &&
+    Boolean(content?.simulated) &&
+    !content?.isModified;
+  const isUploadLike =
+    !isInlineSimulated &&
+    (dataOrigin === "UPLOADED" || dataOrigin === "SIMULATED");
+  // An edited file lives at modified.address. Saving in place the first time
+  // writes next to the upload, so for most datasets both match; a copy has
+  // its own address, which reading uploaded.address used to miss.
+  const uploadedAddr = isUploadLike
+    ? (content?.isModified && content?.modified?.address?.token
+        ? content.modified.address
+        : content?.uploaded?.address)
+    : null;
   const uploadType = content?.isModified
     ? "modified"
-    : content?.dataOrigin === "SIMULATED"
+    : dataOrigin === "SIMULATED"
       ? "simulated"
       : "upload";
   const uploadedUrl =
@@ -213,7 +302,7 @@ export default function useDatasourceData({ datasource, user }) {
     uploadedAddr?.month != null &&
     uploadedAddr?.day != null &&
     uploadedAddr?.token
-      ? `/api/data/${uploadedAddr.year}/${uploadedAddr.month}/${uploadedAddr.day}/${uploadedAddr.token}?type=${uploadType}`
+      ? `/api/data/${uploadedAddr.year}/${uploadedAddr.month}/${uploadedAddr.day}/${uploadedAddr.token}?type=${uploadType}&datasource=${datasource?.id}`
       : null;
 
   const { data: uploadedFileRaw, error: uploadedFileErr } = useSWR(
@@ -222,6 +311,20 @@ export default function useDatasourceData({ datasource, user }) {
   );
 
   return useMemo(() => {
+    if (isInlineSimulated) {
+      const simulated = content.simulated;
+      const data = simulated?.data || [];
+      return {
+        data,
+        variables: simulated?.metadata?.variables || [],
+        settings: simulated?.metadata?.settings || dsSettings || {},
+        components: simulated?.components || [],
+        loading: false,
+        error: null,
+        emptyReason: data.length ? null : "empty",
+      };
+    }
+
     if (isStudyLike) {
       if (studyLoading || studyError || !studyData) {
         return {
@@ -257,20 +360,19 @@ export default function useDatasourceData({ datasource, user }) {
         }
       }
 
-      const studyObj = studyData?.study || {};
-      const includedDatasets =
-        studyObj?.datasets?.filter((d) => d?.isIncluded).map((d) => d?.token) ||
-        [];
-      const summaryResults =
-        studyObj?.summaryResults?.filter((s) =>
-          includedDatasets.includes(s?.metadataId)
-        ) || [];
+      // already limited to included runs on the server
+      const studyObj = studyData?.datasourceStudyRows || {};
+      const summaryResults = studyObj?.summaryResults || [];
+      const emptyReason = studyObj?.includedCount ? null : "noneIncluded";
 
       const components = [];
       const findComponents = ({ flow, conditionLabel }) => {
         flow?.forEach((stage) => {
           if (stage?.type === "my-node") {
             components.push({
+              // the flow node id, which is what the data source recorder keys
+              // its per-step aggregate windows on
+              id: stage?.id,
               testId: stage?.testId,
               name: stage?.name,
               subtitle: stage?.subtitle,
@@ -312,9 +414,29 @@ export default function useDatasourceData({ datasource, user }) {
         modifiedData,
         modifiedVariables,
         modifiedSettings,
+        aggregateColumns: buildAggregateColumns({
+          records: studyObj?.dataSourceRecords || [],
+          components,
+        }),
+        dataSourceGroup: (taskLabel) =>
+          t(
+            "dataJournal.dataSourceGroup",
+            { task: taskLabel },
+            { default: "{{task}} · Data sources" },
+          ),
       });
 
-      return { data, variables, settings, components, loading: false, error: null };
+      return {
+        data,
+        variables,
+        settings,
+        components,
+        loading: false,
+        error: null,
+        emptyReason: data?.length ? null : emptyReason || "empty",
+        // Totals behind the dataset view's banner (datasourceStudyRows counts).
+        inclusionCounts: studyObj?.counts || null,
+      };
     }
 
     if (isUploadLike) {
@@ -376,20 +498,27 @@ export default function useDatasourceData({ datasource, user }) {
           error: e,
         };
       }
-      const data = result?.data || [];
       const rawVariables = result?.metadata?.variables || [];
       const variables = rawVariables.map((v) =>
         v?.type === "general" ? { ...v, editable: true } : v,
       );
+      const data = applyDerivations(result?.data || [], variables);
       const settings = result?.metadata?.settings || dsSettings || {};
+      // A saved simulated dataset still has the tasks it was simulated from:
+      // the variable list groups its task columns by them.
+      const components =
+        dataOrigin === "SIMULATED" && Array.isArray(content?.simulated?.components)
+          ? content.simulated.components
+          : [];
 
       return {
         data,
         variables,
         settings,
-        components: [],
+        components,
         loading: false,
         error: null,
+        emptyReason: data?.length ? null : "empty",
       };
     }
 
@@ -402,6 +531,7 @@ export default function useDatasourceData({ datasource, user }) {
       error: null,
     };
   }, [
+    isInlineSimulated,
     isStudyLike,
     isUploadLike,
     studyData,
@@ -416,5 +546,6 @@ export default function useDatasourceData({ datasource, user }) {
     uploadedUrl,
     uploadedFileRaw,
     uploadedFileErr,
+    t,
   ]);
 }

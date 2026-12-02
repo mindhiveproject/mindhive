@@ -1,5 +1,5 @@
 import { useQuery } from "@apollo/client";
-import InfoTooltip from "../../../../../../DesignSystem/InfoTooltip";
+import Tooltip from "../../../../../../DesignSystem/Tooltip";
 import StatusChip from "../../PDF/Preview/StatusChip";
 import useTranslation from "next-translate/useTranslation";
 
@@ -10,11 +10,8 @@ export default function Navigation({
   query,
   tab,
   user,
-  saveBtnFunction,
-  toggleSidebar,
-  hasContentChanged,
-  cardId,
-  onUpdateCard,
+  onBack,
+  saveIndicator,
   inputs,
   handleSettingsChange,
 }) {
@@ -32,28 +29,25 @@ export default function Navigation({
         <div className="icon">
           <div
             className="selector"
-            onClick={async () => {
-              await saveBtnFunction({ shoudBeSaved: false });
-            }}
+            onClick={onBack}
           >
             <img src="/assets/icons/back.svg" alt={t("cardNavigation.back", "back")} />
           </div>
         </div>
       </div>
-      <InfoTooltip
+      <Tooltip
         content={study?.title || t("header.myProjectBoard", "My Project Board")}
+        side="bottom"
         delayMs={650}
-        wrapperStyle={{ width: "100%", minWidth: 0 }}
-        tooltipStyle={{
-          width: "400px",
-          background: "#F7F9F8",
-        }}
+        maxWidth={400}
       >
         <div className="middle">
           <span className="studyTitle">{study?.title}</span>
         </div>
-      </InfoTooltip>
+      </Tooltip>
       <div className="right">
+        {/* Always rendered so the status chip keeps the grid's last column. */}
+        <span style={{ justifySelf: "end" }}>{saveIndicator}</span>
         <StatusChip
           value={inputs?.settings?.status}
           onStatusChange={(newValue) => handleSettingsChange("status", newValue)}
@@ -64,16 +58,6 @@ export default function Navigation({
           onSettingsChange={handleSettingsChange}
         /> */}
 
-        {cardId && (
-          <button
-            onClick={async () => {
-              await saveBtnFunction({ shoudBeSaved: true });
-            }}
-            className={`saveButton ${hasContentChanged ? "on" : "off"}`}
-          >
-            {t("cardNavigation.save", "Save")}
-          </button>
-        )}
       </div>
     </div>
   );

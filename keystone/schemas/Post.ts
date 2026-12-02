@@ -10,14 +10,24 @@ import {
   json,
 } from "@keystone-6/core/fields";
 
+import {
+  signedInWrites,
+  postQueryFilter,
+  postOwnerFilter,
+  postCreateRule,
+} from "../access";
+
 export const Post = list({
   access: {
-    operation: {
-      query: () => true,
-      create: () => true,
-      update: () => true,
-      delete: () => true,
+    // Author/journal owner reads and writes; their class staff may read.
+    operation: signedInWrites,
+    filter: {
+      query: postQueryFilter,
+      update: postOwnerFilter,
+      delete: postOwnerFilter,
     },
+    // Posts go only into the caller's own journal (staff read-only).
+    item: { create: postCreateRule },
   },
   fields: {
     title: text(),

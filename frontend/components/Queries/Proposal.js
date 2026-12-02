@@ -106,12 +106,23 @@ export const OVERVIEW_PROPOSAL_BOARD_QUERY = gql`
           id
           username
         }
+        teachingTeam {
+          id
+        }
         mentors {
           id
           username
         }
       }
       templateForClasses {
+        id
+        code
+      }
+      # Also select templatesForClass so isClassTemplateBoard() picks up
+      # 2nd-and-later class-template copies (copyProposalBoard connects only
+      # this new relation; templateForClasses is set solely for the first
+      # template in a class). See frontend/components/Utils/proposalBoard.js.
+      templatesForClass {
         id
         code
       }
@@ -146,15 +157,18 @@ export const GET_TEMPLATE_BOARD_SECTIONS_CARDS = gql`
           publicId
           position
           type
+          milestone {
+            id
+          }
         }
       }
     }
   }
 `;
 
-// get the full content of a proposal
-export const PROPOSAL_QUERY = gql`
-  query PROPOSAL_QUERY($id: ID!) {
+// Board selection shared by PROPOSAL_QUERY and PROPOSAL_BOARD_VIEW_QUERY.
+// `cardTextFields` is the cards' HTML, which only the full query loads.
+const proposalBoardSelection = (cardTextFields) => `
     proposalBoard(where: { id: $id }) {
       id
       title
@@ -184,6 +198,9 @@ export const PROPOSAL_QUERY = gql`
         creator {
           id
         }
+        teachingTeam {
+          id
+        }
         mentors {
           id
         }
@@ -208,11 +225,22 @@ export const PROPOSAL_QUERY = gql`
         code
       }
       author {
+        id
         username
       }
       collaborators {
         id
         username
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
       }
       study {
         id
@@ -223,10 +251,30 @@ export const PROPOSAL_QUERY = gql`
         author {
           id
           username
+          image {
+            id
+            keystoneImage {
+              id
+              url
+            }
+            image {
+              publicUrlTransformed
+            }
+          }
         }
         collaborators {
           id
           username
+          image {
+            id
+            keystoneImage {
+              id
+              url
+            }
+            image {
+              publicUrlTransformed
+            }
+          }
         }
         classes {
           id
@@ -249,6 +297,7 @@ export const PROPOSAL_QUERY = gql`
           milestone {
             id
             key
+            scope
             actionCardType
             reviewStage
             statusTarget
@@ -260,13 +309,18 @@ export const PROPOSAL_QUERY = gql`
             formDefinition {
               id
               key
+              scope
             }
           }
-          content
-          revisedContent
-          comment
-          settings
+${cardTextFields}          settings
           position
+          tasks {
+            id
+            title
+            slug
+            i18nContent
+            taskType
+          }
           section {
             id
             title
@@ -275,6 +329,70 @@ export const PROPOSAL_QUERY = gql`
             id
             username
           }
+          lastTimeEdited
+          isEditedBy {
+            username
+            image {
+              id
+              keystoneImage {
+                id
+                url
+              }
+              image {
+                publicUrlTransformed
+              }
+            }
+          }
+        }
+      }
+    }
+`;
+
+// get the full content of a proposal
+export const PROPOSAL_QUERY = gql`
+  query PROPOSAL_QUERY($id: ID!) {
+    ${proposalBoardSelection(`
+          content
+          revisedContent
+          comment
+          previousEntries
+`)}
+  }
+`;
+
+// Same as PROPOSAL_QUERY without the cards' content/revisedContent/comment.
+// The board view polls this every 20s; the tiles don't show card text, and
+// shipping every card's HTML on each poll made large boards slow.
+export const PROPOSAL_BOARD_VIEW_QUERY = gql`
+  query PROPOSAL_BOARD_VIEW_QUERY($id: ID!) {
+    ${proposalBoardSelection("")}
+  }
+`;
+
+// Polled by the List View so cards nobody here is editing pick up other
+// people's changes. Same normalized cards as PROPOSAL_QUERY, text fields and
+// edit markers only; isEditedBy keeps PROPOSAL_QUERY's shape so the cached
+// card stays complete for it.
+export const PROPOSAL_LIST_VIEW_SYNC_QUERY = gql`
+  query PROPOSAL_LIST_VIEW_SYNC_QUERY($id: ID!) {
+    proposalBoard(where: { id: $id }) {
+      id
+      sections {
+        id
+        cards {
+          id
+          content
+          revisedContent
+          comment
+          settings
+          tasks {
+            id
+            title
+            slug
+            i18nContent
+            taskType
+          }
+          lastTimeEdited
           isEditedBy {
             username
             image {
@@ -303,6 +421,7 @@ export const GET_CARD_CONTENT = gql`
       milestone {
         id
         key
+        scope
         actionCardType
         reviewStage
         statusTarget
@@ -311,9 +430,12 @@ export const GET_CARD_CONTENT = gql`
         logEventName
         formDefinitionKeyPattern
         title
+        description
         formDefinition {
           id
           key
+          scope
+          status
         }
       }
       publicId
@@ -322,6 +444,7 @@ export const GET_CARD_CONTENT = gql`
       revisedContent
       content
       comment
+      previousEntries
       settings
       assignedTo {
         id
@@ -337,17 +460,39 @@ export const GET_CARD_CONTENT = gql`
         title
         content
         settings
+        isPublic
+        isCustom
+        classes {
+          id
+        }
+        parent {
+          id
+        }
+        author {
+          id
+        }
+        collaborators {
+          id
+        }
       }
       assignments {
         id
         title
         content
         public
+        author {
+          id
+        }
+        classes {
+          id
+        }
       }
       tasks {
         id
         title
         slug
+        i18nContent
+        taskType
       }
       studies {
         id
@@ -380,11 +525,23 @@ export const PROPOSAL_REVIEWS_QUERY = gql`
       milestoneStatus
       checklist
       settings
-      author {
+      creator {
+        id
         username
+        firstName
+        lastName
+      }
+      author {
+        id
+        username
+        firstName
+        lastName
       }
       collaborators {
+        id
         username
+        firstName
+        lastName
         publicReadableId
       }
       study {
@@ -395,6 +552,42 @@ export const PROPOSAL_REVIEWS_QUERY = gql`
       usedInClass {
         id
         settings
+        hiddenTasks {
+          id
+        }
+      }
+      clonedFrom {
+        id
+        title
+        sections(orderBy: [{ position: asc }]) {
+          id
+          title
+          position
+          cards(orderBy: [{ position: asc }]) {
+            id
+            type
+            title
+            position
+            milestone {
+              id
+              key
+              actionCardType
+              title
+              formDefinitionKeyPattern
+              formDefinition {
+                id
+                key
+              }
+              scope
+              statusTarget
+              isActive
+              position
+              legacyBoardStatusField
+              legacyOpenForCommentsField
+              showInFeedbackCenter
+            }
+          }
+        }
       }
       sections {
         id
@@ -415,6 +608,13 @@ export const PROPOSAL_REVIEWS_QUERY = gql`
             username
           }
           type
+          tasks {
+            id
+            title
+            slug
+            i18nContent
+            taskType
+          }
         }
       }
       reviews {
@@ -604,6 +804,29 @@ export const GET_MY_PROJECT_BOARDS = gql`
       createdAt
       study {
         id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
+      }
+      studyMain {
+        id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
       }
       templateForClasses {
         id
@@ -628,10 +851,22 @@ export const TEACHER_PROJECT_BOARDS = gql`
               { collaborators: { some: { id: { equals: $userId } } } }
               {
                 templateForClasses: {
-                  some: { creator: { id: { equals: $userId } } }
+                  some: {
+                    OR: [
+                      { creator: { id: { equals: $userId } } },
+                      { teachingTeam: { some: { id: { equals: $userId } } } },
+                    ],
+                  },
                 }
               }
-              { usedInClass: { creator: { id: { equals: $userId } } } }
+              {
+                usedInClass: {
+                  OR: [
+                    { creator: { id: { equals: $userId } } },
+                    { teachingTeam: { some: { id: { equals: $userId } } } },
+                  ],
+                }
+              }
             ]
           }
         ]
@@ -650,6 +885,29 @@ export const TEACHER_PROJECT_BOARDS = gql`
       createdAt
       study {
         id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
+      }
+      studyMain {
+        id
+        image {
+          id
+          keystoneImage {
+            id
+            url
+          }
+          image {
+            publicUrlTransformed
+          }
+        }
       }
       templateForClasses {
         id
@@ -661,7 +919,57 @@ export const TEACHER_PROJECT_BOARDS = gql`
   }
 `;
 
-// get class proposals
+const CLASS_TEMPLATE_BOARD_FIELDS = `
+  id
+  title
+  slug
+  description
+  isSubmitted
+  isTemplate
+  settings
+  creator {
+    id
+  }
+  author {
+    id
+    username
+  }
+  collaborators {
+    username
+  }
+  createdAt
+  updatedAt
+  sections(orderBy: [{ position: asc }]) {
+    id
+    title
+    position
+    cards(orderBy: [{ position: asc }]) {
+      id
+      type
+      title
+      position
+      milestone {
+        id
+        key
+        actionCardType
+        title
+        formDefinitionKeyPattern
+        formDefinition {
+          id
+          key
+        }
+        scope
+        statusTarget
+        isActive
+        position
+        legacyBoardStatusField
+        legacyOpenForCommentsField
+        showInFeedbackCenter
+      }
+    }
+  }
+`;
+
 export const CLASS_TEMPLATE_PROJECTS_QUERY = gql`
   query CLASS_TEMPLATE_PROJECTS_QUERY($classId: ID!) {
     proposalBoards(
@@ -672,47 +980,22 @@ export const CLASS_TEMPLATE_PROJECTS_QUERY = gql`
         ]
       }
     ) {
-      id
-      title
-      slug
-      description
-      isSubmitted
-      isTemplate
-      settings
-      creator {
-        id
+      ${CLASS_TEMPLATE_BOARD_FIELDS}
+    }
+  }
+`;
+
+export const CLASS_TEMPLATE_PROJECTS_FOR_CLASSES_QUERY = gql`
+  query CLASS_TEMPLATE_PROJECTS_FOR_CLASSES_QUERY($classIds: [ID!]!) {
+    proposalBoards(
+      where: {
+        OR: [
+          { templatesForClass: { some: { id: { in: $classIds } } } }
+          { templateForClasses: { some: { id: { in: $classIds } } } }
+        ]
       }
-      author {
-        id
-        username
-      }
-      collaborators {
-        username
-      }
-      createdAt
-      updatedAt
-      sections(orderBy: [{ position: asc }]) {
-        id
-        title
-        position
-        cards(orderBy: [{ position: asc }]) {
-          id
-          type
-          title
-          position
-          milestone {
-            id
-            key
-            actionCardType
-            title
-            formDefinitionKeyPattern
-            formDefinition {
-              id
-              key
-            }
-          }
-        }
-      }
+    ) {
+      ${CLASS_TEMPLATE_BOARD_FIELDS}
     }
   }
 `;
@@ -731,6 +1014,7 @@ export const CLASS_PROJECTS_QUERY = gql`
       slug
       description
       isSubmitted
+      isMain
       settings
       author {
         id
@@ -742,6 +1026,7 @@ export const CLASS_PROJECTS_QUERY = gql`
       }
       study {
         id
+        title
       }
       createdAt
       updatedAt
@@ -806,9 +1091,6 @@ export const GET_PROJECT_STUDY = gql`
         consent {
           id
         }
-        talks {
-          id
-        }
         diagram
         components
         flow
@@ -831,6 +1113,7 @@ export const GET_PROJECT_STUDY = gql`
         status
         currentVersion
         dataCollectionStatus
+        updatedAt
       }
     }
   }
@@ -873,10 +1156,16 @@ export const PROJECTS_QUERY = gql`
         stage
       }
       author {
+        id
         username
+        firstName
+        lastName
       }
       collaborators {
+        id
         username
+        firstName
+        lastName
       }
       usedInClass {
         id

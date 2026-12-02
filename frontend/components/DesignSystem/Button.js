@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-// Shared base: 40px height, 8px vertical padding, 24px horizontal, pill radius, Inter Semi Bold 14/20
+// Shared base: 40px height, 8px vertical padding, 24px horizontal, pill radius, MH-Type/label/base (Inter Medium 14/20)
 const BASE_STYLE = {
   display: "inline-flex",
   alignItems: "center",
@@ -17,10 +17,6 @@ const BASE_STYLE = {
   paddingLeft: "24px",
   paddingRight: "24px",
   borderRadius: "100px",
-  fontFamily: "Inter, sans-serif",
-  fontWeight: 600,
-  fontSize: "14px",
-  lineHeight: "20px",
   boxSizing: "border-box",
   border: "none",
   cursor: "pointer",
@@ -32,17 +28,96 @@ const WITH_LEADING_ICON = {
   paddingLeft: "16px",
 };
 
+// With trailing icon: right padding 16px, mirroring WITH_LEADING_ICON.
+const WITH_TRAILING_ICON = {
+  paddingRight: "16px",
+};
+
+// The colour families a button can be painted in. `primary` is the platform
+// default; `accent` is the hue the mockups give the Parameters area, so a
+// parameter's own actions read as one group set apart from the chrome round it.
+// Only filled, outline and text carry a brand colour and vary by tone — subtle
+// is a neutral surface and ignores it, and tonal keeps its calypso container
+// for every tone but tertiary, which brings its own (see `tonal` below).
+const TONES = {
+  primary: {
+    fill: "var(--MH-Theme-Primary-Dark, #336F8A)",
+    // Figma pressed — a mid calypso, softer than Primary Base so the drop from
+    // the hover tint doesn't read as harsh without a fill animation.
+    fillPressed: "#559BBB",
+    edge: "var(--MH-Theme-Primary-Dark, #336F8A)",
+    edgePressed: "var(--MH-Theme-Primary-Light, #DEF8FB)",
+    // Figma draws the text label at Primary Base (~2:1 on white); the DS keeps
+    // the accessible Primary Dark instead.
+    label: "var(--MH-Theme-Primary-Dark, #336F8A)",
+  },
+  accent: {
+    fill: "var(--MH-Theme-Additional-Accent-Base, #6F26CE)",
+    fillPressed: "var(--MH-Theme-Additional-Accent-Dark, #3F288F)",
+    edge: "var(--MH-Theme-Additional-Accent-Base, #6F26CE)",
+    edgePressed: "var(--MH-Theme-Additional-Accent-Light, #F5F2FF)",
+    label: "var(--MH-Theme-Additional-Accent-Base, #6F26CE)",
+    // An Accent Dark tint, like warning's below, so the text variant reads on
+    // the purple Accent Light of an information MessageCard.
+    textHover: "rgba(63, 40, 143, 0.08)",
+    textPressed: "rgba(63, 40, 143, 0.16)",
+  },
+  // The hue the data sources mockups give link/unlink and catalog actions, so
+  // that area reads as one group set apart from the platform's Primary chrome.
+  tertiary: {
+    fill: "var(--MH-Theme-Tertiary-Base, #55808C)",
+    fillPressed: "var(--MH-Theme-Tertiary-Dark, #0D3944)",
+    edge: "var(--MH-Theme-Tertiary-Base, #55808C)",
+    edgePressed: "var(--MH-Theme-Tertiary-Light, #F6F9F8)",
+    label: "var(--MH-Theme-Tertiary-Base, #55808C)",
+    // The data source block's secondary action ("Settings", "Edit Block"):
+    // Tertiary Medium behind a black label, so it reads on a Light-Green card
+    // where the calypso tonal would clash.
+    tonal: {
+      base: "var(--MH-Theme-Tertiary-Medium, #D3E0E3)",
+      label: "var(--MH-Theme-Neutrals-Black, #171717)",
+      hover: "#C2D3D7",
+      pressed: "var(--MH-Theme-Tertiary-Base, #55808C)",
+    },
+  },
+  // Muted grey, for a secondary action that sits beside a primary one and
+  // should read as quieter — e.g. "Disconnect" next to a connected device.
+  neutral: {
+    fill: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+    fillPressed: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
+    edge: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+    edgePressed: "var(--MH-Theme-Neutrals-Lighter, #F3F3F3)",
+    label: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+  },
+  // A destructive action. The text variant's hover and pressed are a Warning
+  // Dark tint instead of the shared grey, so it reads on the pink Warning
+  // Light of a MessageCard as well as on white.
+  warning: {
+    fill: "var(--MH-Theme-Warning-Base, #B9261A)",
+    fillPressed: "var(--MH-Theme-Warning-Dark, #8F1F14)",
+    edge: "var(--MH-Theme-Warning-Base, #B9261A)",
+    edgePressed: "var(--MH-Theme-Warning-Light, #EDCECD)",
+    label: "var(--MH-Theme-Warning-Dark, #8F1F14)",
+    textHover: "rgba(143, 31, 20, 0.08)",
+    textPressed: "rgba(143, 31, 20, 0.16)",
+  },
+};
+
 // --- Filled
 const FILLED_BASE = {
   ...BASE_STYLE,
-  background: "var(--MH-Theme-Primary-Dark, #336F8A)",
-  color: "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+  background: "var(--MH-Theme-Primary-Dark, #336f8a)",
+  color: "var(--MH-Theme-Neutrals-White, #ffffff)",
 };
-const FILLED_HOVER = { boxShadow: "var(--MH-Theme-Elevation-High, 2px 2px 12px rgba(0,0,0,0.15))" };
-const FILLED_PRESSED = { background: "var(--MH-Theme-Primary-Base, #69BBC4)" };
+// Figma hover: resting fill + a 20% Primary Light state layer, plus Elevation Medium.
+const FILLED_HOVER = {
+  background:
+    "linear-gradient(0deg, rgba(222, 248, 251, 0.2), rgba(222, 248, 251, 0.2)), var(--MH-Theme-Primary-Dark, #336f8a)",
+  boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0, 0, 0, 0.1))",
+};
 const FILLED_DISABLED = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   cursor: "default",
   boxShadow: "none",
 };
@@ -51,72 +126,128 @@ const FILLED_DISABLED = {
 const OUTLINE_BASE = {
   ...BASE_STYLE,
   background: "transparent",
-  color: "var(--MH-Theme-Primary-Dark, #336F8A)",
-  border: "1px solid var(--MH-Theme-Primary-Dark, #336F8A)",
+  color: "var(--MH-Theme-Primary-Dark, #336f8a)",
+  border: "1px solid var(--MH-Theme-Primary-Dark, #336f8a)",
 };
-const OUTLINE_HOVER = { background: "var(--MH-Theme-Neutrals-Lighter, #F3F3F3)" };
-const OUTLINE_PRESSED = { background: "var(--MH-Theme-Primary-Light, #DEF8FB)" };
+const OUTLINE_HOVER = { background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)" };
+const OUTLINE_PRESSED = { background: "var(--MH-Theme-Primary-Light, #def8fb)" };
 const OUTLINE_DISABLED = {
-  border: "1px solid var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
-  color: "var(--MH-Theme-Neutrals-Medium, #A1A1A1)",
+  border: "1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
+  color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
   background: "transparent",
   cursor: "default",
 };
 
-// --- Tonal
+// --- Tonal (calypso: Primary Light container behind a Primary Dark label — Figma node 1049-3662)
 const TONAL_BASE = {
   ...BASE_STYLE,
-  background: "var(--MH-Theme-Accent-Medium, #F9D978)",
-  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+  background: "var(--MH-Theme-Primary-Light, #def8fb)",
+  color: "var(--MH-Theme-Primary-Dark, #336f8a)",
 };
-const TONAL_HOVER = { boxShadow: "var(--MH-Theme-Elevation-Medium, 2px 2px 8px rgba(0,0,0,0.1))" };
-const TONAL_PRESSED = { background: "var(--MH-Theme-Accent-Light, #FDF2D0)" };
+// Figma literal — one step deeper than Primary Light, short of Primary Medium.
+const TONAL_HOVER = { background: "#C0EAEF" };
+const TONAL_PRESSED = { background: "var(--MH-Theme-Primary-Medium, #a3d6db)" };
 const TONAL_DISABLED = {
-  background: "var(--MH-Theme-Neutrals-Light, #E6E6E6)",
-  color: "var(--MH-Theme-Neutrals-Dark, #6A6A6A)",
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
   cursor: "default",
   boxShadow: "none",
 };
 
+// --- Subtle (Primary Lighter behind black text, matching IconButton's subtle
+// variant so a label and an icon button can sit side by side in one group)
+const SUBTLE_BASE = {
+  ...BASE_STYLE,
+  background: "var(--MH-Theme-Primary-Lighter, #f4f8f7)",
+  color: "var(--MH-Theme-Neutrals-Black, #171717)",
+};
+const SUBTLE_HOVER = { background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)" };
+const SUBTLE_PRESSED = {
+  background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)",
+};
+const SUBTLE_DISABLED = {
+  background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)",
+  color: "var(--MH-Theme-Neutrals-Dark, #6a6a6a)",
+  cursor: "default",
+};
+
 // --- Text
+// Figma draws the label at Primary Base (#69BBC4); that lands ~2:1 on white, so
+// the DS keeps the accessible Primary Dark instead. Backgrounds match Figma.
 const TEXT_BASE = {
   ...BASE_STYLE,
   background: "transparent",
-  color: "var(--MH-Theme-Primary-Base, #337C84)",
+  color: "var(--MH-Theme-Primary-Dark, #336f8a)",
 };
-const TEXT_HOVER = { background: "#F3F3F3" };
-const TEXT_PRESSED = { background: "#E6E6E6" };
+const TEXT_HOVER = { background: "var(--MH-Theme-Neutrals-Lighter, #f3f3f3)" };
+const TEXT_PRESSED = { background: "var(--MH-Theme-Neutrals-Light, #e6e6e6)" };
 const TEXT_DISABLED = {
-  color: "#A1A1A1",
+  color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
   background: "transparent",
   cursor: "default",
 };
 
-function getVariantStyles(variant) {
+function getVariantStyles(variant, tone) {
+  const palette = TONES[tone] || TONES.primary;
   switch (variant) {
     case "outline":
-      return { base: OUTLINE_BASE, hover: OUTLINE_HOVER, pressed: OUTLINE_PRESSED, disabled: OUTLINE_DISABLED };
+      return {
+        base: {
+          ...BASE_STYLE,
+          background: "transparent",
+          color: palette.edge,
+          border: `1px solid ${palette.edge}`,
+        },
+        hover: OUTLINE_HOVER,
+        pressed: { background: palette.edgePressed },
+        disabled: OUTLINE_DISABLED,
+      };
     case "tonal":
+      if (palette.tonal) {
+        return {
+          base: { ...BASE_STYLE, background: palette.tonal.base, color: palette.tonal.label },
+          hover: { background: palette.tonal.hover },
+          pressed: { background: palette.tonal.pressed },
+          disabled: TONAL_DISABLED,
+        };
+      }
       return { base: TONAL_BASE, hover: TONAL_HOVER, pressed: TONAL_PRESSED, disabled: TONAL_DISABLED };
+    case "subtle":
+      return { base: SUBTLE_BASE, hover: SUBTLE_HOVER, pressed: SUBTLE_PRESSED, disabled: SUBTLE_DISABLED };
     case "text":
-      return { base: TEXT_BASE, hover: TEXT_HOVER, pressed: TEXT_PRESSED, disabled: TEXT_DISABLED };
+      return {
+        base: { ...BASE_STYLE, background: "transparent", color: palette.label },
+        hover: palette.textHover ? { background: palette.textHover } : TEXT_HOVER,
+        pressed: palette.textPressed ? { background: palette.textPressed } : TEXT_PRESSED,
+        disabled: TEXT_DISABLED,
+      };
     case "filled":
     default:
-      return { base: FILLED_BASE, hover: FILLED_HOVER, pressed: FILLED_PRESSED, disabled: FILLED_DISABLED };
+      return {
+        base: {
+          ...BASE_STYLE,
+          background: palette.fill,
+          color: "var(--MH-Theme-Neutrals-White, #FFFFFF)",
+        },
+        hover: FILLED_HOVER,
+        pressed: { background: palette.fillPressed },
+        disabled: FILLED_DISABLED,
+      };
   }
 }
 
 const FOCUS_VISIBLE_STYLE = `
 .DesignSystem-Button:focus-visible {
-  outline: 2px solid var(--MH-Theme-Primary-Dark, #336F8A);
+  outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
   outline-offset: 2px;
 }
-.DesignSystem-Button-LeadingIcon svg {
+.DesignSystem-Button-LeadingIcon svg,
+.DesignSystem-Button-TrailingIcon svg {
   fill: currentColor;
 }
 `;
 
-const LEADING_ICON_WRAPPER_STYLE = {
+const ICON_WRAPPER_STYLE = {
   flexShrink: 0,
   display: "flex",
   alignItems: "center",
@@ -127,13 +258,25 @@ const LEADING_ICON_WRAPPER_STYLE = {
 };
 
 /**
- * Design System Button. Four variants: filled, outline, tonal, text.
- * Optional leading icon (24px). States: enabled, hover, pressed, disabled.
- * Matches Figma Design System (node 1049-3662).
+ * Design System Button. Optional leading icon (24px). States: enabled, hover,
+ * pressed, disabled. Matches Figma Design System (node 1049-3662).
  *
- * @param {"filled"|"outline"|"tonal"|"text"} [variant="filled"] - Visual style.
+ * Variants: filled, outline, tonal, text, and subtle — a quiet light chip that
+ * pairs with IconButton's subtle variant.
+ *
+ * @param {"filled"|"outline"|"tonal"|"text"|"subtle"} [variant="filled"] - Visual style.
+ * @param {"primary"|"accent"|"tertiary"|"neutral"|"warning"} [tone="primary"] - Colour family. `accent` paints
+ *   the filled, outline and text variants in Additional Accent (its text variant
+ *   hovers with an Accent tint so it also reads on an information MessageCard), `tertiary` in
+ *   Tertiary (the data sources area's link/unlink actions), `neutral` in grey
+ *   (a quieter secondary action, e.g. "Disconnect"), `warning` in Warning
+ *   (a destructive action; its text variant hovers with a Warning tint so it
+ *   also reads on a warning MessageCard). Subtle ignores this
+ *   prop; tonal ignores it except for `tertiary`, which swaps the calypso
+ *   container for Tertiary Medium behind a black label.
  * @param {React.ReactNode} children - Button label (required).
  * @param {React.ReactNode} [leadingIcon] - Optional 24px icon left of label.
+ * @param {React.ReactNode} [trailingIcon] - Optional 24px icon right of label (e.g. a dropdown caret).
  * @param {boolean} [disabled=false] - Disabled state.
  * @param {"button"|"submit"|"reset"} [type="button"] - Native button type.
  * @param {(e: React.MouseEvent<HTMLButtonElement>) => void} [onClick] - Click handler.
@@ -150,8 +293,10 @@ const LEADING_ICON_WRAPPER_STYLE = {
  */
 export default function Button({
   variant = "filled",
+  tone = "primary",
   children,
   leadingIcon = null,
+  trailingIcon = null,
   disabled = false,
   type = "button",
   onClick,
@@ -162,7 +307,7 @@ export default function Button({
   const [hovered, setHovered] = useState(false);
   const [pressed, setPressed] = useState(false);
 
-  const styles = getVariantStyles(variant);
+  const styles = getVariantStyles(variant, tone);
   let buttonStyle = { ...styles.base };
 
   if (disabled) {
@@ -179,6 +324,10 @@ export default function Button({
     buttonStyle = { ...buttonStyle, ...WITH_LEADING_ICON };
   }
 
+  if (trailingIcon != null) {
+    buttonStyle = { ...buttonStyle, ...WITH_TRAILING_ICON };
+  }
+
   buttonStyle = { ...buttonStyle, ...style };
 
   return (
@@ -186,7 +335,11 @@ export default function Button({
       <style dangerouslySetInnerHTML={{ __html: FOCUS_VISIBLE_STYLE }} />
       <button
         type={type}
-        className={className ? `DesignSystem-Button ${className}` : "DesignSystem-Button"}
+        className={
+          className
+            ? `DesignSystem-Button MH-Type-Label-Base ${className}`
+            : "DesignSystem-Button MH-Type-Label-Base"
+        }
         style={buttonStyle}
         onClick={onClick}
         disabled={disabled}
@@ -200,11 +353,16 @@ export default function Button({
         {...rest}
       >
         {leadingIcon != null && (
-          <span className="DesignSystem-Button-LeadingIcon" style={LEADING_ICON_WRAPPER_STYLE} aria-hidden>
+          <span className="DesignSystem-Button-LeadingIcon" style={ICON_WRAPPER_STYLE} aria-hidden>
             {leadingIcon}
           </span>
         )}
         {children}
+        {trailingIcon != null && (
+          <span className="DesignSystem-Button-TrailingIcon" style={ICON_WRAPPER_STYLE} aria-hidden>
+            {trailingIcon}
+          </span>
+        )}
       </button>
     </>
   );
