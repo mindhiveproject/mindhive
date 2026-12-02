@@ -45,6 +45,7 @@ import {
 import { opportunityMultiselectResolvers } from "../lib/opportunityMultiselectResolvers";
 import followUser from "./followUser";
 import unfollowUser from "./unfollowUser";
+import generateAiFeedbackHelp from "./generateAiFeedbackHelp";
 import joinClass from "./joinClass";
 import toggleReviewUpvote from "./toggleReviewUpvote";
 import classJoinPreview from "./classJoinPreview";
@@ -170,6 +171,24 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         updatedCloneCount: Int!
         errors: [String!]!
       }
+      input AiFeedbackHelpInput {
+        proposalId: ID!
+        questionNumber: String!
+        questionName: String
+        currentTextContent: String
+      }
+      type AiFeedbackHelpButton {
+        text: String!
+        action: String
+      }
+      type AiFeedbackHelpResult {
+        textDisplay: String!
+        buttonsArray: [AiFeedbackHelpButton!]!
+      }
+      type AiFeedbackHelpPayload {
+        threadId: String!
+        status: String!
+        result: AiFeedbackHelpResult
       input TicketCommitInput {
         sha: String
         message: String
@@ -460,6 +479,9 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         cancelNetworkInvite(inviteId: ID!): NetworkInvite
         followUser(userId: ID!): Friendship
         unfollowUser(userId: ID!): Boolean
+        generateAiFeedbackHelp(
+          input: AiFeedbackHelpInput!
+        ): AiFeedbackHelpPayload!
         # Upvote (true) or un-upvote (false) a review as the session user.
         toggleReviewUpvote(reviewId: ID!, upvote: Boolean!): Review
         # Participant run writes (guests and signed-in participants).
@@ -1075,6 +1097,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         cancelNetworkInvite,
         followUser,
         unfollowUser,
+        generateAiFeedbackHelp,
         joinClass,
         recordStudyConditions,
         updateGuestStudiesInfo,

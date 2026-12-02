@@ -266,6 +266,7 @@ export default function UserReview({
   const questions = (
     <Questions
       projectId={project?.id}
+      user={user}
       review={review}
       reviewContent={inputs?.content || []}
       status={status}
