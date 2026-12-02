@@ -13,6 +13,7 @@ import {
 
 import {
   adminOnlyFieldAccess,
+  journalDefaultsPrivate,
   journalListAccess,
   journalParentGuard,
 } from "../access";
@@ -46,5 +47,27 @@ export const VizJournal = list({
   },
   hooks: {
     validateInput: journalParentGuard("VizJournal"),
+    // Journals created along with a new collection: a student's start private,
+    // as when added to an existing collection (VizPart resolveInput), unless
+    // the input chose.
+    async afterOperation({ operation, item, inputData, context }: any) {
+      if (operation !== "create" || !item?.id) return;
+      const created = inputData?.vizParts?.create;
+      const nested = Array.isArray(created) ? created : created ? [created] : [];
+      if (!nested.length) return;
+      if (nested.some((p: any) => p?.isPrivate !== undefined)) return;
+      if (!(await journalDefaultsPrivate(context, String(item.id)))) return;
+      const parts = await context.sudo().query.VizPart.findMany({
+        where: { vizJournal: { id: { equals: String(item.id) } } },
+        query: "id",
+      });
+      if (!parts.length) return;
+      await context.sudo().query.VizPart.updateMany({
+        data: parts.map((p: { id: string }) => ({
+          where: { id: p.id },
+          data: { isPrivate: true },
+        })),
+      });
+    },
   },
 });

@@ -15,6 +15,12 @@ export const GET_DATA_JOURNALS = gql`
         id
         title
         description
+        isPrivate
+        author {
+          id
+          username
+        }
+        canChangePrivacy
         datasources(orderBy: [{ updatedAt: desc }]) {
           id
           dataOrigin

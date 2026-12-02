@@ -1,6 +1,7 @@
 // components/DataJournal/SideNav/Journal.js
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { useMutation } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import { useRouter } from "next/router";
 
@@ -18,6 +19,7 @@ import AddWorkspace from "./AddWorkspace";
 import AddComponentButton from "./AddComponentButton";
 import EditJournal from "../Helpers/EditJournal";
 import { useDeleteJournal } from "../Helpers/DeleteJournal";
+import { UPDATE_VIZPART } from "../../../../Mutations/VizPart";
 import {
   StyledModalBody,
   StyledModalButton,
@@ -51,6 +53,24 @@ export default function JournalNavigation({
     part: journal,
     t,
   });
+
+  // Private journals: only the author and the class's teaching team see them.
+  // The author or that staff switch it here (canChangePrivacy, from the
+  // server); journals with no recorded author can't be made private.
+  const isPrivate = !!journal?.isPrivate;
+  // Staff (and anyone else allowed in) see whose private journal it is.
+  const authorName = journal?.author?.username || "";
+  const showAuthor =
+    isPrivate && !!authorName && journal?.author?.id !== user?.id;
+  const canTogglePrivacy =
+    !!journal?.canChangePrivacy && (isPrivate || !!journal?.author?.id);
+  const [updatePart, { loading: privacySaving }] = useMutation(UPDATE_VIZPART);
+  const togglePrivacy = () => {
+    if (!journal?.id || privacySaving) return;
+    updatePart({
+      variables: { id: journal.id, input: { isPrivate: !isPrivate } },
+    }).catch(() => {});
+  };
 
   const handleOpenModal = () => setIsModalOpen(true);
   const handleCloseModal = () => setIsModalOpen(false);
@@ -134,6 +154,35 @@ export default function JournalNavigation({
       ),
       onClick: () => handleOpenModal(),
     },
+    ...(canTogglePrivacy
+      ? [
+          {
+            key: "privacy",
+            label: (
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <img
+                  src={
+                    isPrivate
+                      ? "/assets/icons/share.svg"
+                      : "/assets/icons/eye_close.svg"
+                  }
+                  alt=""
+                  width={18}
+                  height={18}
+                />
+                {isPrivate
+                  ? t("dataJournal.sideNav.shareWithTeam", {}, {
+                      default: "Share with my team",
+                    })
+                  : t("dataJournal.sideNav.makePrivate", {}, {
+                      default: "Make private",
+                    })}
+              </span>
+            ),
+            onClick: togglePrivacy,
+          },
+        ]
+      : []),
     {
       key: "delete",
       label: t("dataJournal.sideNav.deleteJournal", {}, { default: "Delete" }),
@@ -231,6 +280,42 @@ export default function JournalNavigation({
 
         <div className="dataSourceRow">
           <div className="dataSourceChips">
+            {isPrivate ? (
+              <Tooltip
+                content={
+                  showAuthor
+                    ? t(
+                        "dataJournal.sideNav.privateChipTooltipAuthor",
+                        { name: authorName },
+                        {
+                          default:
+                            "{{name}} made this journal private. Only they and the teaching team can see it.",
+                        },
+                      )
+                    : t("dataJournal.sideNav.privateChipTooltip", {}, {
+                        default:
+                          "Only its author and the teaching team can see this journal.",
+                      })
+                }
+                side="right"
+              >
+                <Chip
+                  variant="static"
+                  label={
+                    showAuthor
+                      ? t(
+                          "dataJournal.sideNav.privateChipAuthor",
+                          { name: authorName },
+                          { default: "Private · {{name}}" },
+                        )
+                      : t("dataJournal.sideNav.privateChip", {}, {
+                          default: "Private",
+                        })
+                  }
+                  style={datasetsChipStyle}
+                />
+              </Tooltip>
+            ) : null}
             <Chip
               label={datasetsChipLabel}
               selected={isJournalSelected}

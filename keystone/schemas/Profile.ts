@@ -469,6 +469,10 @@ export const Profile = list({
       ref: "Datasource.collaborators",
       many: true,
     }),
+    authoredVizParts: relationship({
+      ref: "VizPart.author",
+      many: true,
+    }),
     profileType: select({
       options: [
         { label: "Individual", value: "individual" },

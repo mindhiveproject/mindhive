@@ -10,6 +10,7 @@ const {
 } = require("./lib/datasourceAccess");
 const {
   journalTeamWhere,
+  journalClassWhere,
   journalListFilters,
   JOURNAL_PARENT,
 } = require("./lib/journalAccess");
@@ -389,6 +390,82 @@ function teamJournalIds(context: any): Promise<string[]> {
   });
 }
 
+/**
+ * Ids of the journal collections tied to a class the session user staffs
+ * (creator, teaching team, mentor): they may see private journals in them.
+ */
+function staffJournalIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "staffJournals", async () => {
+    const staffIds = await staffClassIds(context);
+    if (!staffIds.length) return [];
+    return findIds(context, "VizJournal", journalClassWhere(staffIds));
+  });
+}
+
+/** The journal list filters for the session user (lib/journalAccess.js). */
+async function sessionJournalFilters(context: any) {
+  const me = context?.session?.itemId;
+  const [ids, staffIds] = await Promise.all([
+    teamJournalIds(context),
+    staffJournalIds(context),
+  ]);
+  return journalListFilters(ids, {
+    me: me ? String(me) : null,
+    staffJournalIds: staffIds,
+  });
+}
+
+/**
+ * Whether a journal the session user adds to a collection starts private: yes
+ * for a student of a class tied to the collection, no for that class's staff,
+ * admins and everyone else (researchers on their own studies).
+ */
+export async function journalDefaultsPrivate(
+  context: any,
+  collectionId: string
+): Promise<boolean> {
+  const session = context?.session;
+  if (!session?.itemId || !collectionId || isAdmin({ session })) return false;
+  const sudo = context.sudo();
+  const [staffIds, studentIds] = await Promise.all([
+    staffClassIds(context),
+    studentClassIds(context),
+  ]);
+  const tiedTo = async (classIds: string[]) =>
+    classIds.length > 0 &&
+    (await sudo.query.VizJournal.count({
+      where: {
+        AND: [
+          { id: { equals: String(collectionId) } },
+          journalClassWhere(classIds),
+        ],
+      },
+    })) > 0;
+  if (await tiedTo(staffIds)) return false;
+  return tiedTo(studentIds);
+}
+
+/**
+ * Whether the session user may make a journal private or shared again: its
+ * author, staff of a class tied to its collection, or an admin.
+ */
+export async function canChangeJournalPrivacy(
+  context: any,
+  item: { authorId?: string | null; vizJournalId?: string | null }
+): Promise<boolean> {
+  const session = context?.session;
+  if (!session?.itemId) return false;
+  if (isAdmin({ session })) return true;
+  if (item?.authorId && String(item.authorId) === String(session.itemId)) {
+    return true;
+  }
+  if (!item?.vizJournalId) return false;
+  const staffIds = await staffJournalIds(context);
+  return staffIds.includes(String(item.vizJournalId));
+}
+
 type JournalList = "VizJournal" | "VizPart" | "VizChapter" | "VizSection";
 
 /**
@@ -401,8 +478,7 @@ function journalFilter(list: JournalList, mode: "read" | "write") {
     if (!session?.itemId) return false;
     if (isAdmin({ session })) return true;
     if (mode === "read" && isResearcher({ session })) return true;
-    const ids = await teamJournalIds(context);
-    return journalListFilters(ids)[list][mode];
+    return (await sessionJournalFilters(context))[list][mode];
   };
 }
 
@@ -501,8 +577,9 @@ export function journalParentGuard(list: JournalList) {
     const parent = JOURNAL_PARENT[list];
     const parentId = inputData?.[parent.field]?.connect?.id;
     if (!parentId) return;
-    const ids = await teamJournalIds(context);
-    const writable = journalListFilters(ids)[parent.list as JournalList].write;
+    const writable = (await sessionJournalFilters(context))[
+      parent.list as JournalList
+    ].write;
     const ok = await sudo.query[parent.list].count({
       where: { AND: [{ id: { equals: String(parentId) } }, writable] },
     });
@@ -524,10 +601,10 @@ export async function countWritableVizParts(
 ): Promise<number> {
   const ids = [...new Set(vizPartIds.filter(Boolean).map(String))];
   if (!ids.length) return 0;
-  const team = await teamJournalIds(context);
+  const filters = await sessionJournalFilters(context);
   return context.sudo().query.VizPart.count({
     where: {
-      AND: [{ id: { in: ids } }, journalListFilters(team).VizPart.write],
+      AND: [{ id: { in: ids } }, filters.VizPart.write],
     },
   });
 }
