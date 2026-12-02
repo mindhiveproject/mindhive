@@ -1434,6 +1434,10 @@
 			"attach": "Add to journal",
 			"createAndAttach": "Create journal and add",
 			"error": "The dataset could not be attached. It is saved, unattached."
+		},
+		"topNav": {
+			"tidy": "Tidy",
+			"tidyHint": "Move components up to remove empty space"
 		}
 	},
 	"dataJournals": "Journals",

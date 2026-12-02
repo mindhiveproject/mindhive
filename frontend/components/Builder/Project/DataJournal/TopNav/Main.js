@@ -21,6 +21,7 @@ import { useDataJournal } from "../Context/DataJournalContext"; // Adjust path
 
 import AddWorkspace from "../SideNav/AddWorkspace";
 import AddComponentButton from "../SideNav/AddComponentButton";
+import tidyLayout, { isLayoutTidy } from "../Helpers/tidyLayout";
 
 function journalsWhereClause(projectId, studyId) {
   if (projectId && studyId) {
@@ -83,10 +84,18 @@ export default function TopNavigation() {
     selectedJournal: journal,
     setSelectedJournal,
     workspace,
+    updateWorkspace,
     projectId,
     studyId,
     user,
   } = useDataJournal();
+
+  const workspaceLayout = workspace?.layout || [];
+  const canTidy = Boolean(workspace?.id) && !isLayoutTidy(workspaceLayout);
+  const handleTidy = () => {
+    if (!canTidy) return;
+    updateWorkspace({ layout: tidyLayout(workspaceLayout) });
+  };
 
   const visibleScopes = visibleDatasetScopes(user);
   const scopeItems = visibleScopes
@@ -327,6 +336,17 @@ export default function TopNavigation() {
               side="bottom"
               align="end"
             />
+            <Button
+              type="button"
+              variant="subtle"
+              onClick={handleTidy}
+              disabled={!canTidy}
+              title={tBuilder("dataJournal.topNav.tidyHint", {}, {
+                default: "Move components up to remove empty space",
+              })}
+            >
+              {tBuilder("dataJournal.topNav.tidy", {}, { default: "Tidy" })}
+            </Button>
           </div>
         )}
         {/* <SaveWorkspace workspace={workspace} /> */}
