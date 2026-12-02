@@ -34,15 +34,26 @@ function teamJournalIds(viewer) {
 
 // Journals (parts) and their nested workspaces/components.
 const parts = [
-  { id: "p1", vizJournal: { id: "j1" }, isTemplate: false },
-  { id: "p2", vizJournal: { id: "j2" }, isTemplate: false },
-  { id: "p4", vizJournal: { id: "j4" }, isTemplate: true },
+  { id: "p1", vizJournal: { id: "j1" }, isTemplate: false, isPrivate: false },
+  { id: "p2", vizJournal: { id: "j2" }, isTemplate: false, isPrivate: false },
+  { id: "p4", vizJournal: { id: "j4" }, isTemplate: true, isPrivate: false },
+  // S1's private journal on board j2
+  {
+    id: "p5",
+    vizJournal: { id: "j2" },
+    isTemplate: false,
+    isPrivate: true,
+    author: { id: "S1" },
+  },
 ];
 const chapters = parts.map((p) => ({ id: `w-${p.id}`, vizPart: p }));
 const sections = chapters.map((c) => ({ id: `c-${c.id}`, vizChapter: c }));
 
 function visible(viewer, list, mode) {
-  const filters = journalListFilters(teamJournalIds(viewer));
+  const filters = journalListFilters(teamJournalIds(viewer), {
+    me: viewer.me,
+    staffJournalIds: viewer.staffJournalIds || [],
+  });
   const rows = { VizPart: parts, VizChapter: chapters, VizSection: sections }[
     list
   ];
@@ -86,4 +97,23 @@ test("the team reads and changes everything in its journals", () => {
   assert.deepEqual(visible(viewer, "VizPart", "write"), ["p2"]);
   assert.deepEqual(visible(viewer, "VizChapter", "write"), ["w-p2"]);
   assert.deepEqual(visible(viewer, "VizSection", "write"), ["c-w-p2"]);
+});
+
+test("a private journal is hidden from teammates", () => {
+  assert.deepEqual(visible({ me: "S4" }, "VizPart", "read"), ["p2", "p4"]);
+  assert.deepEqual(visible({ me: "S4" }, "VizSection", "write"), ["c-w-p2"]);
+});
+
+test("the author reads and changes their private journal", () => {
+  assert.deepEqual(visible({ me: "S1" }, "VizPart", "write"), ["p2", "p5"]);
+  assert.deepEqual(visible({ me: "S1" }, "VizChapter", "read"), [
+    "w-p2",
+    "w-p4",
+    "w-p5",
+  ]);
+});
+
+test("class staff see private journals in their classes' collections", () => {
+  const staff = { me: "T2", staffClassIds: ["c1"], staffJournalIds: ["j2"] };
+  assert.deepEqual(visible(staff, "VizPart", "write"), ["p2", "p5"]);
 });

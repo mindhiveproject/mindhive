@@ -50,6 +50,15 @@ export default function StudyOptions({
     setOpen(false);
     setLinks(context);
   };
+  // Confirmation modals render outside the popover (like Links) so the
+  // popover's outside-click close cannot unmount them mid-interaction.
+  // Authorship / Archive / Delete confirmations, likewise outside the popover:
+  // "authorship" | "archive" | "delete" | null.
+  const [confirm, setConfirm] = useState(null);
+  const openConfirm = (kind) => {
+    setOpen(false);
+    setConfirm(kind);
+  };
   const settingsRef = useRef(null);
 
   useEffect(() => {
@@ -125,42 +134,59 @@ export default function StudyOptions({
                     <hr style={{ border: 0, borderTop: "1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6)", margin: "4px 0", width: "100%" }} />
                   </>
                 )}
-                <Authorship
-                  user={user}
-                  study={study}
-                  trigger={
-                    <Button variant="subtle" leadingIcon={<ArrowOutwardIcon style={{ width: "20px", height: "20px"}} />}>
-                      {t("study.transferAuthorship", {}, {
-                        default: "Transfer the authorship",
-                      })}
-                    </Button>
-                  }
-                />
-                <Archive
-                  user={user}
-                  study={study}
-                  studiesInfo={studiesInfo}
-                  trigger={
-                    <Button variant="subtle" leadingIcon={<ArchiveIcon style={{ width: "20px", height: "20px"}} />}>
-                      {studiesInfo && studiesInfo[study?.id]?.hideInDevelop
-                        ? t("study.unarchive", {}, { default: "Unarchive study" })
-                        : t("study.archive", {}, { default: "Archive Study" })}
-                    </Button>
-                  }
-                />
-                <Delete
-                  user={user}
-                  study={study}
-                  trigger={
-                    <Button variant="subtle" style={{ background:"var(--MH-Theme-Danger-Light)", color: "var(--MH-Theme-Danger-Dark)"}} leadingIcon={<TrashIcon style={{ color: "var(--MH-Theme-Danger-Dark)", width: "20px", height: "20px"}} />}>
-                      {t("study.delete", {}, { default: "Delete Study" })}
-                    </Button>
-                  }
-                />
+                <Button
+                  variant="subtle"
+                  leadingIcon={<ArrowOutwardIcon style={{ width: "20px", height: "20px"}} />}
+                  onClick={() => openConfirm("authorship")}
+                >
+                  {t("study.transferAuthorship", {}, {
+                    default: "Transfer the authorship",
+                  })}
+                </Button>
+                <Button
+                  variant="subtle"
+                  leadingIcon={<ArchiveIcon style={{ width: "20px", height: "20px"}} />}
+                  onClick={() => openConfirm("archive")}
+                >
+                  {studiesInfo && studiesInfo[study?.id]?.hideInDevelop
+                    ? t("study.unarchive", {}, { default: "Unarchive study" })
+                    : t("study.archive", {}, { default: "Archive Study" })}
+                </Button>
+                <Button
+                  variant="subtle"
+                  style={{ background:"var(--MH-Theme-Danger-Light)", color: "var(--MH-Theme-Danger-Dark)"}}
+                  leadingIcon={<TrashIcon style={{ color: "var(--MH-Theme-Danger-Dark)", width: "20px", height: "20px"}} />}
+                  onClick={() => openConfirm("delete")}
+                >
+                  {t("study.delete", {}, { default: "Delete Study" })}
+                </Button>
               </>
             )}
           </div>
         </Popover>
+        {study?.id && (
+          <>
+            <Authorship
+              user={user}
+              study={study}
+              open={confirm === "authorship"}
+              onClose={() => setConfirm(null)}
+            />
+            <Archive
+              user={user}
+              study={study}
+              studiesInfo={studiesInfo}
+              open={confirm === "archive"}
+              onClose={() => setConfirm(null)}
+            />
+            <Delete
+              user={user}
+              study={study}
+              open={confirm === "delete"}
+              onClose={() => setConfirm(null)}
+            />
+          </>
+        )}
         <StudyBoardLinksModal
           open={!!links}
           onClose={() => setLinks(null)}
