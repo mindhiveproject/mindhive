@@ -13,6 +13,7 @@ import {
 
 import {
   adminOnlyFieldAccess,
+  canShareJournal,
   journalDefaultsPrivate,
   journalListAccess,
   journalParentGuard,
@@ -55,8 +56,14 @@ export const VizJournal = list({
       const created = inputData?.vizParts?.create;
       const nested = Array.isArray(created) ? created : created ? [created] : [];
       if (!nested.length) return;
-      if (nested.some((p: any) => p?.isPrivate !== undefined)) return;
       if (!(await journalDefaultsPrivate(context, String(item.id)))) return;
+      // A student's choice to share stands only where the class allows it.
+      if (
+        nested.some((p: any) => p?.isPrivate !== undefined) &&
+        (await canShareJournal(context, String(item.id)))
+      ) {
+        return;
+      }
       const parts = await context.sudo().query.VizPart.findMany({
         where: { vizJournal: { id: { equals: String(item.id) } } },
         query: "id",

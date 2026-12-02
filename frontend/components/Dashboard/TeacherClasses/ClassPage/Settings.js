@@ -57,6 +57,13 @@ function getStudentsManageCollaborators(settings) {
   return settings?.studentsManageCollaborators === true;
 }
 
+// Students may share their data journals with their team (make them not
+// private) only once a teacher turns it on; unset means off
+// (keystone/lib/journalAccess.js reads the same key).
+function getStudentJournalSharing(settings) {
+  return settings?.allowStudentJournalSharing === true;
+}
+
 function getPhysiologicalDataEnabled(settings) {
   return settings?.physiologicalDataEnabled === true;
 }
@@ -100,6 +107,9 @@ export default function Settings({ myclass, user }) {
   const [studentTaskSharing, setStudentTaskSharing] = useState(() =>
     getStudentTaskSharing(myclass?.settings)
   );
+  const [studentJournalSharing, setStudentJournalSharing] = useState(() =>
+    getStudentJournalSharing(myclass?.settings)
+  );
   const [studentsManageCollaborators, setStudentsManageCollaborators] =
     useState(() => getStudentsManageCollaborators(myclass?.settings));
   const [physiologicalDataEnabled, setPhysiologicalDataEnabled] = useState(() =>
@@ -120,6 +130,10 @@ export default function Settings({ myclass, user }) {
   useEffect(() => {
     setStudentTaskSharing(getStudentTaskSharing(myclass?.settings));
   }, [myclass?.settings?.allowStudentTaskSharing]);
+
+  useEffect(() => {
+    setStudentJournalSharing(getStudentJournalSharing(myclass?.settings));
+  }, [myclass?.settings?.allowStudentJournalSharing]);
 
   useEffect(() => {
     setStudentsManageCollaborators(
@@ -294,6 +308,31 @@ export default function Settings({ myclass, user }) {
         err?.message ||
           t("taskSharing.updateError", {}, {
             default: "Failed to update the sharing setting",
+          })
+      );
+    });
+  };
+
+  const updateStudentJournalSharing = (enabled) => {
+    const previousValue = studentJournalSharing;
+    setStudentJournalSharing(enabled);
+    const existingSettings =
+      myclass?.settings && typeof myclass.settings === "object"
+        ? myclass.settings
+        : {};
+    updateClassSettings({
+      variables: {
+        settings: {
+          ...existingSettings,
+          allowStudentJournalSharing: enabled,
+        },
+      },
+    }).catch((err) => {
+      setStudentJournalSharing(previousValue);
+      alert(
+        err?.message ||
+          t("journalSharing.updateError", {}, {
+            default: "Failed to update the journal sharing setting",
           })
       );
     });
@@ -599,6 +638,10 @@ export default function Settings({ myclass, user }) {
     {
       id: "settings-task-sharing",
       label: t("taskSharing.title", {}, { default: "Sharing between students" }),
+    },
+    {
+      id: "settings-journal-sharing",
+      label: t("journalSharing.title", {}, { default: "Sharing data journals" }),
     },
     {
       id: "settings-student-collaborators",
@@ -1022,6 +1065,49 @@ export default function Settings({ myclass, user }) {
                 {t("taskSharing.hint", {}, {
                   default:
                     "Teachers and mentors can always share with the class. Turning this off does not remove copies students already added.",
+                })}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="settingsSection" id="settings-journal-sharing">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("journalSharing.title", {}, {
+                default: "Sharing data journals",
+              })}
+            </h3>
+            <p>
+              {t("journalSharing.description", {}, {
+                default:
+                  "Students’ data journals start private: only they and the teaching team can see them. Turn this on to let students share their journals with their project or study team.",
+              })}
+            </p>
+          </div>
+          <div className="informationBlock">
+            <div className="block curriculumTypeBlock">
+              <ToggleSwitch
+                checked={studentJournalSharing}
+                loading={updatingSettings}
+                onChange={updateStudentJournalSharing}
+                label={
+                  studentJournalSharing
+                    ? t("journalSharing.enabledLabel", {}, {
+                        default: "Students can share their journals",
+                      })
+                    : t("journalSharing.disabledLabel", {}, {
+                        default: "Students’ journals stay private",
+                      })
+                }
+                aria-label={t("journalSharing.title", {}, {
+                  default: "Sharing data journals",
+                })}
+              />
+              <p className="classDescriptionSettingsHint">
+                {t("journalSharing.hint", {}, {
+                  default:
+                    "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
                 })}
               </p>
             </div>

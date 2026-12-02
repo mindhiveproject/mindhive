@@ -12,6 +12,8 @@ const {
   journalTeamWhere,
   journalClassWhere,
   journalListFilters,
+  classAllowsStudentJournalSharing,
+  journalCollaboratorScope,
   JOURNAL_PARENT,
 } = require("./lib/journalAccess");
 
@@ -448,6 +450,56 @@ export async function journalDefaultsPrivate(
 }
 
 /**
+ * Ids of the classes the session user studies in whose teachers let students
+ * share their journals (Class.settings.allowStudentJournalSharing).
+ */
+function journalSharingClassIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "journalSharingClasses", async () => {
+    const studentIds = await studentClassIds(context);
+    if (!studentIds.length) return [];
+    const classes = await context.sudo().query.Class.findMany({
+      where: { id: { in: studentIds } },
+      query: "id settings",
+    });
+    return classes
+      .filter((klass: any) => classAllowsStudentJournalSharing(klass.settings))
+      .map((klass: any) => String(klass.id));
+  });
+}
+
+/**
+ * Whether the session user may make a journal in this collection shared with
+ * the team (not private). Students of a class tied to the collection (those
+ * whose journals start private, journalDefaultsPrivate) may only once a
+ * teacher of one of those classes turns on student journal sharing; staff,
+ * admins and researchers on their own studies always may.
+ */
+export async function canShareJournal(
+  context: any,
+  collectionId: string | null | undefined
+): Promise<boolean> {
+  if (!context?.session?.itemId) return false;
+  if (!collectionId) return true;
+  if (!(await journalDefaultsPrivate(context, String(collectionId)))) {
+    return true;
+  }
+  const sharingIds = await journalSharingClassIds(context);
+  if (!sharingIds.length) return false;
+  return (
+    (await context.sudo().query.VizJournal.count({
+      where: {
+        AND: [
+          { id: { equals: String(collectionId) } },
+          journalClassWhere(sharingIds),
+        ],
+      },
+    })) > 0
+  );
+}
+
+/**
  * Whether the session user may make a journal private or shared again: its
  * author, staff of a class tied to its collection, or an admin.
  */
@@ -464,6 +516,56 @@ export async function canChangeJournalPrivacy(
   if (!item?.vizJournalId) return false;
   const staffIds = await staffJournalIds(context);
   return staffIds.includes(String(item.vizJournalId));
+}
+
+/**
+ * Whether the session user may choose a journal's collaborators: staff of a
+ * class tied to its collection, or an admin.
+ */
+export async function canManageJournalCollaborators(
+  context: any,
+  item: { vizJournalId?: string | null }
+): Promise<boolean> {
+  const session = context?.session;
+  if (!session?.itemId) return false;
+  if (isAdmin({ session })) return true;
+  if (!item?.vizJournalId) return false;
+  const staffIds = await staffJournalIds(context);
+  return staffIds.includes(String(item.vizJournalId));
+}
+
+const TEAM_QUERY = "author { id username } collaborators { id username }";
+
+/**
+ * The people who may be added as collaborators on a journal in this
+ * collection (lib/journalAccess.js journalCollaboratorScope), with usernames,
+ * leaving out the journal's author.
+ */
+export async function journalCollaboratorCandidates(
+  context: any,
+  collectionId: string | null | undefined,
+  authorId: string | null = null
+): Promise<{ id: string; username: string }[]> {
+  if (!collectionId) return [];
+  const collection = await context.sudo().query.VizJournal.findOne({
+    where: { id: String(collectionId) },
+    query: `study { ${TEAM_QUERY} proposal { ${TEAM_QUERY} } } project { ${TEAM_QUERY} }`,
+  });
+  if (!collection) return [];
+  const names = new Map<string, string>();
+  const collect = (owner: any) => {
+    if (!owner) return;
+    [owner.author, ...(owner.collaborators || [])].forEach((p: any) => {
+      if (p?.id) names.set(String(p.id), p.username || "");
+    });
+  };
+  collect(collection.study);
+  collect(collection.project);
+  (collection.study?.proposal || []).forEach(collect);
+  return journalCollaboratorScope(collection, authorId).map((id: string) => ({
+    id,
+    username: names.get(id) || "",
+  }));
 }
 
 type JournalList = "VizJournal" | "VizPart" | "VizChapter" | "VizSection";

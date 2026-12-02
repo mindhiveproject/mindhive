@@ -2696,5 +2696,13 @@
 		"disabledLabel": "Students cannot share with the class",
 		"hint": "Teachers and mentors can always share with the class. Turning this off does not remove copies students already added.",
 		"updateError": "Failed to update the sharing setting"
+	},
+	"journalSharing": {
+		"title": "Sharing data journals",
+		"description": "Students’ data journals start private: only they and the teaching team can see them. Turn this on to let students share their journals with their project or study team.",
+		"enabledLabel": "Students can share their journals",
+		"disabledLabel": "Students’ journals stay private",
+		"hint": "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
+		"updateError": "Failed to update the journal sharing setting"
 	}
 }

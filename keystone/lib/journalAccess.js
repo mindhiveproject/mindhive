@@ -19,7 +19,14 @@
 // journalDefaultsPrivate in access.ts); journals made before authors were
 // recorded have no author and stay shared. Admins and RESEARCHER-role users
 // still read every journal (access.ts journalFilter) — private does not
-// override that for now.
+// override that for now. Students may make their journals shared only once a
+// teacher of the class turns on Class.settings.allowStudentJournalSharing
+// (canShareJournal in access.ts).
+//
+// The class staff may also add people from the journal's scope (the study's
+// team, the board's team, the teams of boards linked to the study — see
+// journalCollaboratorScope) as collaborators on a journal: they read and
+// change it, private or not, and read its collection.
 //
 // Datasets inside a journal keep their own rule (lib/datasourceAccess.js).
 
@@ -71,6 +78,23 @@ function journalClassWhere(classIds = []) {
   };
 }
 
+/**
+ * Whether a class lets its students share their journals with the team (make
+ * them not private). Off unless a teacher turned it on
+ * (Class.settings.allowStudentJournalSharing).
+ */
+function classAllowsStudentJournalSharing(settings) {
+  let value = settings;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch (err) {
+      return false;
+    }
+  }
+  return value?.allowStudentJournalSharing === true;
+}
+
 const TEMPLATE_PART = { isTemplate: { equals: true } };
 
 /**
@@ -93,22 +117,56 @@ function journalListFilters(
   const inTeamJournal = {
     AND: [{ vizJournal: { id: { in: journalIds } } }, openToMe],
   };
-  const partRead = { OR: [inTeamJournal, TEMPLATE_PART] };
+  const collaboratorOf = me
+    ? [{ collaborators: { some: { id: { equals: me } } } }]
+    : [];
+  const partRead = { OR: [inTeamJournal, TEMPLATE_PART, ...collaboratorOf] };
+  const partWrite = collaboratorOf.length
+    ? { OR: [inTeamJournal, ...collaboratorOf] }
+    : inTeamJournal;
   return {
     VizJournal: {
-      read: { id: { in: journalIds } },
+      read: collaboratorOf.length
+        ? {
+            OR: [
+              { id: { in: journalIds } },
+              { vizParts: { some: collaboratorOf[0] } },
+            ],
+          }
+        : { id: { in: journalIds } },
       write: { id: { in: journalIds } },
     },
-    VizPart: { read: partRead, write: inTeamJournal },
+    VizPart: { read: partRead, write: partWrite },
     VizChapter: {
       read: { vizPart: partRead },
-      write: { vizPart: inTeamJournal },
+      write: { vizPart: partWrite },
     },
     VizSection: {
       read: { vizChapter: { vizPart: partRead } },
-      write: { vizChapter: { vizPart: inTeamJournal } },
+      write: { vizChapter: { vizPart: partWrite } },
     },
   };
+}
+
+/**
+ * The people who may be added as collaborators on a journal in `collection`
+ * ({ study, project } with author/collaborators ids, and study.proposal: the
+ * boards linked to the study): the study's author and collaborators, the
+ * board's author and collaborators, and those of boards linked to the study.
+ * Returns unique ids, without `excludeId` (the journal's author).
+ */
+function journalCollaboratorScope(collection, excludeId = null) {
+  const ids = new Set();
+  const addTeam = (owner) => {
+    if (!owner) return;
+    if (owner.author?.id) ids.add(String(owner.author.id));
+    (owner.collaborators || []).forEach((p) => p?.id && ids.add(String(p.id)));
+  };
+  addTeam(collection?.study);
+  addTeam(collection?.project);
+  (collection?.study?.proposal || []).forEach(addTeam);
+  if (excludeId) ids.delete(String(excludeId));
+  return [...ids];
 }
 
 // Each list's parent relation, which a new item must connect to something the
@@ -126,6 +184,8 @@ module.exports = {
   journalTeamWhere,
   journalClassWhere,
   journalListFilters,
+  classAllowsStudentJournalSharing,
+  journalCollaboratorScope,
   JOURNAL_PARENT,
   ADMIN_ONLY_JOURNAL_FIELDS,
 };

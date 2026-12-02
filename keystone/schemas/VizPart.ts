@@ -16,6 +16,9 @@ import {
 import {
   adminOnlyFieldAccess,
   canChangeJournalPrivacy,
+  canManageJournalCollaborators,
+  canShareJournal,
+  journalCollaboratorCandidates,
   isSignedIn,
   journalDefaultsPrivate,
   journalListAccess,
@@ -68,6 +71,52 @@ export const VizPart = list({
           canChangeJournalPrivacy(context, item),
       }),
     }),
+    // People the class staff added from the journal's scope (study team,
+    // board team, teams of boards linked to the study): they read and change
+    // the journal even while it is private. Only that staff (and admins)
+    // choose them; validateInput keeps the choice within the scope.
+    collaborators: relationship({
+      ref: "Profile.collaboratorInVizParts",
+      many: true,
+      access: {
+        create: adminOnlyFieldAccess.create,
+        update: ({ context, item }: any) =>
+          canManageJournalCollaborators(context, item),
+      },
+    }),
+    // Whether the viewer may choose collaborators (same rule as above).
+    canManageCollaborators: virtual({
+      field: graphql.field({
+        type: graphql.Boolean,
+        resolve: (item: any, _args: any, context: any) =>
+          canManageJournalCollaborators(context, item),
+      }),
+    }),
+    // Who may be added as a collaborator, for the staff's picker:
+    // [{ id, username }]. Empty for everyone else.
+    collaboratorCandidates: virtual({
+      field: graphql.field({
+        type: graphql.JSON,
+        resolve: async (item: any, _args: any, context: any) => {
+          if (!(await canManageJournalCollaborators(context, item))) return [];
+          return journalCollaboratorCandidates(
+            context,
+            item?.vizJournalId,
+            item?.authorId ?? null
+          );
+        },
+      }),
+    }),
+    // Whether the viewer may make this journal shared with the team: students
+    // need their class to allow it; the journal menu shows the share option
+    // disabled otherwise.
+    canShare: virtual({
+      field: graphql.field({
+        type: graphql.Boolean,
+        resolve: (item: any, _args: any, context: any) =>
+          canShareJournal(context, item?.vizJournalId),
+      }),
+    }),
     settings: json(),
     content: json(), // save uploaded data here
     vizJournal: relationship({
@@ -104,6 +153,42 @@ export const VizPart = list({
         addValidationError(
           "Only journals with a recorded author can be made private."
         );
+      }
+      // Collaborators must come from the journal's scope.
+      const collabs = resolvedData?.collaborators;
+      const added = [
+        ...(collabs?.connect || []),
+        ...(collabs?.set || []),
+      ].map((p: any) => String(p?.id));
+      if (operation === "update" && added.length) {
+        const allowed = new Set(
+          (
+            await journalCollaboratorCandidates(
+              args.context,
+              item?.vizJournalId,
+              item?.authorId ?? null
+            )
+          ).map((p) => p.id)
+        );
+        if (added.some((id) => !allowed.has(id))) {
+          addValidationError(
+            "Collaborators must be on the team of the journal's study or project board."
+          );
+        }
+      }
+      // Sharing with the team: students need their teacher to allow it
+      // (Class.settings.allowStudentJournalSharing); staff always may.
+      const sharing =
+        resolvedData?.isPrivate === false &&
+        (operation === "create" || item?.isPrivate === true);
+      if (sharing) {
+        const collectionId =
+          resolvedData?.vizJournal?.connect?.id ?? item?.vizJournalId ?? null;
+        if (!(await canShareJournal(args.context, collectionId))) {
+          addValidationError(
+            "Your teacher has not turned on sharing journals with your team."
+          );
+        }
       }
     },
     async resolveInput({ operation, resolvedData, inputData, context }: any) {
