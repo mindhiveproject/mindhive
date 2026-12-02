@@ -57,6 +57,7 @@ export const CONTENT_RELATIONS = [
   "authoredDatasources",
   "collaboratorInDatasource",
   "authoredVizParts",
+  "collaboratorInVizParts",
   "authoredSpecs",
   "consentCreatorIn",
   "collaboratorInConsent",

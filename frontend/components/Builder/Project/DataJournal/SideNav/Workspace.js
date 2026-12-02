@@ -11,6 +11,7 @@ import { useDeleteWorkspace } from "../Helpers/DeleteWorkspace";
 import RenameWorkspaceModal from "../Helpers/RenameWorkspaceModal";
 import CanvaExportModal from "../Export/CanvaExportModal";
 import getVizComponentIconSrc from "../Helpers/getVizComponentIconSrc";
+import { orderComponentsByLayout } from "../Helpers/tidyLayout";
 import {
   StyledModalBody,
   StyledModalButton,
@@ -139,7 +140,10 @@ export default function WorkspaceNavigation({
 
           {selectedWorkspace?.vizSections?.length ? (
             <div className="components">
-              {selectedWorkspace?.vizSections?.map((component) => {
+              {orderComponentsByLayout(
+                selectedWorkspace?.vizSections || [],
+                selectedWorkspace?.layout,
+              ).map((component) => {
                 const componentTitle =
                   component?.title ||
                   t("dataJournal.sideNav.componentFallbackName", {}, {

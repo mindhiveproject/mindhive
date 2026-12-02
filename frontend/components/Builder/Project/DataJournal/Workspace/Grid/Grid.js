@@ -455,7 +455,7 @@ export default function Grid({
                     onDragStop={handleDragStop}
                     isDraggable={true}
                     isResizable={true}
-                    compactType="vertical"
+                    compactType={null}
                     preventCollision={false}
                     margin={[16, 16]}
                     draggableHandle=".widget-content-handle"

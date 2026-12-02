@@ -473,6 +473,10 @@ export const Profile = list({
       ref: "VizPart.author",
       many: true,
     }),
+    collaboratorInVizParts: relationship({
+      ref: "VizPart.collaborators",
+      many: true,
+    }),
     profileType: select({
       options: [
         { label: "Individual", value: "individual" },

@@ -19,6 +19,7 @@ import AddWorkspace from "./AddWorkspace";
 import AddComponentButton from "./AddComponentButton";
 import EditJournal from "../Helpers/EditJournal";
 import { useDeleteJournal } from "../Helpers/DeleteJournal";
+import JournalCollaboratorsModal from "../Helpers/JournalCollaboratorsModal";
 import { UPDATE_VIZPART } from "../../../../Mutations/VizPart";
 import {
   StyledModalBody,
@@ -46,6 +47,7 @@ export default function JournalNavigation({
   const [editOpen, setEditOpen] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
+  const [collaboratorsOpen, setCollaboratorsOpen] = useState(false);
 
   const { runDeleteJournal, deleting } = useDeleteJournal({
     projectId,
@@ -60,13 +62,131 @@ export default function JournalNavigation({
   const isPrivate = !!journal?.isPrivate;
   // Staff (and anyone else allowed in) see whose private journal it is.
   const authorName = journal?.author?.username || "";
-  const showAuthor =
-    isPrivate && !!authorName && journal?.author?.id !== user?.id;
   const canTogglePrivacy =
     !!journal?.canChangePrivacy && (isPrivate || !!journal?.author?.id);
+  // Students may share a private journal with their team only once their
+  // teacher turns it on (class setting); until then the option stays visible
+  // but disabled. Staff can always share (canShare, from the server).
+  const shareBlocked = isPrivate && journal?.canShare === false;
+  // The teaching team adds people from the study/board teams as collaborators;
+  // they see and edit the journal even while it is private.
+  const canManageCollaborators = !!journal?.canManageCollaborators;
+  const collaborators = (journal?.collaborators || []).filter((p) => p?.id);
+  const collaboratorNames = collaborators
+    .map((p) => p?.username)
+    .filter(Boolean);
+
+  // The private chip says who else is in, from where the viewer stands:
+  //   teaching team:  Private · author · collaborators
+  //   author:         Private · Shared by teacher with collaborators
+  //   collaborator:   Private · author · Also shared with the others
+  // The chip names two people at most (+N); the tooltip names everyone.
+  const isAuthor = !!user?.id && journal?.author?.id === user.id;
+  const isCollaborator =
+    !!user?.id && collaborators.some((p) => p.id === user.id);
+  const otherCollaboratorNames = collaborators
+    .filter((p) => p.id !== user?.id)
+    .map((p) => p?.username)
+    .filter(Boolean);
+  const shortNames = (names) =>
+    names.length > 2
+      ? t(
+          "dataJournal.sideNav.privateChipNamesMore",
+          { names: names.slice(0, 2).join(", "), count: names.length - 2 },
+          { default: "{{names}} +{{count}}" },
+        )
+      : names.join(", ");
+  const privateLabel = t("dataJournal.sideNav.privateChip", {}, {
+    default: "Private",
+  });
+  const privateChipParts = [privateLabel];
+  const privateTooltipParts = [];
+  if (isAuthor) {
+    if (collaboratorNames.length) {
+      privateChipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipSharedByTeacher",
+          { names: shortNames(collaboratorNames) },
+          { default: "Shared by teacher with {{names}}" },
+        ),
+      );
+      privateTooltipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipTooltipSharedByTeacher",
+          { names: collaboratorNames.join(", ") },
+          {
+            default:
+              "Only you and the teaching team can see this journal. Your teacher also shared it with {{names}}.",
+          },
+        ),
+      );
+    } else {
+      privateTooltipParts.push(
+        t("dataJournal.sideNav.privateChipTooltip", {}, {
+          default: "Only its author and the teaching team can see this journal.",
+        }),
+      );
+    }
+  } else if (authorName) {
+    privateChipParts.push(authorName);
+    privateTooltipParts.push(
+      t(
+        "dataJournal.sideNav.privateChipTooltipAuthor",
+        { name: authorName },
+        {
+          default:
+            "{{name}} made this journal private. Only they and the teaching team can see it.",
+        },
+      ),
+    );
+    if (isCollaborator) {
+      if (otherCollaboratorNames.length) {
+        privateChipParts.push(
+          t(
+            "dataJournal.sideNav.privateChipAlsoShared",
+            { names: shortNames(otherCollaboratorNames) },
+            { default: "Also shared with {{names}}" },
+          ),
+        );
+        privateTooltipParts.push(
+          t(
+            "dataJournal.sideNav.privateChipTooltipYouAndOthers",
+            { names: otherCollaboratorNames.join(", ") },
+            {
+              default:
+                "The teaching team shared it with you and {{names}}.",
+            },
+          ),
+        );
+      } else {
+        privateTooltipParts.push(
+          t("dataJournal.sideNav.privateChipTooltipYou", {}, {
+            default: "The teaching team shared it with you.",
+          }),
+        );
+      }
+    } else if (collaboratorNames.length) {
+      privateChipParts.push(shortNames(collaboratorNames));
+      privateTooltipParts.push(
+        t(
+          "dataJournal.sideNav.privateChipCollaborators",
+          { names: collaboratorNames.join(", ") },
+          { default: "Collaborators: {{names}}." },
+        ),
+      );
+    }
+  } else {
+    privateTooltipParts.push(
+      t("dataJournal.sideNav.privateChipTooltip", {}, {
+        default: "Only its author and the teaching team can see this journal.",
+      }),
+    );
+  }
+  const privateChipLabel = privateChipParts.join(" · ");
+  const privateTooltip = privateTooltipParts.join(" ");
   const [updatePart, { loading: privacySaving }] = useMutation(UPDATE_VIZPART);
   const togglePrivacy = () => {
-    if (!journal?.id || privacySaving) return;
+    if (!journal?.id || privacySaving || shareBlocked) return;
     updatePart({
       variables: { id: journal.id, input: { isPrivate: !isPrivate } },
     }).catch(() => {});
@@ -180,6 +300,28 @@ export default function JournalNavigation({
               </span>
             ),
             onClick: togglePrivacy,
+            disabled: shareBlocked,
+            hint: shareBlocked
+              ? t("dataJournal.sideNav.shareDisabledHint", {}, {
+                  default: "Your teacher hasn't turned on sharing journals.",
+                })
+              : undefined,
+          },
+        ]
+      : []),
+    ...(canManageCollaborators
+      ? [
+          {
+            key: "collaborators",
+            label: (
+              <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <img src="/assets/icons/share.svg" alt="" width={18} height={18} />
+                {t("dataJournal.sideNav.manageCollaborators", {}, {
+                  default: "Collaborators",
+                })}
+              </span>
+            ),
+            onClick: () => setCollaboratorsOpen(true),
           },
         ]
       : []),
@@ -282,36 +424,12 @@ export default function JournalNavigation({
           <div className="dataSourceChips">
             {isPrivate ? (
               <Tooltip
-                content={
-                  showAuthor
-                    ? t(
-                        "dataJournal.sideNav.privateChipTooltipAuthor",
-                        { name: authorName },
-                        {
-                          default:
-                            "{{name}} made this journal private. Only they and the teaching team can see it.",
-                        },
-                      )
-                    : t("dataJournal.sideNav.privateChipTooltip", {}, {
-                        default:
-                          "Only its author and the teaching team can see this journal.",
-                      })
-                }
+                content={privateTooltip}
                 side="right"
               >
                 <Chip
                   variant="static"
-                  label={
-                    showAuthor
-                      ? t(
-                          "dataJournal.sideNav.privateChipAuthor",
-                          { name: authorName },
-                          { default: "Private · {{name}}" },
-                        )
-                      : t("dataJournal.sideNav.privateChip", {}, {
-                          default: "Private",
-                        })
-                  }
+                  label={privateChipLabel}
                   style={datasetsChipStyle}
                 />
               </Tooltip>
@@ -367,6 +485,14 @@ export default function JournalNavigation({
         open={editOpen}
         onOpenChange={setEditOpen}
       />
+
+      {canManageCollaborators ? (
+        <JournalCollaboratorsModal
+          journal={journal}
+          open={collaboratorsOpen}
+          onOpenChange={setCollaboratorsOpen}
+        />
+      ) : null}
 
       <DataSourceModal isOpen={isModalOpen} onClose={handleCloseModal} journal={journal} />
 

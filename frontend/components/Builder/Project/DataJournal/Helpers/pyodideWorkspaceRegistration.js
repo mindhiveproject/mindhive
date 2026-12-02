@@ -30,6 +30,15 @@ function rowsForPyodideModule(slice) {
 }
 
 /**
+ * Number of rows the widget's Python code will see (after the dataset's filters).
+ * @param {{ data?: unknown[]; variables?: unknown[]; settings?: Record<string, unknown> } | null | undefined} slice
+ * @returns {number}
+ */
+export function countSliceRows(slice) {
+  return rowsForPyodideModule(slice).length;
+}
+
+/**
  * @param {unknown} pyodide
  * @param {{ data?: unknown[]; variables?: unknown[]; settings?: Record<string, unknown> } | null | undefined} slice
  */

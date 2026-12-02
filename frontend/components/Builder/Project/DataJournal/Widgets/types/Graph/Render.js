@@ -8,10 +8,11 @@ import {
   selectorListForPyodide,
   selectorValueForPyodide,
 } from "../../../Helpers/selectorValueForPyodide";
-import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask } from "../../../Helpers/pyodideWorkspaceRegistration";
+import { registerJsWorkspaceFromSlice, enqueueJsWorkspaceTask, countSliceRows } from "../../../Helpers/pyodideWorkspaceRegistration";
 import useResolvedJournalSlice from "../../../Hooks/useResolvedJournalSlice";
 import { useWidgetSize } from "../../WidgetSizeContext";
 import { DATAFRAME_SAFETY_PYTHON } from "../_shared/pyodideDataframeSafety";
+import DataNotice from "../_shared/DataNotice";
 import { applyGraphColorsPlotlyFig } from "./applyGraphColorsPlotlyFig";
 
 const Plot = dynamic(() => import("react-plotly.js"), { ssr: false });
@@ -30,6 +31,7 @@ export default function Render({
   const graphDivRef = useRef(null);
   const [figJson, setFigJson] = useState(null);
   const [error, setError] = useState(null);
+  const [noRows, setNoRows] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
   const graphType = content?.type;
 
@@ -82,6 +84,7 @@ export default function Render({
 
   useEffect(() => {
     async function renderGraph() {
+      setNoRows(false);
       if (
         !pyodide ||
         !code ||
@@ -230,6 +233,15 @@ bargap = ${Number(s.bargap ?? 0.1)}
         return;
       }
 
+      if (countSliceRows(slice) === 0) {
+        setFigJson(null);
+        setError(null);
+        setNoRows(true);
+        setIsRunning(false);
+        onFigureReadyChange?.(false);
+        return;
+      }
+
       const prefix = `graph_${sectionId}_`;
       const funcName = `${prefix}render`;
       const outputVar = `${prefix}fig_json`;
@@ -364,7 +376,18 @@ ${outputVar} = ${funcName}()
     >
       {isRunning && <JustOneSecondNotice variant="codeRunning" />}
 
-      {error ? (
+      {noRows ? (
+        <DataNotice
+          message={t(
+            "dataJournal.dataNotice.noRows",
+            {},
+            {
+              default:
+                "This dataset has no rows to analyze. Check the dataset's filters, or wait until data has been collected.",
+            },
+          )}
+        />
+      ) : error ? (
         <div style={{ color: "red", padding: "1rem" }}>{error}</div>
       ) : figJson ? (
         <Plot

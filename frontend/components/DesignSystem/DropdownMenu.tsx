@@ -116,6 +116,25 @@ const StyledPanel = styled.div`
   .DesignSystem-DropdownMenu-item--danger {
     color: #d32f2f;
   }
+  button.DesignSystem-DropdownMenu-item:disabled {
+    cursor: not-allowed;
+    color: #a1a1a1;
+    background: transparent;
+  }
+  button.DesignSystem-DropdownMenu-item:disabled img {
+    opacity: 0.45;
+  }
+  .DesignSystem-DropdownMenu-itemText {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .DesignSystem-DropdownMenu-itemHint {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 400;
+    color: #6a6a6a;
+  }
   .DesignSystem-DropdownMenu-item--static {
     cursor: default;
     color: #6a6a6a;
@@ -146,6 +165,10 @@ export interface DropdownMenuItem {
   danger?: boolean;
   /** Non-interactive row (e.g. a note); clicking it does not close the menu. */
   static?: boolean;
+  /** Shown but greyed out and not clickable; `hint` says why. */
+  disabled?: boolean;
+  /** Small text under the label (e.g. why a row is disabled). */
+  hint?: React.ReactNode;
 }
 
 /** Arguments handed to {@link DropdownMenuProps.renderTrigger}. */
@@ -388,7 +411,11 @@ export default function DropdownMenu({
   }, [dropdownOpen]);
 
   const handleItemClick = (item: DropdownMenuItem) => {
-    if (item.static === true || typeof item.onClick !== "function") {
+    if (
+      item.static === true ||
+      item.disabled === true ||
+      typeof item.onClick !== "function"
+    ) {
       return;
     }
     item.onClick();
@@ -462,6 +489,8 @@ export default function DropdownMenu({
                 key={item.key}
                 type="button"
                 role="menuitem"
+                disabled={item.disabled === true}
+                aria-disabled={item.disabled === true || undefined}
                 className={clsx(
                   "DesignSystem-DropdownMenu-item MH-Type-Label-Base",
                   item.danger === true && "DesignSystem-DropdownMenu-item--danger"
@@ -475,7 +504,14 @@ export default function DropdownMenu({
                 }}
               >
                 {leadingIcon}
-                <span>{item.label}</span>
+                {item.hint != null ? (
+                  <span className="DesignSystem-DropdownMenu-itemText">
+                    <span>{item.label}</span>
+                    <span className="DesignSystem-DropdownMenu-itemHint">{item.hint}</span>
+                  </span>
+                ) : (
+                  <span>{item.label}</span>
+                )}
               </button>
             );
           })}

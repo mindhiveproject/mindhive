@@ -21,6 +21,12 @@ export const GET_DATA_JOURNALS = gql`
           username
         }
         canChangePrivacy
+        canShare
+        canManageCollaborators
+        collaborators {
+          id
+          username
+        }
         datasources(orderBy: [{ updatedAt: desc }]) {
           id
           dataOrigin

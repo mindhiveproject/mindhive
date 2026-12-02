@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { journalTeamWhere, journalListFilters } = require("./journalAccess");
+const {
+  journalTeamWhere,
+  journalListFilters,
+  classAllowsStudentJournalSharing,
+  journalCollaboratorScope,
+} = require("./journalAccess");
 const { matches } = require("./whereMatcher.testutil");
 
 // Journal collections: j1 on study st1, j2 on board b1 (author S1,
@@ -44,6 +49,8 @@ const parts = [
     isTemplate: false,
     isPrivate: true,
     author: { id: "S1" },
+    // added by class staff from a board linked to the study
+    collaborators: [{ id: "K" }],
   },
 ];
 const chapters = parts.map((p) => ({ id: `w-${p.id}`, vizPart: p }));
@@ -116,4 +123,58 @@ test("the author reads and changes their private journal", () => {
 test("class staff see private journals in their classes' collections", () => {
   const staff = { me: "T2", staffClassIds: ["c1"], staffJournalIds: ["j2"] };
   assert.deepEqual(visible(staff, "VizPart", "write"), ["p2", "p5"]);
+});
+
+test("students share journals only once the class turns it on", () => {
+  assert.equal(classAllowsStudentJournalSharing(null), false);
+  assert.equal(classAllowsStudentJournalSharing({}), false);
+  assert.equal(
+    classAllowsStudentJournalSharing({ allowStudentJournalSharing: false }),
+    false
+  );
+  assert.equal(
+    classAllowsStudentJournalSharing({ allowStudentJournalSharing: true }),
+    true
+  );
+  assert.equal(
+    classAllowsStudentJournalSharing('{"allowStudentJournalSharing":true}'),
+    true
+  );
+  assert.equal(classAllowsStudentJournalSharing("not json"), false);
+});
+
+test("collaborators come from the study, the board and the study's boards", () => {
+  const collection = {
+    study: {
+      author: { id: "A" },
+      collaborators: [{ id: "B" }],
+      proposal: [{ author: { id: "C" }, collaborators: [{ id: "D" }] }],
+    },
+    project: { author: { id: "E" }, collaborators: [{ id: "B" }, { id: "F" }] },
+  };
+  assert.deepEqual(journalCollaboratorScope(collection).sort(), [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+  ]);
+  assert.deepEqual(journalCollaboratorScope(collection, "A").sort(), [
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+  ]);
+  assert.deepEqual(journalCollaboratorScope({}), []);
+});
+
+test("a collaborator on a private journal reads and changes it", () => {
+  // K is on no journal team: only p5 (and templates) for them.
+  assert.deepEqual(visible({ me: "K" }, "VizPart", "read"), ["p4", "p5"]);
+  assert.deepEqual(visible({ me: "K" }, "VizPart", "write"), ["p5"]);
+  assert.deepEqual(visible({ me: "K" }, "VizSection", "write"), ["c-w-p5"]);
+  // and still not for a teammate who was not added
+  assert.deepEqual(visible({ me: "S4" }, "VizPart", "write"), ["p2"]);
 });
