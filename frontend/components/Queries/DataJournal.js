@@ -10,6 +10,10 @@ export const GET_DATA_JOURNAL = gql`
         id
         title
         dataOrigin
+        author {
+          id
+          username
+        }
         study {
           id
         }

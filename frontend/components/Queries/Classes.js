@@ -48,6 +48,20 @@ export const studentClassesRefetch = (userId) => ({
   variables: { input: studentClassesWhere(userId) },
 });
 
+// The students of the given classes, for the Datasets panel's student filter.
+export const GET_CLASSES_STUDENTS = gql`
+  query GET_CLASSES_STUDENTS($ids: [ID!]) {
+    classes(where: { id: { in: $ids } }) {
+      id
+      title
+      students {
+        id
+        username
+      }
+    }
+  }
+`;
+
 // get all classes
 export const GET_ALL_CLASSES = gql`
   query GET_ALL_CLASSES {

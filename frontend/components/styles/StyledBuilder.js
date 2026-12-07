@@ -2573,6 +2573,13 @@ export const StyledCollectPage = styled.div`
       .ag-root-wrapper {
         border-width: 1.5px;
       }
+      /* Stop a sideways trackpad scroll at the grid's edge, so it never
+         reaches the browser's swipe-back gesture. */
+      .ag-body-viewport,
+      .ag-center-cols-viewport,
+      .ag-body-horizontal-scroll-viewport {
+        overscroll-behavior-x: contain;
+      }
     }
 
     .searchArea {

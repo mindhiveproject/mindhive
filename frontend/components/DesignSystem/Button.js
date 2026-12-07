@@ -236,6 +236,32 @@ function getVariantStyles(variant, tone) {
   }
 }
 
+// Sizes. Medium is the base above (40px); small and large override its box,
+// type and icon. Padding with an icon is narrower on the icon side, as in medium.
+const SIZES = {
+  small: {
+    box: { height: "32px", paddingTop: "4px", paddingBottom: "4px", paddingLeft: "16px", paddingRight: "16px", gap: "6px" },
+    leading: { paddingLeft: "12px" },
+    trailing: { paddingRight: "12px" },
+    typeClass: "MH-Type-Label-Small",
+    icon: 18,
+  },
+  medium: {
+    box: {},
+    leading: WITH_LEADING_ICON,
+    trailing: WITH_TRAILING_ICON,
+    typeClass: "MH-Type-Label-Base",
+    icon: 24,
+  },
+  large: {
+    box: { height: "48px", paddingTop: "12px", paddingBottom: "12px", paddingLeft: "32px", paddingRight: "32px", gap: "10px" },
+    leading: { paddingLeft: "24px" },
+    trailing: { paddingRight: "24px" },
+    typeClass: "MH-Type-Label-Large",
+    icon: 24,
+  },
+};
+
 const FOCUS_VISIBLE_STYLE = `
 .DesignSystem-Button:focus-visible {
   outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
@@ -244,6 +270,13 @@ const FOCUS_VISIBLE_STYLE = `
 .DesignSystem-Button-LeadingIcon svg,
 .DesignSystem-Button-TrailingIcon svg {
   fill: currentColor;
+}
+.DesignSystem-Button--small .DesignSystem-Button-LeadingIcon > svg,
+.DesignSystem-Button--small .DesignSystem-Button-LeadingIcon > img,
+.DesignSystem-Button--small .DesignSystem-Button-TrailingIcon > svg,
+.DesignSystem-Button--small .DesignSystem-Button-TrailingIcon > img {
+  width: 100%;
+  height: 100%;
 }
 `;
 
@@ -265,6 +298,8 @@ const ICON_WRAPPER_STYLE = {
  * pairs with IconButton's subtle variant.
  *
  * @param {"filled"|"outline"|"tonal"|"text"|"subtle"} [variant="filled"] - Visual style.
+ * @param {"small"|"medium"|"large"} [size="medium"] - 32px (Label Small, 18px
+ *   icon), 40px (Label Base, 24px icon) or 48px (Label Large, 24px icon) tall.
  * @param {"primary"|"accent"|"tertiary"|"neutral"|"warning"} [tone="primary"] - Colour family. `accent` paints
  *   the filled, outline and text variants in Additional Accent (its text variant
  *   hovers with an Accent tint so it also reads on an information MessageCard), `tertiary` in
@@ -294,6 +329,7 @@ const ICON_WRAPPER_STYLE = {
 export default function Button({
   variant = "filled",
   tone = "primary",
+  size = "medium",
   children,
   leadingIcon = null,
   trailingIcon = null,
@@ -308,7 +344,13 @@ export default function Button({
   const [pressed, setPressed] = useState(false);
 
   const styles = getVariantStyles(variant, tone);
-  let buttonStyle = { ...styles.base };
+  const sizing = SIZES[size] || SIZES.medium;
+  let buttonStyle = { ...styles.base, ...sizing.box };
+  const iconWrapperStyle = {
+    ...ICON_WRAPPER_STYLE,
+    width: sizing.icon,
+    height: sizing.icon,
+  };
 
   if (disabled) {
     buttonStyle = { ...buttonStyle, ...styles.disabled };
@@ -321,11 +363,11 @@ export default function Button({
   }
 
   if (leadingIcon != null) {
-    buttonStyle = { ...buttonStyle, ...WITH_LEADING_ICON };
+    buttonStyle = { ...buttonStyle, ...sizing.leading };
   }
 
   if (trailingIcon != null) {
-    buttonStyle = { ...buttonStyle, ...WITH_TRAILING_ICON };
+    buttonStyle = { ...buttonStyle, ...sizing.trailing };
   }
 
   buttonStyle = { ...buttonStyle, ...style };
@@ -337,8 +379,8 @@ export default function Button({
         type={type}
         className={
           className
-            ? `DesignSystem-Button MH-Type-Label-Base ${className}`
-            : "DesignSystem-Button MH-Type-Label-Base"
+            ? `DesignSystem-Button DesignSystem-Button--${size} ${sizing.typeClass} ${className}`
+            : `DesignSystem-Button DesignSystem-Button--${size} ${sizing.typeClass}`
         }
         style={buttonStyle}
         onClick={onClick}
@@ -353,13 +395,13 @@ export default function Button({
         {...rest}
       >
         {leadingIcon != null && (
-          <span className="DesignSystem-Button-LeadingIcon" style={ICON_WRAPPER_STYLE} aria-hidden>
+          <span className="DesignSystem-Button-LeadingIcon" style={iconWrapperStyle} aria-hidden>
             {leadingIcon}
           </span>
         )}
         {children}
         {trailingIcon != null && (
-          <span className="DesignSystem-Button-TrailingIcon" style={ICON_WRAPPER_STYLE} aria-hidden>
+          <span className="DesignSystem-Button-TrailingIcon" style={iconWrapperStyle} aria-hidden>
             {trailingIcon}
           </span>
         )}

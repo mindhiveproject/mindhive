@@ -11,6 +11,7 @@ import DownloadEmptyNotice, {
   getDownloadEmptyReason,
 } from "../Download/EmptyNotice";
 import { runCountsAsData } from "../../../../../lib/runInclusion";
+import BulkInclude from "./BulkInclude";
 
 export default function Header({
   study,
@@ -82,6 +83,11 @@ export default function Header({
                 </Button>
               </a>
             </div>
+            <BulkInclude
+              study={study}
+              participants={participants || []}
+              disabled={loading || !participants?.length}
+            />
           </div>
         </div>
         <div className="downloadOptions">

@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import { AgGridReact } from "ag-grid-react"; // AG Grid Component
@@ -11,6 +11,10 @@ import {
   planDerivations,
   withOverride,
 } from "../../../../../../lib/dataJournalDerivations";
+import {
+  restoreGridColumnState,
+  saveGridColumnState,
+} from "../../../../../../lib/dataJournalGridState";
 
 // @Yury, nned help making sure the func below has control
 export function CustomTooltip(params) {
@@ -29,7 +33,12 @@ export function CustomTooltip(params) {
   );
 }
 
+// How long a focused column stays tinted (cells and header).
+const COLUMN_FOCUS_FLASH_MS = 700;
+
 export default function ProcessMain({
+  datasetId,
+  focusColumnRef,
   data,
   variables,
   settings,
@@ -46,6 +55,60 @@ export default function ProcessMain({
   variablesRef.current = variables;
   const updateDatasetRef = useRef(updateDataset);
   updateDatasetRef.current = updateDataset;
+
+  // Lets the variables list scroll the grid to a column and flash it
+  // (Main.js hands the same ref to the Menu as onFocusVariable).
+  const gridApiRef = useRef(null);
+  const containerRef = useRef(null);
+  const headerFlashRef = useRef({ el: null, timer: null });
+  const focusColumn = useCallback((field) => {
+    const api = gridApiRef.current;
+    if (!field || !api || api.isDestroyed?.()) return;
+    const column = api.getColumn(field);
+    // Hidden columns can't be scrolled to: do nothing.
+    if (!column || !column.isVisible()) return;
+    api.ensureColumnVisible(column, "middle");
+    const reduceMotion =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    // Wait a frame so the cells and header scrolled into view are rendered.
+    requestAnimationFrame(() => {
+      if (api.isDestroyed?.()) return;
+      api.flashCells({
+        columns: [column],
+        flashDuration: reduceMotion ? COLUMN_FOCUS_FLASH_MS : COLUMN_FOCUS_FLASH_MS - 300,
+        fadeDuration: reduceMotion ? 0 : 300,
+      });
+      const prev = headerFlashRef.current;
+      if (prev.timer) clearTimeout(prev.timer);
+      prev.el?.classList.remove("columnFocusFlash");
+      const colId = column.getColId();
+      const selector =
+        typeof CSS !== "undefined" && CSS.escape
+          ? `.ag-header-cell[col-id="${CSS.escape(colId)}"]`
+          : null;
+      const headerEl = selector
+        ? containerRef.current?.querySelector(selector)
+        : null;
+      if (!headerEl) return;
+      headerEl.classList.add("columnFocusFlash");
+      headerFlashRef.current = {
+        el: headerEl,
+        timer: setTimeout(() => {
+          headerEl.classList.remove("columnFocusFlash");
+          headerFlashRef.current = { el: null, timer: null };
+        }, COLUMN_FOCUS_FLASH_MS),
+      };
+    });
+  }, []);
+  useEffect(() => {
+    if (!focusColumnRef) return undefined;
+    focusColumnRef.current = focusColumn;
+    return () => {
+      if (focusColumnRef.current === focusColumn) focusColumnRef.current = null;
+      clearTimeout(headerFlashRef.current.timer);
+    };
+  }, [focusColumnRef, focusColumn]);
 
   const frozen = useMemo(() => planDerivations(variables).frozen, [variables]);
   const derivedNote = (variable) => {
@@ -136,9 +199,18 @@ export default function ProcessMain({
   };
 
   const onGridReady = (params) => {
+    gridApiRef.current = params.api;
     if (filter && Object.keys(filter).length) {
       params.api.setFilterModel(filter);
     }
+    restoreGridColumnState(datasetId, params.api);
+  };
+
+  // Column order, widths and sort are the viewer's own layout: kept for the
+  // browser session, not saved to the dataset (lib/dataJournalGridState.js).
+  const saveColumnLayout = (event) => {
+    if (event?.finished === false) return; // mid-drag
+    saveGridColumnState(datasetId, event?.api);
   };
 
   // A cell edit goes through the same path as every other change: saved in
@@ -164,12 +236,18 @@ export default function ProcessMain({
     onFilterChanged: onFilterChanged,
     onCellValueChanged: onCellValueChanged,
     onGridReady: onGridReady,
+    onColumnMoved: saveColumnLayout,
+    onColumnResized: saveColumnLayout,
+    onSortChanged: saveColumnLayout,
+    // keep the user's column order when columnDefs are rebuilt (each render)
+    maintainColumnOrder: true,
     suppressFieldDotNotation: true,
   };
 
   if (data && data?.length) {
     return (
       <div
+        ref={containerRef}
         className="ag-theme-quartz" // applying the grid theme
         style={{ width: "100%", height: "100%" }}
       >

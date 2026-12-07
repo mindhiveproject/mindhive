@@ -50,7 +50,7 @@ export const GET_DATASOURCES = gql`
   ) {
     datasources(
       where: $where
-      orderBy: [{ updatedAt: desc }, { createdAt: desc }]
+      orderBy: [{ updatedAt: desc }, { createdAt: desc }, { id: desc }]
       take: $take
       skip: $skip
     ) {

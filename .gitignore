@@ -21,3 +21,6 @@ scripts/debug/*
 keystone/jspsych-archives/*
 scripts/deploy.sh
 docs/deployment.md
+
+# private local notes & tools for development
+.privateNotes/

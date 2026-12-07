@@ -2,7 +2,6 @@ import { useMemo, useRef, useState } from "react";
 import { useQuery } from "@apollo/client";
 
 import { GET_DATASOURCES } from "../../../../Queries/Datasource";
-import { sortDatasourcesByMostRecent } from "../../../../../lib/dataJournalDatasources";
 
 /** Datasets per "Show more" step. */
 export const DATASOURCES_PAGE_SIZE = 24;
@@ -43,10 +42,9 @@ export function usePagedDatasources({ where, skip = false }) {
   const shown =
     data || (lastRef.current.whereKey === whereKey ? lastRef.current.data : null);
 
-  const datasources = useMemo(
-    () => sortDatasourcesByMostRecent(shown?.datasources),
-    [shown?.datasources],
-  );
+  // Keep the server's order (updatedAt desc): re-sorting here would scatter
+  // each "Show more" page through the rows already on screen.
+  const datasources = useMemo(() => shown?.datasources || [], [shown?.datasources]);
   const totalCount = shown?.datasourcesCount ?? datasources.length;
 
   return {

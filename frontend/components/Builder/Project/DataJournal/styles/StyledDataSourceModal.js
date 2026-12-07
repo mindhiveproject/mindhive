@@ -162,3 +162,50 @@ export const StyledDataSourceOption = styled.div`
     color: #999;
   }
 `;
+
+// One group of datasets in the journal's "Select data sources" window.
+export const StyledSection = styled.section`
+  & + & {
+    margin-top: 24px;
+    padding-top: 16px;
+    border-top: 1px solid #e6e6e6;
+  }
+  .section-title,
+  .section-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 4px;
+    font: var(--MH-Type-Title-Base);
+    letter-spacing: 0;
+    color: #333;
+  }
+  .section-toggle {
+    width: 100%;
+    padding: 0;
+    border: none;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+  }
+  .section-count {
+    padding: 0 8px;
+    border-radius: 10px;
+    background: #f0f0f0;
+    font: var(--MH-Type-Label-Base);
+    color: #666;
+  }
+  .section-hint,
+  .section-empty {
+    margin: 0 0 12px;
+    font: var(--MH-Type-Body-Small);
+    color: #666;
+  }
+  .section-more {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 16px;
+  }
+`;
