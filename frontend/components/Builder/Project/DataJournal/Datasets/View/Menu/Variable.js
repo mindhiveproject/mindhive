@@ -15,6 +15,7 @@ import { nameProblem } from "./Operations/Field";
 export default function Variable({
   column,
   onVariableChange,
+  onFocusVariable,
   variables,
   allowRename = false,
 }) {
@@ -73,6 +74,24 @@ export default function Variable({
     ? "/assets/icons/eye_close.svg"
     : "/assets/icons/eye_open.svg";
 
+  // Clicking the row (or its name, by keyboard) scrolls the grid to the
+  // column. Hidden columns aren't in the grid, so their row does nothing.
+  const canFocus = !isHidden && Boolean(column?.field) && Boolean(onFocusVariable);
+  const handleRowClick = (event) => {
+    if (!canFocus) return;
+    // Ignore clicks from portaled content (the ⋮ menu, the rename modal)
+    // and from the row's own buttons, except the name.
+    if (!event.currentTarget.contains(event.target)) return;
+    const button = event.target.closest?.("button, input, a, [role='menuitem']");
+    if (button && !button.classList.contains("variableRowName")) return;
+    onFocusVariable(column.field);
+  };
+  const focusAriaLabel = t(
+    "dataJournal.datasetMenu.variable.focusAria",
+    { name: label },
+    { default: "Show {{name}} in the table" },
+  );
+
   const eyeAriaLabel = isHidden
     ? t("dataJournal.datasetMenu.variable.showAria", { name: label }, {
         default: "Show {{name}}",
@@ -130,7 +149,17 @@ export default function Variable({
   }, [label, canRename, canDelete, column?.field, onVariableChange, t]);
 
   return (
-    <div className={isHidden ? "variableRow hidden" : "variableRow"}>
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the name button is the keyboard path
+    <div
+      className={[
+        "variableRow",
+        isHidden ? "hidden" : "",
+        canFocus ? "variableRow--focusable" : "",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+      onClick={handleRowClick}
+    >
       <div className="variableRowHeader">
         <div className="variableRowLabel">
           <IconButton
@@ -143,9 +172,20 @@ export default function Variable({
             title={eyeAriaLabel}
             style={ROW_ICON_BUTTON_STYLE}
           />
-          <span className="variableRowName" title={label}>
-            {label}
-          </span>
+          {canFocus ? (
+            <button
+              type="button"
+              className="variableRowName"
+              title={label}
+              aria-label={focusAriaLabel}
+            >
+              {label}
+            </button>
+          ) : (
+            <span className="variableRowName" title={label}>
+              {label}
+            </span>
+          )}
         </div>
         {showActionsMenu ? (
           <div className="variableRowActions">

@@ -205,6 +205,31 @@ export const StyledDatasetView = styled.div`
           color: #000000;
         }
 
+        /* Name as a button (focusable rows): reset to look like text. */
+        button.variableRowName {
+          flex: 1 1 auto;
+          padding: 0;
+          border: none;
+          background: none;
+          text-align: left;
+          cursor: inherit;
+          border-radius: 4px;
+
+          &:focus-visible {
+            outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
+            outline-offset: 2px;
+          }
+        }
+
+        .variableRow--focusable {
+          cursor: pointer;
+
+          &:hover {
+            border-color: #c4c4c4;
+            background: #f8fafc;
+          }
+        }
+
         .DesignSystem-IconButton-Icon img {
           width: 20px;
           height: 20px;
@@ -304,10 +329,25 @@ export const StyledDatasetView = styled.div`
       --ag-border-color: #e0e0e0;
       --ag-row-hover-color: #f1f5f9;
       --ag-background-color: #ffffff;
+      /* Flash when a variable row focuses its column (Table.js focusColumn). */
+      --ag-value-change-value-highlight-background-color: var(--MH-Theme-Tertiary-Light, #F6F9F8);
       height: 100%;
       width: 100%;
       --ag-wrapper-border-radius: 12px;
       border-radius: 12px;
+
+      .ag-header-cell {
+        transition: background-color 300ms ease-out;
+      }
+      .ag-header-cell.columnFocusFlash {
+        background-color: var(--MH-Theme-Tertiary-Light, #F6F9F8);
+        transition: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .ag-header-cell {
+          transition: none;
+        }
+      }
 
       /* Stop a sideways trackpad scroll at the grid's edge, so it never
          reaches the browser's swipe-back gesture. */

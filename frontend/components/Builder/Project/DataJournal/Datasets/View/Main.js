@@ -64,6 +64,8 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
 
   const writeModeRef = useRef(writeMode);
   writeModeRef.current = writeMode;
+  // Set by the grid (Table.js): scrolls to a column and flashes it.
+  const focusColumnRef = useRef(null);
   const dataRef = useRef(data);
   dataRef.current = data;
   const variablesRef = useRef(variables);
@@ -307,6 +309,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
       <div className="dataset-content">
         <div className="left-panel">
           <Menu
+            onFocusVariable={(field) => focusColumnRef.current?.(field)}
             dataset={dataset}
             data={data}
             variables={variables}
@@ -358,6 +361,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
           ) : (
             <Table
               key={dataset?.id}
+              focusColumnRef={focusColumnRef}
               datasetId={dataset?.id}
               data={data}
               variables={variables}

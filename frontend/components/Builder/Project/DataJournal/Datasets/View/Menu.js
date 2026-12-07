@@ -150,6 +150,7 @@ export default function Menu({
   components,
   updateDataset,
   onVariableChange,
+  onFocusVariable,
   writeMode,
   canCopy = false,
   onRequestCopy,
@@ -264,6 +265,7 @@ export default function Menu({
         key={column.field || `${keyPrefix}-${index}`}
         column={column}
         onVariableChange={onVariableChange}
+        onFocusVariable={onFocusVariable}
         variables={variables}
         allowRename={canMutateStructure}
       />

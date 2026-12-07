@@ -586,6 +586,7 @@
 			"variable": {
 				"delete": "Delete",
 				"hideAria": "Hide {{name}}",
+				"focusAria": "Show {{name}} in the table",
 				"moreActionsAria": "More actions for {{name}}",
 				"originalField": "Column id: {{field}}",
 				"originalNameInMenu": "Original name: {{field}}",
