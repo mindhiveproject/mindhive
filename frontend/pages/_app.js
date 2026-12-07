@@ -20,6 +20,7 @@ import Authorized, { UserContext } from "../components/Global/Authorized";
 import HelpCenter from "../components/Global/HelpCenter";
 import TicketOverlay from "../components/Global/TicketOverlay";
 import { localeToBcp47 } from "../lib/localeToBcp47";
+import { useTrackLastNonBuilderPath } from "../components/Builder/shared/lastPage";
 
 // The bar is the only route-change signal; the corner spinner duplicated it.
 NProgress.configure({ showSpinner: false, minimum: 0.15, trickleSpeed: 120 });
@@ -82,9 +83,16 @@ function LanguageSyncWrapper({ children }) {
   return children;
 }
 
+// Remembers the last page outside the builder for the builder's back button.
+function LastPageTracker() {
+  useTrackLastNonBuilderPath();
+  return null;
+}
+
 function MyApp({ Component, pageProps, apollo }) {
   return (
     <ApolloProvider client={apollo}>
+      <LastPageTracker />
       <Site>
         <Authorized>
           <LanguageSyncWrapper>
