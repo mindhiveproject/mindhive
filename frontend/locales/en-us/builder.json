@@ -2145,6 +2145,7 @@
 		"templateAutoUpdateOn": "Auto-update: ON",
 		"templateBanner": "You are editing a class project template. Changes can be applied to all student boards.",
 		"templateSectionAdminSettings": "Admin settings",
+		"advancedOptionsSections": "Advanced options sections",
 		"templateSectionAutoUpdate": "Auto-update",
 		"templateSectionBoardType": "",
 		"templateSectionStudentSettings": "Student settings",
