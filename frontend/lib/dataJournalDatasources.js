@@ -307,6 +307,77 @@ export function buildDatasourcesWhere() {
 }
 
 /**
+ * Datasets of the journal's board: on its project board or study, or made by
+ * the board's author or collaborators (the students it belongs to).
+ * @param {{ projectId?: string | null, studyId?: string | null }} params
+ * @returns {Record<string, unknown> | null}
+ */
+function journalBoardWhere({ projectId, studyId }) {
+  const or = [];
+  if (projectId) {
+    or.push({ project: { id: { equals: projectId } } });
+    const onBoard = { some: { id: { equals: projectId } } };
+    or.push({
+      author: {
+        OR: [{ authorOfProposal: onBoard }, { collaboratorInProposal: onBoard }],
+      },
+    });
+  }
+  if (studyId) or.push({ study: { id: { equals: studyId } } });
+  return or.length ? { OR: or } : null;
+}
+
+/**
+ * Where-clauses for the sections of the journal's "Select data sources"
+ * window, which never overlap: the journal board's datasets, then the user's
+ * own, then everything else they may read. Datasets already attached to the
+ * journal are listed apart, so every section leaves them out.
+ *
+ * @param {{
+ *   projectId?: string | null,
+ *   studyId?: string | null,
+ *   userId?: string | null,
+ *   attachedIds?: string[],
+ *   search?: string,
+ * }} params
+ * @returns {{ board: Record<string, unknown> | null, mine: Record<string, unknown> | null, others: Record<string, unknown> }}
+ */
+export function buildJournalAttachSectionsWhere({
+  projectId,
+  studyId,
+  userId,
+  attachedIds = [],
+  search = "",
+}) {
+  const notAttached = attachedIds.length
+    ? [{ id: { notIn: attachedIds } }]
+    : [];
+  const board = journalBoardWhere({ projectId, studyId });
+  const mineOnly = userId ? { author: { id: { equals: userId } } } : null;
+  const term = search.trim();
+  const matchesSearch = term
+    ? [{ title: { contains: term, mode: "insensitive" } }]
+    : [];
+  const listedAbove = [board, mineOnly].filter(Boolean);
+
+  return {
+    board: board ? { AND: [...notAttached, board] } : null,
+    mine: mineOnly
+      ? {
+          AND: [...notAttached, mineOnly, ...(board ? [{ NOT: [board] }] : [])],
+        }
+      : null,
+    others: {
+      AND: [
+        ...notAttached,
+        ...matchesSearch,
+        ...(listedAbove.length ? [{ NOT: listedAbove }] : []),
+      ],
+    },
+  };
+}
+
+/**
  * @param {{ journal?: Array<{ isPublic?: boolean | null, isTemplate?: boolean | null }> | null }} datasource
  */
 export function isDatasourceLockedFromPublicTemplate(datasource) {
@@ -400,10 +471,21 @@ export function canRenameDatasource(datasource, userId) {
 }
 
 /**
- * Attach to a journal part: author or collaborator with edit rights.
+ * Attach to a journal part: author or collaborator with edit rights. The
+ * journal's teaching team (class staff, admins) may also attach the datasets
+ * of the journal's board, its students' included (`teachingTeamOnBoard`).
+ * The server only asks that the dataset be readable.
+ * @param {object} datasource
+ * @param {string | undefined | null} userId
+ * @param {{ teachingTeamOnBoard?: boolean }} [options]
  */
-export function canAttachDatasourceToJournal(datasource, userId) {
+export function canAttachDatasourceToJournal(
+  datasource,
+  userId,
+  { teachingTeamOnBoard = false } = {},
+) {
   if (!userId) return false;
+  if (teachingTeamOnBoard) return true;
   if (datasource?.author?.id === userId) return true;
   return isDatasourceEditableCollaborator(datasource, userId);
 }
