@@ -220,6 +220,7 @@ export const MY_STUDY = gql`
       }
       classes {
         id
+        code
       }
       consent {
         id

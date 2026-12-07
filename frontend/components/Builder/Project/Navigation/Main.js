@@ -21,12 +21,13 @@ import IconButton from "../../../DesignSystem/IconButton";
 import Navbar, { NavbarItem } from "../../../DesignSystem/Navbar";
 import { NavigateBackIcon } from "../../../DesignSystem/Icons";
 import {
+  builderBackHref,
   builderHref,
-  dashboardBackPath,
   getBuilderMode,
   getNavTabs,
   isProjectArea,
 } from "../../shared/identity";
+import { getLastNonBuilderPath } from "../../shared/lastPage";
 
 // Bar sizes (px of the bar itself, not the viewport).
 const BAR_XL = 1440;
@@ -262,7 +263,12 @@ export default function Navigation({
               return;
             }
           }
-          router.push({ pathname: dashboardBackPath(area) });
+          // The page the user came from wins; a fresh tab or deep link has
+          // none and goes to the class page (or Develop).
+          router.push(
+            getLastNonBuilderPath() ||
+              builderBackHref({ area, user, project, study })
+          );
         }}
       />
       {!hideTitle && (
