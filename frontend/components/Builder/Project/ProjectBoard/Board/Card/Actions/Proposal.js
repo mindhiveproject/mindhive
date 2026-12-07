@@ -192,6 +192,7 @@ export default function Proposal({
       milestone,
       milestones,
       updateCard: updateCardContent,
+      actor: user,
     });
 
     const updateInput = buildDualWriteUpdate(

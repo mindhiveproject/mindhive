@@ -36,8 +36,14 @@ export function cardsInMilestone(board, stepKey, milestones = []) {
 // `{ id, previousEntries }` per card, the snapshot being what the student
 // edits on the card. `board` must be the board as it stood before the
 // submission, so a card's locked state is read from before this milestone
-// locks it.
-export function milestoneSnapshotWrites(board, cards, milestone, milestones = []) {
+// locks it. `extras` ({ actor, setByTeacher }) is recorded on each attempt.
+export function milestoneSnapshotWrites(
+  board,
+  cards,
+  milestone,
+  milestones = [],
+  extras = {}
+) {
   const submitStatuses = buildSubmitStatuses(board, milestones);
   return (cards || [])
     .filter((card) => card?.id)
@@ -52,7 +58,8 @@ export function milestoneSnapshotWrites(board, cards, milestone, milestones = []
         previousEntries: withPreviousEntry(
           card,
           milestone,
-          editableCardContent(card, locked)
+          editableCardContent(card, locked),
+          extras
         ),
       };
     });
@@ -65,9 +72,14 @@ export function writeMilestoneSnapshots({
   milestone,
   milestones,
   updateCard,
+  actor,
+  setByTeacher = false,
 }) {
   return Promise.all(
-    milestoneSnapshotWrites(board, cards, milestone, milestones).map(
+    milestoneSnapshotWrites(board, cards, milestone, milestones, {
+      actor,
+      setByTeacher,
+    }).map(
       ({ id, previousEntries }) =>
         updateCard({ variables: { id, input: { previousEntries } } })
     )

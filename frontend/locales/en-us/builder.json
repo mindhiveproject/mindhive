@@ -1811,6 +1811,7 @@
 		"commentsPlaceholder": "Add your comment here...",
 		"expandOriginalEntry": "Expand to see your original entry",
 		"originalEntry": "Your original entry",
+		"entryAttempt": "{{title}} (submission {{attempt}})",
 		"previousEntries": "Your previous entries",
 		"forTeacherAndCollaborators": "For my teacher and project collaborators only",
 		"instructions": "Instructions",

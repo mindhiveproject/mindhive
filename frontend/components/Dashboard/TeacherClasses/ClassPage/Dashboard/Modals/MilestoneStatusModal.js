@@ -143,6 +143,8 @@ export default function MilestoneStatusModal({
       milestone: boardMilestone,
       milestones,
       updateCard: updateCardContent,
+      actor: user,
+      setByTeacher: true,
     });
     await updateBoard({
       variables: {
