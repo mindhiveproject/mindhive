@@ -29,7 +29,16 @@ export const GET_DATA_JOURNALS = gql`
         }
         datasources(orderBy: [{ updatedAt: desc }]) {
           id
+          title
           dataOrigin
+          author {
+            id
+            username
+          }
+          collaboratorsCanEdit
+          collaborators {
+            id
+          }
           createdAt
           updatedAt
         }
