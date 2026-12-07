@@ -324,61 +324,87 @@ const flattenBoards = (proposalBoards, classMeta = {}, shape = "long") => {
   return rows;
 };
 
+// Review answers are strings for text questions, `{ subA, subB }` for dual
+// text areas and arrays of ids for the task selector: render them as text.
+const formatReviewAnswer = (answer) => {
+  if (answer === null || answer === undefined) return "";
+  if (Array.isArray(answer)) {
+    return answer
+      .map((entry) =>
+        entry && typeof entry === "object"
+          ? entry.id || entry.title || entry.name || JSON.stringify(entry)
+          : entry
+      )
+      .filter((entry) => entry !== null && entry !== undefined && entry !== "")
+      .join("; ");
+  }
+  if (typeof answer === "object") {
+    return Object.entries(answer)
+      .map(([key, value]) => `${key}: ${formatReviewAnswer(value)}`)
+      .join(" | ");
+  }
+  return answer;
+};
+
+// Column label for one review item in the wide export. Falls back to the
+// item's name when the question text is empty (e.g. the task selector), and
+// disambiguates labels already used in the same review.
+const reviewItemColumn = (item, index, usedColumns) => {
+  const question = (item?.question || "").trim();
+  const itemName = item?.name ?? index + 1;
+  let column = `reviewQuestion::${question || `Item ${itemName}`}`;
+  if (usedColumns.has(column)) {
+    column = `${column} (${itemName})`;
+  }
+  let suffix = 2;
+  const baseColumn = column;
+  while (usedColumns.has(column)) {
+    column = `${baseColumn} ${suffix}`;
+    suffix += 1;
+  }
+  usedColumns.add(column);
+  return column;
+};
+
 const flattenReviews = (proposalBoards, classMeta = {}, shape = "long") => {
-  const rows = [];
+  const longRows = [];
+  const wideRows = [];
   proposalBoards.forEach((board) => {
     board.reviews?.forEach((review) => {
-      if (Array.isArray(review.content)) {
-        console.log("review", review);
-        review.content.forEach((item) => {
-          rows.push({
-            boardId: board.id,
-            reviewsCount: board.reviewsCount,
-            reviewId: review.id,
-            reviewStage: review.stage,
-            reviewUpvotedByCount: review.upvotedBy?.length || 0,
-            reviewCreatedAt: review.createdAt,
-            reviewAuthorId: review.author?.id || "",
-            reviewAuthorUsername: review.author?.username || "",
-            reviewQuestion: item?.question || "",
-            reviewAnswer: item?.answer || "",
-            submitProposalStatus: board.submitProposalStatus,
-            selectionReason: board.selectionReason || "",
-            boardTitle: board.title,
-            classTitle: classMeta.title || "",
-          });
+      if (!Array.isArray(review.content)) return;
+      const reviewMeta = {
+        boardId: board.id,
+        reviewsCount: board.reviewsCount,
+        reviewId: review.id,
+        reviewStage: review.stage,
+        reviewUpvotedByCount: review.upvotedBy?.length || 0,
+        reviewCreatedAt: review.createdAt,
+        reviewAuthorId: review.author?.id || "",
+        reviewAuthorUsername: review.author?.username || "",
+      };
+      const boardMeta = {
+        submitProposalStatus: board.submitProposalStatus,
+        selectionReason: board.selectionReason || "",
+        boardTitle: board.title,
+        classTitle: classMeta.title || "",
+      };
+      const wideRow = { ...reviewMeta, ...boardMeta };
+      const usedColumns = new Set();
+      review.content.forEach((item, index) => {
+        const answer = formatReviewAnswer(item?.answer);
+        longRows.push({
+          ...reviewMeta,
+          reviewQuestion: item?.question || "",
+          reviewAnswer: answer,
+          ...boardMeta,
         });
-      }
+        wideRow[reviewItemColumn(item, index, usedColumns)] = answer;
+      });
+      if (review.content.length > 0) wideRows.push(wideRow);
     });
   });
 
-  if (shape === "wide" && rows.length > 0) {
-    const grouped = new Map();
-    rows.forEach((row) => {
-      const key = `${row.boardId}::${row.reviewId}`;
-      if (!grouped.has(key)) {
-        grouped.set(key, {
-          boardId: row.boardId,
-          reviewsCount: row.reviewsCount,
-          reviewId: row.reviewId,
-          reviewStage: row.reviewStage,
-          reviewUpvotedByCount: row.reviewUpvotedByCount,
-          reviewCreatedAt: row.reviewCreatedAt,
-          reviewAuthorId: row.reviewAuthorId,
-          reviewAuthorUsername: row.reviewAuthorUsername,
-          submitProposalStatus: row.submitProposalStatus,
-          selectionReason: row.selectionReason,
-          boardTitle: row.boardTitle,
-          classTitle: row.classTitle,
-        });
-      }
-      const base = grouped.get(key);
-      base[`reviewQuestion::${row.reviewQuestion}`] = row.reviewAnswer;
-    });
-    return Array.from(grouped.values());
-  }
-
-  return rows;
+  return shape === "wide" ? wideRows : longRows;
 };
 
 const maybeStripBoardTitle = (rows = [], includeBoardTitle = false) => {
@@ -392,8 +418,23 @@ const maybeStripBoardTitle = (rows = [], includeBoardTitle = false) => {
 
 const convertToCSV = (data) => {
   if (!data || data.length === 0) return "";
-  const headers = Object.keys(data[0]).join(",");
-  const rows = data.map((row) => Object.values(row).map(escapeCSV).join(","));
+  // Rows can carry different columns (wide exports pivot each review's or
+  // board's own questions/cards), so the header is the union of every row's
+  // keys in first-seen order and each cell is looked up by column name.
+  const columns = [];
+  const seen = new Set();
+  data.forEach((row) => {
+    Object.keys(row || {}).forEach((key) => {
+      if (!seen.has(key)) {
+        seen.add(key);
+        columns.push(key);
+      }
+    });
+  });
+  const headers = columns.map(escapeCSV).join(",");
+  const rows = data.map((row) =>
+    columns.map((column) => escapeCSV(row?.[column])).join(",")
+  );
   return [headers, ...rows].join("\n");
 };
 
