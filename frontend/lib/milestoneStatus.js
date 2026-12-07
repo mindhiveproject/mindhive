@@ -1,5 +1,8 @@
 import { getTabBySelector } from "./feedbackCenterTabs";
 import { getMilestoneByKey } from "./milestones";
+import { buildDualWriteUpdate, isLockedStatus } from "./milestoneStatusWrite";
+
+export { buildDualWriteUpdate };
 
 export const LEGACY_STATUS_FIELDS = {
   SUBMITTED_AS_PROPOSAL: {
@@ -28,10 +31,8 @@ const DEFAULT_STATUS = "NOT_STARTED";
 
 // Submitted and finished both keep a milestone's cards locked (a finished
 // study stays locked until a teacher reopens it).
-const LOCKED_STATUSES = ["SUBMITTED", "FINISHED"];
-
 export function isLockedMilestoneStatus(status) {
-  return LOCKED_STATUSES.includes(status);
+  return isLockedStatus(status);
 }
 
 function isStudyTargetMilestone(milestoneKey, milestone) {
@@ -141,59 +142,6 @@ export function buildMilestoneStatusFromLegacyBoard(board, milestones = []) {
   }
 
   return result;
-}
-
-export function buildDualWriteUpdate(
-  milestone,
-  { status, openForComments, openForParticipation },
-  existingMilestoneStatus = {}
-) {
-  if (!milestone?.key) {
-    return {};
-  }
-
-  const entry = { status: status || DEFAULT_STATUS };
-
-  if (milestone.statusTarget === "study") {
-    entry.openForParticipation = !!openForParticipation;
-  } else {
-    entry.openForComments = !!openForComments;
-  }
-
-  const milestoneStatus = {
-    ...(existingMilestoneStatus || {}),
-    [milestone.key]: entry,
-  };
-
-  const patch = { milestoneStatus };
-
-  if (milestone.legacyBoardStatusField) {
-    patch[milestone.legacyBoardStatusField] = entry.status;
-  }
-  if (milestone.legacyOpenForCommentsField) {
-    patch[milestone.legacyOpenForCommentsField] = !!openForComments;
-  }
-
-  if (milestone.statusTarget === "study") {
-    // `study` is a relationship on ProposalBoard, so Keystone types the input
-    // as StudyRelateToOneForUpdateInput — raw scalar fields are rejected. Wrap
-    // the write in `{ update: {...} }` so Keystone runs a nested update on the
-    // linked Study row.
-    const studyUpdate = {
-      dataCollectionStatus: entry.status,
-      dataCollectionOpenForParticipation: !!openForParticipation,
-    };
-    // Restore the pre-milestone-refactor behavior: when a student submits the
-    // data-collection action for the first time, stamp Study.dataCollectionData
-    // to REAL_DATA. Research exports key on this field; leaving it at the
-    // default NOT_DEFINED silently undercounts real-data submissions.
-    if (entry.status === "SUBMITTED") {
-      studyUpdate.dataCollectionData = "REAL_DATA";
-    }
-    patch.study = { update: studyUpdate };
-  }
-
-  return patch;
 }
 
 export function buildSubmitStatuses(board, milestones = []) {

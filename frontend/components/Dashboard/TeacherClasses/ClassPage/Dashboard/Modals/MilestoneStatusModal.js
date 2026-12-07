@@ -1,10 +1,17 @@
-import { useMutation, useQuery } from "@apollo/client";
+import { useApolloClient, useMutation, useQuery } from "@apollo/client";
 import { useState } from "react";
 import styled from "styled-components";
 import useTranslation from "next-translate/useTranslation";
 
 import { DASHBOARD_PROJECT_CARDS_QUERY } from "../../../../../Queries/Classes";
-import { UPDATE_PROJECT_BOARD } from "../../../../../Mutations/Proposal";
+import {
+  UPDATE_CARD_EDIT,
+  UPDATE_PROJECT_BOARD,
+} from "../../../../../Mutations/Proposal";
+import { CREATE_LOG } from "../../../../../Mutations/Log";
+import { PROPOSAL_QUERY } from "../../../../../Queries/Proposal";
+import { RESOLVE_MILESTONES_FOR_BOARD } from "../../../../../Queries/Milestone";
+import { useUser } from "../../../../../Utils/Access/User";
 import { SET_STUDY_DATA_COLLECTION } from "../../../../../Queries/Study";
 import { DATA_COLLECTION_REFETCH } from "../../../../../Builder/shared/studyDataCollection/useStudyDataCollection";
 import {
@@ -14,7 +21,14 @@ import {
 import {
   actionCardMatchesReviewStep,
   isActionCard,
+  resolveMilestonesFromQuery,
 } from "../../../../../../lib/milestones";
+import {
+  cardsInMilestone,
+  isMilestoneSubmission,
+  milestoneSubmissionLogInput,
+  writeMilestoneSnapshots,
+} from "../../../../../../lib/milestoneSubmission";
 
 import Button from "../../../../../DesignSystem/Button";
 import Chip from "../../../../../DesignSystem/Chip";
@@ -63,6 +77,10 @@ export default function MilestoneStatusModal({
   const [setDataCollection] = useMutation(SET_STUDY_DATA_COLLECTION, {
     refetchQueries: [...refetchQueries, ...DATA_COLLECTION_REFETCH],
   });
+  const [updateCardContent] = useMutation(UPDATE_CARD_EDIT);
+  const [createLog] = useMutation(CREATE_LOG);
+  const client = useApolloClient();
+  const { user } = useUser();
 
   const save = async ({ status, open: openFlag }) => {
     const studyId = project?.study?.id;
@@ -75,20 +93,80 @@ export default function MilestoneStatusModal({
       });
       return;
     }
-    if (milestone && data?.projectId) {
-      await updateBoard({
-        variables: {
-          id: data.projectId,
-          input: buildDualWriteUpdate(
-            milestone,
-            isStudy
-              ? { status, openForParticipation: openFlag }
-              : { status, openForComments: openFlag },
-            project?.milestoneStatus || {}
-          ),
-        },
-      });
+    if (!milestone || !data?.projectId) return;
+    if (!isStudy && isMilestoneSubmission(storedStatus, status)) {
+      await submitForStudent({ status, open: openFlag });
+      return;
     }
+    await updateBoard({
+      variables: {
+        id: data.projectId,
+        input: buildDualWriteUpdate(
+          milestone,
+          isStudy
+            ? { status, openForParticipation: openFlag }
+            : { status, openForComments: openFlag },
+          project?.milestoneStatus || {},
+          { actor: user }
+        ),
+      },
+    });
+  };
+
+  // A teacher locking a board milestone leaves what the student's own
+  // submission leaves (Actions/Proposal.js): a snapshot of each included
+  // card in its previousEntries, then the status, then a Log row. Reads the
+  // board fresh, with its cards' content and its template's milestones.
+  const submitForStudent = async ({ status, open: openFlag }) => {
+    const boardId = data.projectId;
+    const [{ data: boardData }, { data: milestonesData }] = await Promise.all([
+      client.query({
+        query: PROPOSAL_QUERY,
+        variables: { id: boardId },
+        fetchPolicy: "network-only",
+      }),
+      client.query({
+        query: RESOLVE_MILESTONES_FOR_BOARD,
+        variables: { boardId },
+        fetchPolicy: "network-only",
+      }),
+    ]);
+    const board = boardData?.proposalBoard;
+    const milestones = resolveMilestonesFromQuery(milestonesData);
+    const boardMilestone =
+      milestones.find((m) => m?.key === milestone.key) || milestone;
+    const cards = cardsInMilestone(board, boardMilestone.key, milestones);
+
+    await writeMilestoneSnapshots({
+      board,
+      cards,
+      milestone: boardMilestone,
+      milestones,
+      updateCard: updateCardContent,
+    });
+    await updateBoard({
+      variables: {
+        id: boardId,
+        input: buildDualWriteUpdate(
+          boardMilestone,
+          { status, openForComments: openFlag },
+          board?.milestoneStatus || project?.milestoneStatus || {},
+          { actor: user }
+        ),
+      },
+    });
+    await createLog({
+      variables: {
+        input: milestoneSubmissionLogInput({
+          milestone: boardMilestone,
+          userId: user?.id,
+          boardId,
+          classId: board?.usedInClass?.id || classId,
+          cards,
+          setByTeacher: true,
+        }),
+      },
+    });
   };
 
   const run = async (action, work) => {

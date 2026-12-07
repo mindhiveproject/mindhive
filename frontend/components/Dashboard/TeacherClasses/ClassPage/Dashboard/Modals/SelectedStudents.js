@@ -5,6 +5,7 @@ import useTranslation from "next-translate/useTranslation";
 
 import { UPDATE_PROJECT_BOARD } from "../../../../../Mutations/Proposal";
 import { buildDualWriteUpdate } from "../../../../../../lib/milestoneStatus";
+import { useUser } from "../../../../../Utils/Access/User";
 import { SET_STUDY_DATA_COLLECTION } from "../../../../../Queries/Study";
 import { DATA_COLLECTION_REFETCH } from "../../../../../Builder/shared/studyDataCollection/useStudyDataCollection";
 import Button from "../../../../../DesignSystem/Button";
@@ -31,6 +32,7 @@ export const SelectedStudentsModal = ({
 }) => {
   const { t } = useTranslation("classes");
   const [failed, setFailed] = useState(false);
+  const { user } = useUser();
 
   const isStudy = milestone?.statusTarget === "study";
   const stage = milestone?.title || milestone?.key || "";
@@ -94,7 +96,8 @@ export const SelectedStudentsModal = ({
                 isStudy
                   ? { status: "IN_PROGRESS", openForParticipation: false }
                   : { status: "IN_PROGRESS", openForComments: false },
-                student.project?.milestoneStatus || {}
+                student.project?.milestoneStatus || {},
+                { actor: user }
               ),
             },
           })
