@@ -143,12 +143,17 @@ export const ProposalCard = list({
      */
     settings: json(),
     /**
-     * Snapshots of the card's entry, one per milestone that submitted it to
-     * the feedback center, keyed by milestone key. Resubmitting a milestone
-     * overwrites its snapshot. Student-owned: template propagation leaves it
-     * alone.
+     * Snapshots of the card's entry at each submission of a milestone that
+     * includes it, keyed by milestone key, oldest first. Append-only: a
+     * resubmission adds an attempt. Student-owned: template propagation and
+     * board copies leave it alone.
      *
-     * { [milestoneKey]: { milestoneId?, title, content, submittedAt } }
+     * { [milestoneKey]: [ { milestoneId?, title, content, submittedAt,
+     *                       submittedBy?: { id, username }, setByTeacher? } ] }
+     *
+     * Rows written before 2026-12 hold one bare object per key instead of a
+     * list; readers normalise both (frontend/lib/previousEntriesShape.js) and
+     * the next write converts the row. No backfill.
      */
     previousEntries: json(),
     section: relationship({

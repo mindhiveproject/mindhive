@@ -1497,16 +1497,23 @@ export default function ProposalCard({
                     {t("mainCard.previousEntries", "Your previous entries")}
                   </div>
                   {previousEntries.map((entry) => {
-                    const open = openEntryKeys.includes(entry.key);
+                    const open = openEntryKeys.includes(entry.entryKey);
+                    // A milestone submitted more than once lists each attempt.
                     const label = entry.isOriginal
                       ? t("mainCard.originalEntry", "Your original entry")
+                      : entry.attemptCount > 1
+                      ? t(
+                          "mainCard.entryAttempt",
+                          { title: entry.title, attempt: entry.attempt },
+                          { default: `${entry.title} (submission ${entry.attempt})` }
+                        )
                       : entry.title;
                     return (
-                      <div className="originalEntryBlock" key={entry.key}>
+                      <div className="originalEntryBlock" key={entry.entryKey}>
                         <button
                           type="button"
                           className="originalEntryBlockHeader"
-                          onClick={() => toggleEntry(entry.key)}
+                          onClick={() => toggleEntry(entry.entryKey)}
                           aria-expanded={open}
                           aria-label={label}
                         >

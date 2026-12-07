@@ -11,19 +11,17 @@ import { PROPOSAL_REVIEWS_QUERY } from "../../../../../../Queries/Proposal";
 import { CREATE_LOG } from "../../../../../../Mutations/Log";
 import {
   buildDualWriteUpdate,
-  buildSubmitStatuses,
   isMilestoneSubmitted,
   isOpenForComments,
   readMilestoneStatus,
 } from "../../../../../../../lib/milestoneStatus";
 import { useBoardMilestones } from "../../../../../../../lib/useBoardMilestones";
 import {
-  editableCardContent,
-  isCardLocked,
-  withPreviousEntry,
-} from "../../../../../../../lib/cardPreviousEntries";
+  cardsInMilestone,
+  milestoneSubmissionLogInput,
+  writeMilestoneSnapshots,
+} from "../../../../../../../lib/milestoneSubmission";
 import {
-  cardIncludedInReviewStep,
   milestoneHasReviewQuestionnaire,
   resolveMilestoneFromCard,
   reviewStageMatches,
@@ -71,17 +69,7 @@ export default function Proposal({
   // Filter cards to show only those that are included in this specific review step
   // Cards must have this action card type in their includeInReviewSteps array
   // The includeInReport flag is for the final project report, not for intermediate review steps
-  const cards =
-    proposal?.sections
-      ?.slice()
-      ?.sort((a, b) => (a?.position ?? 0) - (b?.position ?? 0))
-      ?.flatMap((section) =>
-        section?.cards
-          ?.filter((card) =>
-            cardIncludedInReviewStep(card, reviewStepKey, milestones)
-          )
-          ?.sort((a, b) => (a?.position ?? 0) - (b?.position ?? 0)) || []
-      ) || [];
+  const cards = cardsInMilestone(proposal, reviewStepKey, milestones);
 
   const [editedCards, setEditedCards] = useState({});
   const [saveErrors, setSaveErrors] = useState({});
@@ -198,28 +186,14 @@ export default function Proposal({
     // Keep a copy of each card's current entry, labeled with this
     // milestone, under the card's "Your previous entries". Written before
     // the board update so its refetch already carries the snapshots.
-    const submitStatuses = buildSubmitStatuses(proposal, milestones);
-    await Promise.all(
-      snapshotCards.map((card) => {
-        const sectionCards =
-          proposal?.sections?.find((section) =>
-            section?.cards?.some((c) => c?.id === card?.id)
-          )?.cards || [];
-        const locked = isCardLocked(card, sectionCards, submitStatuses);
-        return updateCardContent({
-          variables: {
-            id: card.id,
-            input: {
-              previousEntries: withPreviousEntry(
-                card,
-                milestone,
-                editableCardContent(card, locked)
-              ),
-            },
-          },
-        });
-      })
-    );
+    await writeMilestoneSnapshots({
+      board: proposal,
+      cards: snapshotCards,
+      milestone,
+      milestones,
+      updateCard: updateCardContent,
+      actor: user,
+    });
 
     const updateInput = buildDualWriteUpdate(
       milestone,
@@ -228,7 +202,8 @@ export default function Proposal({
         openForComments: true,
         openForParticipation: proposalCard?.type === "ACTION_COLLECTING_DATA",
       },
-      proposal?.milestoneStatus
+      proposal?.milestoneStatus,
+      { actor: user }
     );
 
     const res = await updateProposal({
@@ -239,21 +214,13 @@ export default function Proposal({
     });
     await createLog({
       variables: {
-        input: {
-          event: milestone?.logEventName || "PROPOSAL_SUBMITTED_FOR_REVIEW",
-          user: {
-            connect: { id: user?.id },
-          },
-          proposal: {
-            connect: { id: proposalId },
-          },
-          class: {
-            connect: { id: proposal?.usedInClass?.id },
-          },
-          content: {
-            proposalSnapshot: snapshotCards,
-          },
-        },
+        input: milestoneSubmissionLogInput({
+          milestone,
+          userId: user?.id,
+          boardId: proposalId,
+          classId: proposal?.usedInClass?.id,
+          cards: snapshotCards,
+        }),
       },
     });
     if (res?.data?.updateProposalBoard?.id) {
@@ -276,7 +243,8 @@ export default function Proposal({
         status: currentEntry?.status || "SUBMITTED",
         openForComments: isFeedbackLocked,
       },
-      proposal?.milestoneStatus
+      proposal?.milestoneStatus,
+      { actor: user }
     );
 
     const res = await updateProposal({
