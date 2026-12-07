@@ -40,6 +40,18 @@ export const DELETE_DATASET = gql`
 `;
 
 // change the status of the dataset for data analysis
+// Sets isIncluded on many runs in one request. `data` is a list of
+// { where: { id }, data: { isIncluded } }; runs the viewer may not manage come
+// back as null (with an error) and are left unchanged.
+export const BULK_CHANGE_DATASET_STATUS = gql`
+  mutation BULK_CHANGE_DATASET_STATUS($data: [DatasetUpdateArgs!]!) {
+    updateDatasets(data: $data) {
+      id
+      isIncluded
+    }
+  }
+`;
+
 export const CHANGE_DATASET_STATUS = gql`
   mutation CHANGE_DATASET_STATUS($token: String!, $isIncluded: Boolean) {
     updateDataset(where: { token: $token }, data: { isIncluded: $isIncluded }) {

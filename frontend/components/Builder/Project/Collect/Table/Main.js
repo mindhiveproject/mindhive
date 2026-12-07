@@ -63,10 +63,12 @@ export default function ParticipantsTable({
     ).length;
 
     // return condition labels
-    const condition = path
-      .filter((stage) => stage?.conditionLabel)
-      .map((stage) => stage?.conditionLabel)
-      .join(", ");
+    const conditionLabels = getUnique(
+      path
+        .filter((stage) => stage?.conditionLabel)
+        .map((stage) => stage?.conditionLabel)
+    );
+    const condition = conditionLabels.join(", ");
 
     // return consent decisions for this study
     const studyConsent = study?.consent || [];
@@ -79,6 +81,13 @@ export default function ParticipantsTable({
           : "";
       })
       .join(", ");
+    // consent form id → whether the participant agreed (bulk include filter)
+    const consentAgreed = Object.fromEntries(
+      studyConsent.map((consent) => [
+        consent?.id,
+        generalInfo?.[`consent-${consent?.id}`] === "agree",
+      ])
+    );
 
     // Whether all of the participant's finished blocks are included in analysis
     const areIncluded =
@@ -120,6 +129,11 @@ export default function ParticipantsTable({
       datasets: participant?.datasets,
       studyStatus,
       studyVersion,
+      // raw values for the bulk include filters (BulkInclude.js)
+      conditionLabels,
+      consentAgreed,
+      studyVersionIds: uniqueStudyVersions.filter((version) => version),
+      studyStatusKeys: uniqueDatasetStatuses.filter((status) => status),
     };
   };
 
