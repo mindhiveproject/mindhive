@@ -5,6 +5,8 @@ import useTranslation from "next-translate/useTranslation";
 
 import {
   buildDatasourcesWhereForScope,
+  buildDatasetListFiltersWhere,
+  DATASET_SCOPES_WITH_PEOPLE_FILTERS,
   TESTER_ONLY_DATASET_SCOPES,
   isTesterUser,
 } from "../../../../../lib/dataJournalDatasources";
@@ -22,6 +24,7 @@ import Button from "../../../../DesignSystem/Button";
 
 import AddDataset from "./AddDataset";
 import DatasetCard from "./DatasetCard";
+import DatasetsToolbar from "./DatasetsToolbar";
 import EditDataset from "./EditDataset";
 import DatasetView from "./View/Main";
 import AttachToJournalModal from "./AttachToJournalModal";
@@ -29,7 +32,11 @@ import AttachToJournalModal from "./AttachToJournalModal";
 import {
   StyledDatasetsRoot,
   StyledDatasetGrid,
+  StyledDatasetCardSkeleton,
 } from "../styles/StyledDataJournal";
+
+const SEARCH_DEBOUNCE_MS = 300;
+const SKELETON_CARD_COUNT = 6;
 
 const CLASS_DEPENDENT_SCOPES = ["myClass", "classNetwork", "me", "simulated"];
 
@@ -92,8 +99,35 @@ export default function Datasets() {
     setDatasetDetailOpen,
   } = useDataJournal();
 
-  const { directClassIds, networkClassIds, loading: classesLoading } =
-    useUserDatasetClassContext();
+  const {
+    directClassIds,
+    networkClassIds,
+    staffClasses,
+    loading: classesLoading,
+  } = useUserDatasetClassContext();
+
+  // Toolbar: search for everyone; Class and Students for the teaching team,
+  // on the tabs that can hold other people's datasets.
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [filterClassIds, setFilterClassIds] = useState([]);
+  const [filterStudentIds, setFilterStudentIds] = useState([]);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setSearch(searchInput.trim()),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+  const showPeopleFilters =
+    staffClasses.length > 0 &&
+    DATASET_SCOPES_WITH_PEOPLE_FILTERS.includes(datasetScope);
+  const clearFilters = () => {
+    setSearchInput("");
+    setSearch("");
+    setFilterClassIds([]);
+    setFilterStudentIds([]);
+  };
 
   const isTester = isTesterUser(user);
   useEffect(() => {
@@ -102,25 +136,37 @@ export default function Datasets() {
     }
   }, [datasetScope, isTester, setDatasetScope]);
 
-  const datasourcesWhere = useMemo(
+  const filtersWhere = useMemo(
     () =>
-      buildDatasourcesWhereForScope({
-        scope: datasetScope,
-        projectId,
-        studyId,
-        userId: user?.id,
-        directClassIds,
-        networkClassIds,
+      buildDatasetListFiltersWhere({
+        search,
+        classIds: showPeopleFilters ? filterClassIds : [],
+        studentIds: showPeopleFilters ? filterStudentIds : [],
       }),
-    [
-      datasetScope,
+    [search, showPeopleFilters, filterClassIds, filterStudentIds],
+  );
+  const hasActiveFilters = Boolean(filtersWhere) || searchInput.trim() !== "";
+
+  const datasourcesWhere = useMemo(() => {
+    const scopeWhere = buildDatasourcesWhereForScope({
+      scope: datasetScope,
       projectId,
       studyId,
-      user?.id,
+      userId: user?.id,
       directClassIds,
       networkClassIds,
-    ],
-  );
+    });
+    if (!scopeWhere || !filtersWhere) return scopeWhere;
+    return { AND: [scopeWhere, filtersWhere] };
+  }, [
+    datasetScope,
+    projectId,
+    studyId,
+    user?.id,
+    directClassIds,
+    networkClassIds,
+    filtersWhere,
+  ]);
 
   const {
     datasources,
@@ -172,6 +218,7 @@ export default function Datasets() {
   useEffect(() => {
     if (datasetScope === lastDatasetScopeRef.current) return;
     lastDatasetScopeRef.current = datasetScope;
+    clearFilters();
     setShowAddDataset(false);
     setEditingDataset(null);
     setViewingDatasetId(null);
@@ -290,25 +337,6 @@ export default function Datasets() {
   const isListLoading =
     loading || (classesLoading && CLASS_DEPENDENT_SCOPES.includes(datasetScope));
 
-  if (isListLoading) {
-    return (
-      <div>
-        {t("dataJournal.datasets.loading", {}, { default: "Loading datasets…" })}
-      </div>
-    );
-  }
-  if (error) {
-    return (
-      <div>
-        {t(
-          "dataJournal.datasets.errorLoading",
-          { message: error.message },
-          { default: "Error: {{message}}" },
-        )}
-      </div>
-    );
-  }
-
   return (
     <StyledDatasetsRoot>
       <AttachToJournalModal
@@ -317,8 +345,56 @@ export default function Datasets() {
       />
       {!showAddDataset && !editingDataset && !viewingDatasetId ? (
         <div className="datasets">
+          <div className="datasets-list-header">
+          <DatasetsToolbar
+            search={searchInput}
+            onSearchChange={setSearchInput}
+            showPeopleFilters={showPeopleFilters}
+            staffClasses={staffClasses}
+            classIds={filterClassIds}
+            onClassIdsChange={setFilterClassIds}
+            studentIds={filterStudentIds}
+            onStudentIdsChange={setFilterStudentIds}
+          />
           <p className="datasets-list-intro">{scopeIntro}</p>
-          {datasources.length === 0 ? (
+          </div>
+          {error ? (
+            <p className="datasets-list-empty">
+              {t(
+                "dataJournal.datasets.errorLoading",
+                { message: error.message },
+                { default: "Error: {{message}}" },
+              )}
+            </p>
+          ) : isListLoading ? (
+            <StyledDatasetGrid
+              aria-busy="true"
+              aria-label={t("dataJournal.datasets.loading", {}, {
+                default: "Loading datasets…",
+              })}
+            >
+              {Array.from({ length: SKELETON_CARD_COUNT }, (_, i) => (
+                <StyledDatasetCardSkeleton key={i} aria-hidden>
+                  <div className="bar bar--title" />
+                  <div className="bar" />
+                  <div className="bar bar--short" />
+                </StyledDatasetCardSkeleton>
+              ))}
+            </StyledDatasetGrid>
+          ) : datasources.length === 0 && hasActiveFilters ? (
+            <div className="datasets-list-empty datasets-list-empty--filtered">
+              <span>
+                {t("dataJournal.datasets.toolbar.noMatch", {}, {
+                  default: "No datasets match your search or filters.",
+                })}
+              </span>
+              <Button variant="outline" onClick={clearFilters}>
+                {t("dataJournal.datasets.toolbar.clear", {}, {
+                  default: "Clear search and filters",
+                })}
+              </Button>
+            </div>
+          ) : datasources.length === 0 ? (
             <p className="datasets-list-empty">{scopeEmptyMessage}</p>
           ) : (
             <>

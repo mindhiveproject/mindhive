@@ -11,6 +11,10 @@ import {
   planDerivations,
   withOverride,
 } from "../../../../../../lib/dataJournalDerivations";
+import {
+  restoreGridColumnState,
+  saveGridColumnState,
+} from "../../../../../../lib/dataJournalGridState";
 
 // @Yury, nned help making sure the func below has control
 export function CustomTooltip(params) {
@@ -30,6 +34,7 @@ export function CustomTooltip(params) {
 }
 
 export default function ProcessMain({
+  datasetId,
   data,
   variables,
   settings,
@@ -139,6 +144,14 @@ export default function ProcessMain({
     if (filter && Object.keys(filter).length) {
       params.api.setFilterModel(filter);
     }
+    restoreGridColumnState(datasetId, params.api);
+  };
+
+  // Column order, widths and sort are the viewer's own layout: kept for the
+  // browser session, not saved to the dataset (lib/dataJournalGridState.js).
+  const saveColumnLayout = (event) => {
+    if (event?.finished === false) return; // mid-drag
+    saveGridColumnState(datasetId, event?.api);
   };
 
   // A cell edit goes through the same path as every other change: saved in
@@ -164,6 +177,11 @@ export default function ProcessMain({
     onFilterChanged: onFilterChanged,
     onCellValueChanged: onCellValueChanged,
     onGridReady: onGridReady,
+    onColumnMoved: saveColumnLayout,
+    onColumnResized: saveColumnLayout,
+    onSortChanged: saveColumnLayout,
+    // keep the user's column order when columnDefs are rebuilt (each render)
+    maintainColumnOrder: true,
     suppressFieldDotNotation: true,
   };
 

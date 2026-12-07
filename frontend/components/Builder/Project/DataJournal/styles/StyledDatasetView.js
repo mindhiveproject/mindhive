@@ -4,39 +4,52 @@ export const StyledDatasetView = styled.div`
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: #ffffff;
+  min-height: 0;
 
+  /* Spacing rule: containers (.dataset-content, .left-panel) only set the gap
+     between cards; each card (.datasetCard, .right-panel) owns its padding. */
   .dataset-content {
     display: flex;
     flex: 1;
+    min-height: 0;
     width: 100%;
     gap: 12px;
     overflow: hidden;
-    background: #ffffff;
-    border-radius: 12px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
   }
 
   .left-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     width: 40%;
     min-width: 320px;
     max-width: 480px;
-    background: #ffffff;
-    border-radius: 12px 0 0 12px;
-    padding: 12px;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    border-right: 1px solid #e0e0e0;
+    min-height: 0;
 
-    &::-webkit-scrollbar {
-      display: none;
-    }
-
-    .database {
+    .datasetCard {
       display: flex;
       flex-direction: column;
       gap: 12px;
+      padding: 16px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      box-sizing: border-box;
+      min-width: 0;
+    }
+
+    .datasetCard--header {
+      flex: 0 0 auto;
+    }
+
+    /* Scrolls on its own; the search stays pinned at its top. */
+    .datasetCard--variables {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      padding-top: 0;
+      scrollbar-width: thin;
+    }
 
       .header {
         display: grid;
@@ -70,90 +83,29 @@ export const StyledDatasetView = styled.div`
           align-items: center;
           gap: 6px;
           margin-top: 2px;
-          font: var(--MH-Type-Body-Base);
-          letter-spacing: 0;
-          color: #6a6a6a;
         }
       }
 
-      .primaryAction {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        padding: 8px 14px;
-        border-radius: 8px;
-        border: 1px solid var(--MH-Theme-Primary-Dark, #336f8a);
-        background: var(--MH-Theme-Primary-Dark, #336f8a);
-        color: #ffffff;
-        font: var(--MH-Type-Label-Base);
-        letter-spacing: 0;
-        cursor: pointer;
-        transition: background-color 0.15s ease, box-shadow 0.15s ease,
-          opacity 0.15s ease;
-
-        img {
-          width: 16px;
-          height: 16px;
-          filter: brightness(0) invert(1);
-        }
-
-        &:hover:not(:disabled) {
-          background: #285775;
-          border-color: #285775;
-          box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
-        }
-
-        &:disabled {
-          opacity: 0.6;
-          cursor: not-allowed;
-        }
-      }
 
       .toolbar {
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
-        margin-bottom: 8px;
 
-        .toolbarChip {
-          display: inline-flex;
-          align-items: center;
-          gap: 8px;
-          padding: 8px 12px;
-          border-radius: 8px;
-          border: 1px solid #e0e0e0;
-          background: #ffffff;
-          color: #1e293b;
-          font: var(--MH-Type-Label-Base);
-          letter-spacing: 0;
-          cursor: pointer;
-          transition: background-color 0.15s ease, border-color 0.15s ease;
-
-          img {
-            width: 16px;
-            height: 16px;
-          }
-
-          &:hover {
-            background: #f4f8f7;
-            border-color: #c4c4c4;
-          }
-
-          &.toolbarChip--primary {
-            border-color: var(--MH-Theme-Primary-Dark, #336f8a);
-            color: var(--MH-Theme-Primary-Dark, #336f8a);
-
-            &:hover {
-              background: #ecf3f5;
-            }
-          }
+        /* The add-notes icon is drawn dark; white on the filled button. */
+        .toolbarIcon--onFilled {
+          filter: brightness(0) invert(1);
         }
       }
 
       .variables-global-search {
-        margin-top: 0;
-        margin-bottom: 2px;
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        margin: 0 -16px;
+        padding: 16px 16px 4px;
+        background: #ffffff;
       }
 
       .variables-global-search__input {
@@ -212,7 +164,7 @@ export const StyledDatasetView = styled.div`
         .variableRow {
           border: 1px solid #e6e6e6;
           border-radius: 10px;
-          padding: 0.65rem 0.75rem;
+          padding: 4px 4px 4px 4px;
           background: #ffffff;
           box-sizing: border-box;
           min-width: 0;
@@ -253,25 +205,9 @@ export const StyledDatasetView = styled.div`
           color: #000000;
         }
 
-        .variableEyeBtn {
-          display: inline-flex;
-          align-items: center;
-          justify-content: center;
-          background: none;
-          border: none;
-          padding: 4px;
-          border-radius: 6px;
-          cursor: pointer;
-          transition: background-color 0.15s ease;
-
-          img {
-            width: 16px;
-            height: 16px;
-          }
-
-          &:hover {
-            background: #f1f5f9;
-          }
+        .DesignSystem-IconButton-Icon img {
+          width: 20px;
+          height: 20px;
         }
 
         .variableRowActions {
@@ -318,16 +254,14 @@ export const StyledDatasetView = styled.div`
           padding: 8px;
         }
       }
-    }
   }
 
   .right-panel {
     flex: 1;
-    padding: 8px;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    border-radius: 0 12px 12px 0;
+    min-width: 0;
+    /* No card: the grid fills the space; only the corners match the cards. */
+    overflow: hidden;
+    border-radius: 12px;
 
     &::-webkit-scrollbar {
       display: none;
@@ -339,7 +273,9 @@ export const StyledDatasetView = styled.div`
       align-items: flex-start;
       justify-content: center;
       min-height: 100%;
+      box-sizing: border-box;
       padding: 32px 24px;
+      background: #ffffff;
       gap: 8px;
     }
 
@@ -370,7 +306,16 @@ export const StyledDatasetView = styled.div`
       --ag-background-color: #ffffff;
       height: 100%;
       width: 100%;
-      border-radius: 4px;
+      --ag-wrapper-border-radius: 12px;
+      border-radius: 12px;
+
+      /* Stop a sideways trackpad scroll at the grid's edge, so it never
+         reaches the browser's swipe-back gesture. */
+      .ag-body-viewport,
+      .ag-center-cols-viewport,
+      .ag-body-horizontal-scroll-viewport {
+        overscroll-behavior-x: contain;
+      }
 
       // .ag-body-vertical-scroll-viewport,
       // .ag-body-horizontal-scroll-viewport,
@@ -399,24 +344,14 @@ export const StyledDatasetView = styled.div`
   }
 
   @media (max-width: 1024px) {
-    padding: 16px;
-
     .dataset-content {
       flex-direction: column;
-      gap: 0;
     }
 
     .left-panel {
       width: 100%;
       max-width: none;
-      border-radius: 12px 12px 0 0;
-      border-right: none;
-      border-bottom: 1px solid #e0e0e0;
       max-height: 40vh;
-    }
-
-    .right-panel {
-      border-radius: 0 0 12px 12px;
     }
   }
 `;

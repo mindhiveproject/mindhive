@@ -327,6 +327,51 @@ function journalBoardWhere({ projectId, studyId }) {
   return or.length ? { OR: or } : null;
 }
 
+/** Dataset tabs where the teaching team gets the Class and Students filters. */
+export const DATASET_SCOPES_WITH_PEOPLE_FILTERS = ["me", "sharedWithMe"];
+
+/**
+ * Extra where-clause for the Datasets panel's toolbar, ANDed onto the tab's
+ * own clause (so it only narrows what the tab already shows). Null when no
+ * filter is set.
+ * - search: title or author username contains the text (case ignored)
+ * - classIds: the author is a student in one of these classes
+ * - studentIds: one of these students is the author or a collaborator
+ *
+ * @param {{ search?: string, classIds?: string[], studentIds?: string[] }} params
+ * @returns {Record<string, unknown> | null}
+ */
+export function buildDatasetListFiltersWhere({
+  search = "",
+  classIds = [],
+  studentIds = [],
+}) {
+  const clauses = [];
+  const term = search.trim();
+  if (term) {
+    clauses.push({
+      OR: [
+        { title: { contains: term, mode: "insensitive" } },
+        { author: { username: { contains: term, mode: "insensitive" } } },
+      ],
+    });
+  }
+  if (classIds.length) {
+    clauses.push({
+      author: { studentIn: { some: { id: { in: classIds } } } },
+    });
+  }
+  if (studentIds.length) {
+    clauses.push({
+      OR: [
+        { author: { id: { in: studentIds } } },
+        { collaborators: { some: { id: { in: studentIds } } } },
+      ],
+    });
+  }
+  return clauses.length ? { AND: clauses } : null;
+}
+
 /**
  * Where-clauses for the sections of the journal's "Select data sources"
  * window, which never overlap: the journal board's datasets, then the user's

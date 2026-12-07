@@ -13,6 +13,7 @@ import useTranslation from "next-translate/useTranslation";
 
 import Tooltip from "../../../../../DesignSystem/Tooltip";
 import Button from "../../../../../DesignSystem/Button";
+import Chip from "../../../../../DesignSystem/Chip";
 import AddColumnModal from "./Menu/AddColumnModal";
 import Variable from "./Menu/Variable";
 import DeleteConfirmModal from "../../Helpers/DeleteConfirmModal";
@@ -280,6 +281,13 @@ export default function Menu({
     setActiveIndex(newIndex);
   };
 
+  const addColumnLabel = t("dataJournal.datasetMenu.actions.addColumn", {}, {
+    default: "Add a column",
+  });
+  const allVariablesShown = variables
+    .filter((variable) => !variable.isDeleted)
+    .every((variable) => !variable.hide);
+
   const hideAllColumns = () => {
     const updatedVariables = variables.map((variable) => ({
       ...variable,
@@ -367,7 +375,8 @@ export default function Menu({
   );
 
   return (
-    <div className="database">
+    <>
+    <div className="datasetCard datasetCard--header">
       <DeleteConfirmModal
         open={copyModalOpen}
         title=""
@@ -447,64 +456,45 @@ export default function Menu({
           {datasetTitle}
         </h3>
         <div className="metaStrip">
-          <span>{dataOriginLabel}</span>
-          <span aria-hidden="true">·</span>
-          <span>{lastUpdatedLabel}</span>
+          <Chip variant="static" tone="neutral" label={dataOriginLabel} />
+          <Chip variant="static" tone="neutral" label={lastUpdatedLabel} />
           {collabCount > 0 ? (
-            <>
-              <span aria-hidden="true">·</span>
-              <Tooltip content={sharedWithTooltip} side="top">
-                <span style={{ cursor: "default" }}>
-                  {t(
-                    "dataJournal.datasetMenu.meta.sharedWithCount",
-                    { count: collabCount },
-                    { default: "Shared: {{count}}" },
-                  )}
-                </span>
-              </Tooltip>
-            </>
+            <Tooltip content={sharedWithTooltip} side="top">
+              <Chip
+                variant="static"
+                tone="neutral"
+                label={t(
+                  "dataJournal.datasetMenu.meta.sharedWithCount",
+                  { count: collabCount },
+                  { default: "Shared: {{count}}" },
+                )}
+              />
+            </Tooltip>
           ) : null}
         </div>
       </div>
 
       <div className="toolbar">
         {canMutateStructure ? (
-          <button
-            type="button"
-            className="toolbarChip toolbarChip--primary"
+          <Button
+            size="small"
+            variant="filled"
+            leadingIcon={<img src="/assets/icons/visualize/add_notes.svg" alt="" className="toolbarIcon--onFilled" />}
             onClick={() => setIsAddColumnOpen(true)}
           >
-            <img
-              src="/assets/icons/visualize/add_notes.svg"
-              alt=""
-              aria-hidden="true"
-            />
-            <span>
-              {t("dataJournal.datasetMenu.actions.addColumn", {}, {
-                default: "Add a column",
-              })}
-            </span>
-          </button>
+            {addColumnLabel}
+          </Button>
         ) : (
           <Tooltip content={readOnlyToolbarHint} side="top">
             <span style={{ display: "inline-flex" }}>
-              <button
-                type="button"
-                className="toolbarChip toolbarChip--primary"
+              <Button
+                size="small"
+                variant="filled"
+                leadingIcon={<img src="/assets/icons/visualize/add_notes.svg" alt="" />}
                 disabled
-                style={{ opacity: 0.55, cursor: "not-allowed" }}
               >
-                <img
-                  src="/assets/icons/visualize/add_notes.svg"
-                  alt=""
-                  aria-hidden="true"
-                />
-                <span>
-                  {t("dataJournal.datasetMenu.actions.addColumn", {}, {
-                    default: "Add a column",
-                  })}
-                </span>
-              </button>
+                {addColumnLabel}
+              </Button>
             </span>
           </Tooltip>
         )}
@@ -516,72 +506,50 @@ export default function Menu({
           updateDataset={updateDataset}
         />
         {canCopy ? (
-          <button
-            type="button"
-            className="toolbarChip"
-            onClick={onRequestCopy}
-          >
-            <span>
-              {t("dataJournal.datasetMenu.actions.makeCopy", {}, {
-                default: "Make a copy",
-              })}
-            </span>
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="toolbarChip"
-          onClick={downloadData}
-        >
-          <img
-            src="/assets/icons/download.svg"
-            alt=""
-            aria-hidden="true"
-          />
-          <span>
-            {t("dataJournal.datasetMenu.actions.download", {}, {
-              default: "Download",
+          <Button size="small" variant="outline" onClick={onRequestCopy}>
+            {t("dataJournal.datasetMenu.actions.makeCopy", {}, {
+              default: "Make a copy",
             })}
-          </span>
-        </button>
+          </Button>
+        ) : null}
         {canMutateStructure ? (
-          <>
-            <button
-              type="button"
-              className="toolbarChip"
-              onClick={hideAllColumns}
-            >
+          // One button: "Hide all" only when every variable shows; any hidden
+          // variable (mixed or all hidden) makes it "Show all".
+          <Button
+            size="small"
+            variant="subtle"
+            leadingIcon={
               <img
-                src="/assets/icons/eye_close.svg"
+                src={allVariablesShown ? "/assets/icons/eye_close.svg" : "/assets/icons/eye_open.svg"}
                 alt=""
-                aria-hidden="true"
               />
-              <span>
-                {t("dataJournal.datasetMenu.actions.hideAllVariables", {}, {
+            }
+            onClick={allVariablesShown ? hideAllColumns : showAllColumns}
+          >
+            {allVariablesShown
+              ? t("dataJournal.datasetMenu.actions.hideAllVariables", {}, {
                   default: "Hide all variables",
-                })}
-              </span>
-            </button>
-            <button
-              type="button"
-              className="toolbarChip"
-              onClick={showAllColumns}
-            >
-              <img
-                src="/assets/icons/eye_open.svg"
-                alt=""
-                aria-hidden="true"
-              />
-              <span>
-                {t("dataJournal.datasetMenu.actions.showAllVariables", {}, {
+                })
+              : t("dataJournal.datasetMenu.actions.showAllVariables", {}, {
                   default: "Show all variables",
                 })}
-              </span>
-            </button>
-          </>
+          </Button>
         ) : null}
+        <Button
+          size="small"
+          variant="text"
+          style={{ color: "var(--mh-color-text-500)" }}
+          leadingIcon={<img src="/assets/icons/download.svg" alt="" />}
+          onClick={downloadData}
+        >
+          {t("dataJournal.datasetMenu.actions.download", {}, {
+            default: "Download",
+          })}
+        </Button>
       </div>
+    </div>
 
+    <div className="datasetCard datasetCard--variables">
       <div className="variables-global-search">
         <input
           id="dataset-menu-variables-search"
@@ -682,5 +650,6 @@ export default function Menu({
         </div>
       ) : null}
     </div>
+    </>
   );
 }

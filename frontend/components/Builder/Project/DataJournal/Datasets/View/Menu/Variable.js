@@ -2,6 +2,10 @@ import { useMemo, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
 import DropdownMenu from "../../../../../../DesignSystem/DropdownMenu";
+import IconButton from "../../../../../../DesignSystem/IconButton";
+
+// Compact icon buttons so a variable row stays one line tall.
+const ROW_ICON_BUTTON_STYLE = { width: 32, height: 32, padding: 4 };
 import Modal from "../../../../../../DesignSystem/Modal";
 import Button from "../../../../../../DesignSystem/Button";
 import Input from "../../../../../../DesignSystem/Input";
@@ -129,16 +133,16 @@ export default function Variable({
     <div className={isHidden ? "variableRow hidden" : "variableRow"}>
       <div className="variableRowHeader">
         <div className="variableRowLabel">
-          <button
-            type="button"
+          <IconButton
+            variant="text"
             className="variableEyeBtn"
+            icon={<img src={eyeIconSrc} alt="" />}
             onClick={toggleVisibility}
-            aria-label={eyeAriaLabel}
+            ariaLabel={eyeAriaLabel}
             aria-pressed={!isHidden}
             title={eyeAriaLabel}
-          >
-            <img src={eyeIconSrc} alt="" aria-hidden="true" />
-          </button>
+            style={ROW_ICON_BUTTON_STYLE}
+          />
           <span className="variableRowName" title={label}>
             {label}
           </span>
@@ -148,15 +152,18 @@ export default function Variable({
             <DropdownMenu
               portal
               ariaLabel={moreMenuAria}
-              trigger={
-                <img
-                  src="/assets/icons/visualize/more_vert.svg"
-                  alt=""
-                  width={16}
-                  height={16}
-                  aria-hidden="true"
+              renderTrigger={({ onClick, open, ariaLabel, ariaControls }) => (
+                <IconButton
+                  variant="text"
+                  icon={<img src="/assets/icons/visualize/more_vert.svg" alt="" />}
+                  onClick={onClick}
+                  ariaLabel={ariaLabel}
+                  aria-expanded={open}
+                  aria-haspopup="menu"
+                  aria-controls={ariaControls}
+                  style={ROW_ICON_BUTTON_STYLE}
                 />
-              }
+              )}
               panelHeader={
                 showOriginalNameInMenu ? originalNameInMenuLabel : null
               }

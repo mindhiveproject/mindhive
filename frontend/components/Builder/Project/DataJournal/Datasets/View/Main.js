@@ -357,6 +357,8 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
             </div>
           ) : (
             <Table
+              key={dataset?.id}
+              datasetId={dataset?.id}
               data={data}
               variables={variables}
               settings={settings}

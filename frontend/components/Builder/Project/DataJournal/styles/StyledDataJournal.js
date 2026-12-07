@@ -827,9 +827,24 @@ export const StyledDatasetsRoot = styled.div`
     min-height: 0;
   }
 
+  /* Toolbar + scope description, pinned while the list scrolls. */
+  .datasets-list-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0 0 20px;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+  }
+
   .datasets-list-intro {
-    margin: 0 0 16px;
-    max-width: 720px;
+    margin: 0;
+    width: 100%;
     font: var(--MH-Type-Body-Base);
     letter-spacing: 0;
     color: #4a5568;
@@ -840,6 +855,13 @@ export const StyledDatasetsRoot = styled.div`
     font: var(--MH-Type-Body-Base);
     letter-spacing: 0;
     color: #5d5763;
+  }
+
+  .datasets-list-empty--filtered {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
   }
 
   .datasets-list-more {
@@ -1058,6 +1080,7 @@ export const StyledDataWorkspace = styled.div`
       border-bottom-left-radius: 0;
       border-top-right-radius: 12px;
       border-bottom-right-radius: 12px;
+      border-radius: 0 16px 0 0;
       box-shadow: none;
       transition:
         flex-basis 0.2s ease,
@@ -2090,6 +2113,64 @@ export const StyledDatasetGrid = styled.div`
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
   gap: 20px;
   margin-bottom: 30px;
+`;
+
+// Search + filters above the dataset list. A fixed row height and fixed
+// field widths keep the list from shifting when the filters show or hide.
+export const StyledDatasetsToolbar = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 42px;
+  margin: 0;
+
+  .datasets-toolbar-search {
+    flex: 1 1 360px;
+    min-width: 220px;
+  }
+
+  .datasets-toolbar-filter {
+    flex: 0 0 220px;
+    min-width: 0;
+  }
+`;
+
+// Placeholder card shown while the list loads; same box as a dataset card.
+export const StyledDatasetCardSkeleton = styled.div`
+  background: #ffffff;
+  border-radius: 12px;
+  border: 1px solid #eceef2;
+  padding: 18px 20px;
+  min-height: 120px;
+  box-sizing: border-box;
+
+  .bar {
+    height: 14px;
+    border-radius: 6px;
+    background: #eef0f4;
+    margin-bottom: 14px;
+    animation: datasetSkeletonPulse 1.2s ease-in-out infinite;
+  }
+  .bar--title {
+    width: 60%;
+    height: 18px;
+    margin-bottom: 22px;
+  }
+  .bar--short {
+    width: 40%;
+  }
+
+  @keyframes datasetSkeletonPulse {
+    0%,
+    100% {
+      opacity: 1;
+    }
+    50% {
+      opacity: 0.5;
+    }
+  }
 `;
 
 export const StyledDatasetCard = styled.div`

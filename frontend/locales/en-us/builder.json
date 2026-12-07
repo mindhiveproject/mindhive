@@ -644,6 +644,18 @@
 			"loading": "Loading datasets…",
 			"loadingMore": "Loading…",
 			"showMore": "Show more",
+			"toolbar": {
+				"searchPlaceholder": "Search by title or author",
+				"searchLabel": "Search datasets",
+				"classPlaceholder": "All classes",
+				"classSearch": "Search classes",
+				"classLabel": "Filter by class",
+				"studentPlaceholder": "All students",
+				"studentSearch": "Search students",
+				"studentLabel": "Filter by student",
+				"noMatch": "No datasets match your search or filters.",
+				"clear": "Clear search and filters"
+			},
 			"showingCount": "Showing {{shown}} of {{total}} datasets",
 			"meta": {
 				"byAuthor": "by {{author}}",
