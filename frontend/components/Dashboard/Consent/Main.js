@@ -5,6 +5,7 @@ import ConsentPage from "./ConsentPage";
 
 import ConsentsList from "./ConsentsList";
 import PublicConsentsList from "./PublicConsentsList";
+import ClassConsentsList from "./ClassConsentsList";
 import StyledConsent from "../../styles/StyledConsent";
 import Button from "../../DesignSystem/Button";
 import { NavbarItem, SectionNavbar } from "../../DesignSystem/Navbar";
@@ -13,7 +14,8 @@ import useTranslation from "next-translate/useTranslation";
 export default function ConsentMain({ query, user }) {
   const { selector } = query;
   const { t } = useTranslation("dashboard");
-  const isConsentPage = selector && selector !== "add" && selector !== "public";
+  const isConsentPage =
+    selector && !["add", "public", "class"].includes(selector);
   // the editor and settings pages bring their own header
   const isEditor =
     selector === "add" || (isConsentPage && query?.action !== "status");
@@ -40,6 +42,15 @@ export default function ConsentMain({ query, user }) {
             >
               <NavbarItem as={Link} href="/dashboard/irb" selected={!selector}>
                 {t("consentAdmin.myProtocols", {}, { default: "My protocols" })}
+              </NavbarItem>
+              <NavbarItem
+                as={Link}
+                href="/dashboard/irb/class"
+                selected={selector === "class"}
+              >
+                {t("consentAdmin.classProtocols", {}, {
+                  default: "Class protocols",
+                })}
               </NavbarItem>
               <NavbarItem
                 as={Link}
@@ -80,6 +91,8 @@ export default function ConsentMain({ query, user }) {
         ) : (
           <ConsentSettings user={user} />
         ))}
+
+      {selector === "class" && <ClassConsentsList user={user} />}
 
       {selector === "public" && <PublicConsentsList user={user} />}
 

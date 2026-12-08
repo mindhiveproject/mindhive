@@ -6,6 +6,7 @@ import ReactHtmlParser from "react-html-parser";
 import Button from "../../DesignSystem/Button";
 import BackToProtocols from "./BackToProtocols";
 import TeacherReviewPanel from "./TeacherReviewPanel";
+import { CopyStateChip } from "./ConsentChips";
 import useConsentSections from "./useConsentSections";
 import {
   LEGACY_SECTION,
@@ -73,6 +74,16 @@ export default function ConsentPreview({ consent, user, canEdit, isReviewer }) {
           </div>
         )}
       </div>
+      {consent?.copyState && (
+        <p className="consentSettingsIntro">
+          <CopyStateChip consent={consent} />{" "}
+          {consent?.copiedFrom?.code
+            ? t("consentAdmin.copyOf", { title: consent.copiedFrom.title }, {
+                default: `Copy of "${consent.copiedFrom.title}"`,
+              })
+            : null}
+        </p>
+      )}
       {consent?.description && (
         <p className="consentSettingsIntro">{consent.description}</p>
       )}

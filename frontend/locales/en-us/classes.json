@@ -2704,5 +2704,33 @@
 		"disabledLabel": "Students’ journals stay private",
 		"hint": "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
 		"updateError": "Failed to update the journal sharing setting"
+	},
+	"consentProtocols": {
+		"title": "Consent protocols",
+		"description": "Which consent protocols students can copy and attach to their studies. Protocols your teaching team links to this class are shared with its students.",
+		"hint": "A study in several classes follows the strictest of their settings. Protocols already attached to studies stay attached when you change this.",
+		"updateError": "Failed to update the consent protocol setting",
+		"levels": {
+			"off": {
+				"label": "Off",
+				"description": "Students can't attach consent protocols to their studies."
+			},
+			"team-locked": {
+				"label": "Teaching team protocols, no edits",
+				"description": "Students copy protocols the teaching team shared with the class. Copies can't be edited and are approved at once."
+			},
+			"team-editable": {
+				"label": "Teaching team protocols, edits allowed",
+				"description": "Students copy protocols the teaching team shared and may edit them. Edited copies need teacher approval."
+			},
+			"team-public-locked": {
+				"label": "Teaching team and public protocols, no edits",
+				"description": "Students also copy public protocols. Copies can't be edited and are approved at once."
+			},
+			"team-public-editable": {
+				"label": "Teaching team and public protocols, edits allowed",
+				"description": "Students also copy public protocols and may edit them. Edited copies need teacher approval."
+			}
+		}
 	}
 }

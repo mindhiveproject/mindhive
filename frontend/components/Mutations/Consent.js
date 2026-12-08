@@ -63,3 +63,14 @@ export const REVIEW_CONSENT = gql`
     }
   }
 `;
+
+// a student's copy of a protocol shared with their class (or a public one)
+export const COPY_CONSENT_FOR_CLASS = gql`
+  mutation COPY_CONSENT_FOR_CLASS($consentId: ID!, $classId: ID!) {
+    copyConsentForClass(consentId: $consentId, classId: $classId) {
+      id
+      code
+      settings
+    }
+  }
+`;

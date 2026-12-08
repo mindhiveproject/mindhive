@@ -25,6 +25,20 @@ import { participantPageTours } from "./tours";
 import { builderHref, isProjectArea } from "../../shared/identity";
 import { isStudyLocked } from "../../../../lib/studyLock";
 
+// Connect what is in the form and disconnect what was removed from it.
+// Protocols already attached are connected again; the server only checks
+// the new ones.
+function consentRelationUpdate(current, saved) {
+  const currentIds = (current || []).map((c) => c?.id).filter(Boolean);
+  const removed = (saved || [])
+    .map((c) => c?.id)
+    .filter((id) => id && !currentIds.includes(id));
+  return {
+    connect: currentIds.map((id) => ({ id })),
+    disconnect: removed.map((id) => ({ id })),
+  };
+}
+
 export default function ParticipantPage({ query, user, tab }) {
   const router = useRouter();
   const { t } = useTranslation("builder");
@@ -290,9 +304,7 @@ export default function ParticipantPage({ query, user, tab }) {
                 },
               }
             : null,
-          consent: current?.consent?.length
-            ? { connect: current?.consent.map((c) => ({ id: c?.id })) }
-            : { disconnect: savedStudy?.consent?.map((c) => ({ id: c?.id })) },
+          consent: consentRelationUpdate(current?.consent, savedStudy?.consent),
         },
       },
     });

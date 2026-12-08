@@ -37,6 +37,7 @@ import MessageCard from "../../../DesignSystem/MessageCard";
 import ClassMentors from "./Mentors";
 import SettingsSectionNav from "./SettingsSectionNav";
 import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
+import ConsentProtocolSettings from "./ConsentProtocolSettings";
 
 function getNotifyTeachersOfStudentPasswordReset(settings) {
   if (!settings || typeof settings !== "object") return true;
@@ -650,6 +651,10 @@ export default function Settings({ myclass, user }) {
       }),
     },
     {
+      id: "settings-consent-protocols",
+      label: t("consentProtocols.title", {}, { default: "Consent protocols" }),
+    },
+    {
       id: "settings-studies",
       label: t("studyVisibility.title", {}, { default: "Featured studies" }),
     },
@@ -1156,6 +1161,8 @@ export default function Settings({ myclass, user }) {
             </div>
           </div>
         </section>
+
+        <ConsentProtocolSettings myclass={myclass} />
 
         <div id="settings-studies">
           <StudyVisibilitySettings myclass={myclass} />

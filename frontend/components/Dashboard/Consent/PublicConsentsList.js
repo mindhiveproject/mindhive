@@ -6,13 +6,15 @@ import useTranslation from "next-translate/useTranslation";
 
 import { GET_PUBLIC_CONSENTS } from "../../Queries/Consent";
 import Button from "../../DesignSystem/Button";
+import useRefetchOnFocus from "../../../lib/useRefetchOnFocus";
 
 export default function PublicConsentsList({ user }) {
   const router = useRouter();
   const { t } = useTranslation("dashboard");
-  const { data, error, loading } = useQuery(GET_PUBLIC_CONSENTS, {
+  const { data, error, loading, refetch } = useQuery(GET_PUBLIC_CONSENTS, {
     fetchPolicy: "cache-and-network",
   });
+  useRefetchOnFocus(refetch);
   const consents = data?.consents || [];
 
   if (error) {

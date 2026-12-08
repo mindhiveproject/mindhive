@@ -86,6 +86,7 @@ import {
 } from "./participantRun";
 import markOpportunityReviewNotesRead from "./markOpportunityReviewNotesRead";
 import { reviewConsent, submitConsentForReview } from "./consentReview";
+import { copyConsentForClass } from "./consentCopy";
 import recordOpportunityPreviewVisit from "./recordOpportunityPreviewVisit";
 import toggleFavoriteOpportunity from "./toggleFavoriteOpportunity";
 import resolveFormDefinition from "./resolveFormDefinition";
@@ -481,6 +482,8 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         # Consent protocol teacher review (see consentReview.ts).
         submitConsentForReview(consentId: ID!, info: JSON): Consent
         reviewConsent(consentId: ID!, decision: String!, note: String): Consent
+        # A student's copy of a protocol shared with their class (see consentCopy.ts).
+        copyConsentForClass(consentId: ID!, classId: ID!): Consent
         # Student class Opportunities preview session (dwell >= 1s).
         # Creates a Log with event OPPORTUNITY_PREVIEW_VISIT.
         recordOpportunityPreviewVisit(
@@ -1082,6 +1085,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         markOpportunityReviewNotesRead,
         submitConsentForReview,
         reviewConsent,
+        copyConsentForClass,
         recordOpportunityPreviewVisit,
         toggleFavoriteOpportunity,
         seedOpportunityForm,

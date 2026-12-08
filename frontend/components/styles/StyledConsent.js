@@ -40,6 +40,34 @@ export const StyledConsent = styled.div`
       8.5rem;
   }
 
+  .consentListHeader.hasStatus,
+  .consentListRow.hasStatus {
+    grid-template-columns: minmax(10rem, 3fr) minmax(5rem, 1fr) minmax(10rem, 2fr);
+  }
+
+  .consentListHeader.hasClassColumns,
+  .consentListRow.hasClassColumns {
+    grid-template-columns:
+      minmax(10rem, 2fr)
+      minmax(7rem, 1.5fr)
+      minmax(5rem, 1fr)
+      minmax(6rem, 1fr)
+      8.5rem;
+  }
+
+  .consentListChips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    white-space: normal;
+  }
+
+  .consentListFilters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
   .consentListContainer {
     background-color: var(--MH-Theme-Neutrals-White, #ffffff);
     border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);

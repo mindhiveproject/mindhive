@@ -15,12 +15,17 @@
  */
 
 import resolveFormDefinition from "./resolveFormDefinition";
+import { trustedConsentContext } from "../lib/trustedConsentWrite";
+
+const { sameJson } = require("../lib/consentProtocols");
 
 const CONSENT_QUERY = `
   id
   code
   title
   settings
+  info
+  copiedFrom { id }
   author { id username }
   collaborators { id }
   class { id creator { id } teachingTeam { id } networks { id } }
@@ -34,7 +39,7 @@ const SECTION_FIELD_TYPES = ["text", "textarea"];
 // The resolved section definitions of each audience. Audiences with no
 // published definition are left out (the editor falls back to the
 // built-in sections).
-async function snapshotSections(context: any, consent: any) {
+export async function snapshotSections(context: any, consent: any) {
   const snapshot: Record<string, unknown> = {};
   for (const audience of CONSENT_AUDIENCES) {
     const match = await resolveFormDefinition(
@@ -149,12 +154,21 @@ export async function submitConsentForReview(
   });
   const sections = await snapshotSections(context, consent);
 
-  await context.sudo().db.Consent.updateOne({
+  // submitting new forms counts as the student's first edit of a copy
+  const infoChanged = info !== undefined && !sameJson(info, consent.info);
+  const copy =
+    infoChanged && consent.copiedFrom?.id && !consent.settings?.copy?.editedAt
+      ? { ...(consent.settings?.copy || {}), editedAt: new Date().toISOString() }
+      : consent.settings?.copy;
+
+  await trustedConsentContext(context).db.Consent.updateOne({
     where: { id: consentId },
     data: {
       ...(info !== undefined ? { info } : {}),
+      ...(infoChanged ? { updatedAt: new Date().toISOString() } : {}),
       settings: {
         ...(consent.settings || {}),
+        ...(copy ? { copy } : {}),
         review: {
           status: "submitted",
           submittedAt: new Date().toISOString(),
@@ -206,7 +220,7 @@ export async function reviewConsent(
   const trimmedNote = (note || "").trim();
   const approved = decision === "approve";
 
-  await context.sudo().db.Consent.updateOne({
+  await trustedConsentContext(context).db.Consent.updateOne({
     where: { id: consentId },
     data: {
       settings: {

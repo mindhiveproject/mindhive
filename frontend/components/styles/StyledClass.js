@@ -1257,6 +1257,7 @@ const StyledClass = styled.div`
         display: grid;
         align-content: start;
         gap: 14px;
+        width: 100%;
         padding: 20px;
         border: 1px solid #ece9e6;
         border-radius: 16px;

@@ -177,7 +177,29 @@
 			"studentsMinorsNYC": "NYC student assent"
 		},
 		"untitled": "Untitled protocol",
-		"you": "You"
+		"you": "You",
+		"classProtocols": "Class protocols",
+		"loadClassError": "We couldn’t load your class protocols. Please try again.",
+		"waitingForReview": "Waiting for review",
+		"noSubmittedProtocols": "No protocol is waiting for review.",
+		"noClassProtocols": "No protocol is shared with your classes yet.",
+		"noClassProtocolsInfo": "Link one of your protocols to a class in its settings to share it with the class's students.",
+		"class": "Class",
+		"statusColumn": "Status",
+		"copy": "Copy",
+		"copyingOff": "Turned off for this class",
+		"copyOf": "Copy of \"{{title}}\"",
+		"status": {
+			"draft": "Draft",
+			"submitted": "Submitted",
+			"approved": "Approved",
+			"reopened": "Reopened"
+		},
+		"copyState": {
+			"same": "Same as the shared version",
+			"edited": "Edited",
+			"edited-source-changed": "Edited, and the shared version changed since"
+		}
 	},
 	"develop": {
 		"headerDescription": "All studies, tasks or surveys you have <0>developed or are collaborating on</0>.",
