@@ -12,10 +12,9 @@ import { RECORD_STUDY_CONDITIONS } from "../../Mutations/Study";
 import { CURRENT_USER_QUERY } from "../../Queries/User";
 import { GET_GUEST } from "../../Queries/Guest";
 import { STUDY_COMPONENTS } from "../../Queries/Study";
-import {
-  selectCondition as selectStudyCondition,
-  conditionFlow,
-} from "../../../lib/studyConditions";
+import { selectCondition as selectStudyCondition } from "../../../lib/studyConditions";
+import { routingValuesFor } from "../../../lib/studyRules";
+import { getNextSteps } from "../../../lib/studyPath";
 
 export default function Manager({
   user,
@@ -87,95 +86,31 @@ export default function Manager({
   const selectCondition = ({ conditions }) =>
     selectStudyCondition({ conditions, components });
 
-  const getNextSteps = ({ currentFlow, currentPosition, path, nextSteps }) => {
-    if (!currentFlow || currentFlow.length === 0) {
-      return nextSteps;
-    }
-
-    const currentStage = currentFlow[currentPosition];
-    if (!currentStage) {
-      return nextSteps;
-    }
-
-    // registration
-    if (currentStage?.type === "my-anchor") {
-      return getNextSteps({
-        currentFlow,
-        currentPosition: 1,
-        path,
-        nextSteps,
-      });
-    }
-
-    // task
-    if (currentStage?.type === "my-node") {
-      // check whether the task is completed or not (is in the path or not)
-      if (path.map((step) => step?.id).includes(currentStage?.id)) {
-        // continue searching
-        return getNextSteps({
-          currentFlow,
-          currentPosition: currentPosition + 1,
-          path,
-          nextSteps,
-        });
-      } else {
-        nextSteps.push({
-          ...currentStage,
-          type: "task",
-          timestampAssigned: Date.now(),
-        });
-        return nextSteps;
-      }
-    }
-
-    // between-subjects conditions block
-    if (currentStage?.type === "design") {
-      // check whether the assignment to a condition is completed or not (is in the path or not)
-      let assigned;
-      if (path.map((step) => step?.id).includes(currentStage?.id)) {
-        // continue searching inside of the condition branch
-        assigned = path.find((step) => step?.id === currentStage?.id);
-      } else {
-        const { conditionName, conditionLabel } = selectCondition({
-          conditions: currentStage?.conditions,
-        });
-        assigned = { conditionName, conditionLabel };
-        nextSteps.push({
-          ...currentStage,
-          type: "branching",
-          timestampRun: Date.now(),
-          conditionName,
-          conditionLabel,
-        });
-      }
-      const branchedFlow = conditionFlow(currentStage?.conditions, assigned);
-      return getNextSteps({
-        currentFlow: branchedFlow,
-        currentPosition: 0,
-        path,
-        nextSteps,
-      });
-    }
-  };
-
-  const findNextSteps = () => {
-    const { flow } = study;
-
-    const nextSteps = getNextSteps({
-      currentFlow: flow,
-      currentPosition: 0,
-      path,
-      nextSteps: [],
+  // the steps after the task that just finished, walking the path that
+  // already holds its answers (conditional branching may test them)
+  const findNextSteps = (updatedPath) =>
+    getNextSteps({
+      flow: study?.flow,
+      path: updatedPath,
+      selectCondition,
     });
-
-    return nextSteps;
-  };
 
   const onTaskFinish = async ({
     runToken: completedRunToken,
     currentStep,
     isTaskRetaken,
+    aggregated,
   }) => {
+    // the answers of this task that conditional branching rules test; kept
+    // on its step (nothing else of the answers is). A retake keeps the
+    // answers, and so the branch, of the first run.
+    const routingValues = isTaskRetaken
+      ? null
+      : routingValuesFor({
+          flow: study?.flow,
+          blockId: currentStep?.id,
+          aggregated,
+        });
     let updatedPath = path.map((step) => {
       if (step?.id === currentStep?.id) {
         if (isTaskRetaken) {
@@ -190,6 +125,7 @@ export default function Manager({
             ...step,
             finished: true,
             timestampFinished: Date.now(),
+            ...(routingValues ? { routingValues } : {}),
           };
         }
       } else {
@@ -200,7 +136,7 @@ export default function Manager({
     // if the task is not retaken, try to find next steps
     if (!isTaskRetaken) {
       // find the next task
-      const nextSteps = findNextSteps();
+      const nextSteps = findNextSteps(updatedPath);
       // update the path with the information about the next task
       if (nextSteps.length > 0) {
         setNextStep(nextSteps[nextSteps.length - 1]);
@@ -209,7 +145,8 @@ export default function Manager({
         setNextStep(undefined);
         updatedPath = updatedPath.concat({ type: "end" });
         // update the study information with the condition name(s) that was used for this participant
-        // counted by condition name (label for paths recorded without one)
+        // counted by condition name (label for paths recorded without one);
+        // conditional branching ("routing" steps) is never counted
         const takenConditions = updatedPath
           .filter((stage) => stage?.type === "branching")
           .map((stage) => stage?.conditionName || stage?.conditionLabel);
