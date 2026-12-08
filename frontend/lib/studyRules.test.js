@@ -185,3 +185,23 @@ test("pathValue reads the latest kept value of a block", () => {
   assert.equal(pathValue(path, "missing", "games"), undefined);
   assert.equal(pathValue(undefined, "survey", "games"), undefined);
 });
+
+test("survey choices compare by the option, wherever the question sits", () => {
+  const choice = (operator, value) => ({ ...rule(operator, value), format: "surveyOption" });
+  // select: "<page>-<question id>-<option number>-<option slug>"
+  assert.equal(evaluateRule(choice("equals", "Yes"), "1-lq3x2a-1-yes"), true);
+  assert.equal(evaluateRule(choice("equals", "Yes"), "3-lq3x2a-4-yes"), true);
+  assert.equal(evaluateRule(choice("equals", "Over 50"), "2-17-5-over-50"), true);
+  assert.equal(evaluateRule(choice("equals", "50"), "2-17-5-over-50"), false);
+  assert.equal(evaluateRule(choice("equals", "No"), "1-lq3x2a-1-yes"), false);
+  assert.equal(evaluateRule(choice("notEquals", "No"), "1-lq3x2a-1-yes"), true);
+  assert.equal(evaluateRule(choice("oneOf", ["No", "Yes"]), "1-lq3x2a-1-yes"), true);
+  // likert item: "<option number>-<option slug>"
+  assert.equal(evaluateRule(choice("equals", "Agree"), "4-agree"), true);
+  assert.equal(evaluateRule(choice("equals", "Agree"), "5-strongly-agree"), false);
+  assert.equal(evaluateRule(choice("equals", "Strongly agree"), "5-strongly-agree"), true);
+  // a value saved as the option's text still matches
+  assert.equal(evaluateRule(choice("equals", "Yes"), "yes"), true);
+  // without the format the saved slug is just text
+  assert.equal(evaluateRule(rule("equals", "Yes"), "1-lq3x2a-1-yes"), false);
+});

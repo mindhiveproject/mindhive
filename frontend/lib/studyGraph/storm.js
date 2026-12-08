@@ -305,7 +305,21 @@ function toStormDiagram(graph) {
   };
 }
 
+/**
+ * Whether a saved diagram has a conditional branching block. The Storm
+ * canvas cannot draw one, so such a study opens on the React Flow canvas.
+ */
+function hasRuleBlocks(diagram) {
+  const parsed = parseDiagram(diagram);
+  const models =
+    (parsed?.layers || []).find((l) => l?.type === NODE_LAYER)?.models || {};
+  return Object.values(models).some(
+    (model) => model?.type === LEGACY_TYPES[NODE_TYPES.RULE]
+  );
+}
+
 module.exports = {
+  hasRuleBlocks,
   parseDiagram,
   isStormDiagram,
   fromStormDiagram,

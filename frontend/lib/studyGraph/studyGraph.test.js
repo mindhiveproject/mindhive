@@ -526,3 +526,14 @@ test("a rule block's branches survive the shared document", () => {
   doc.transact(() => writeGraph(doc, graph, Y));
   assert.deepEqual(readGraph(doc), withoutViewport(graph));
 });
+
+test("hasRuleBlocks tells which saved diagrams only the React Flow canvas can open", () => {
+  const { hasRuleBlocks } = require("./index");
+  assert.equal(hasRuleBlocks(JSON.stringify(toStormDiagram(ruleGraph()))), true);
+  assert.equal(
+    hasRuleBlocks(stormFixture().anchor("a").design("d", ["c1"]).build()),
+    false
+  );
+  assert.equal(hasRuleBlocks(null), false);
+  assert.equal(hasRuleBlocks("not json"), false);
+});

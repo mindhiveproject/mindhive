@@ -1,10 +1,15 @@
 // Conditional branching at run time: which branch of a rule block a
 // participant follows, decided from answers given in earlier blocks.
 //
-// A branch's rule is { source, variable, operator, value }: `source` is the
-// id of the task block whose answer is tested (a block id, not a task id,
-// since one task can be in a study twice) and `variable` a key of that
-// block's summary (`aggregated`). Branches are tried in order and the first
+// A branch's rule is { source, variable, operator, value, format }:
+// `source` is the id of the task block whose answer is tested (a block id,
+// not a task id, since one task can be in a study twice) and `variable` a key
+// of that block's summary (`aggregated`). `format: "surveyOption"` marks a
+// choice of a MindHive survey (see lib/studyRuleSources.js): the survey saves
+// a choice as "<page>-<question id>-<option number>-<option slug>" (a Likert
+// item as "<option number>-<option slug>"), and the rule's value is the
+// option's text, so only the slug is compared and moving the question or its
+// options keeps the rule working. Branches are tried in order and the first
 // whose rule holds is taken; the default branch (isDefault, last) takes
 // everyone else.
 //
@@ -41,6 +46,21 @@ function asNumber(value) {
   return NaN;
 }
 
+/** An option's slug as the MindHive survey builder writes it. */
+function surveySlug(text) {
+  return String(text).toLowerCase().split(" ").join("-");
+}
+
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Whether a saved survey choice is the option with this text
+function isSurveyOption(answer, optionText) {
+  if (typeof answer !== "string" || asText(optionText) === null) return false;
+  const slug = surveySlug(String(optionText).trim());
+  if (!slug) return false;
+  return new RegExp(`(^|-)\\d+-${escapeRegExp(slug)}$`).test(answer.trim().toLowerCase());
+}
+
 function sameValue(a, b) {
   const textA = asText(a);
   const textB = asText(b);
@@ -73,15 +93,19 @@ function evaluateRule(rule, value) {
   if (operator === "notAnswered") return isMissing(value);
   if (isMissing(value)) return false;
   const ruleValue = rule?.value;
+  const same =
+    rule?.format === "surveyOption"
+      ? (answer, item) => isSurveyOption(answer, item) || sameValue(answer, item)
+      : sameValue;
   switch (operator) {
     case "equals":
-      return answersOf(value).some((answer) => sameValue(answer, ruleValue));
+      return answersOf(value).some((answer) => same(answer, ruleValue));
     case "notEquals":
-      return !answersOf(value).some((answer) => sameValue(answer, ruleValue));
+      return !answersOf(value).some((answer) => same(answer, ruleValue));
     case "oneOf": {
       const list = Array.isArray(ruleValue) ? ruleValue : [ruleValue];
       return answersOf(value).some((answer) =>
-        list.some((item) => sameValue(answer, item))
+        list.some((item) => same(answer, item))
       );
     }
     case "greaterThan":
@@ -180,6 +204,7 @@ function pathValue(path, blockId, variable) {
 }
 
 module.exports = {
+  surveySlug,
   isMissing,
   evaluateRule,
   selectBranch,
