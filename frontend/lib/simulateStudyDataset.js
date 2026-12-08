@@ -4,6 +4,8 @@
  */
 
 import { normalizeVariableName } from "./normalizeVariableName";
+import { childFlows } from "./studyFlow";
+import { selectBranch } from "./studyRules";
 
 /** @typedef {"normal" | "uniform" | "integer"} SimulationMode */
 
@@ -124,16 +126,16 @@ export function parseTaskAggregateVariables(task, locale) {
 }
 
 /**
- * Task nodes (`my-node`) anywhere in the flow, including between-subjects branches.
+ * Task nodes (`my-node`) anywhere in the flow, including the conditions of
+ * between-subjects designs and the branches of rule blocks.
  * @param {any[]} flow
  */
 export function collectFlowTaskNodes(flow) {
   return (flow || []).flatMap((stage) => {
     if (stage?.type === "my-node") return [stage];
-    if (stage?.type === "design") {
-      return (stage.conditions || []).flatMap((c) => collectFlowTaskNodes(c?.flow));
-    }
-    return [];
+    return childFlows(stage).flatMap(({ flow: nested }) =>
+      collectFlowTaskNodes(nested),
+    );
   });
 }
 
@@ -270,29 +272,66 @@ function pickCondition(conditions, random) {
 }
 
 /**
- * Path one participant takes through the flow. Mirrors the Study Flow preview:
- * a `design` node hands the rest of the run to the chosen condition's flow.
+ * The branch of a rule block a simulated participant follows. When every rule
+ * tests a value that was simulated, the rules decide as they would at run
+ * time; otherwise (a survey answer, say, which is not simulated) the branch
+ * is drawn at random.
  */
-function walkParticipantPath(flow, random) {
+function pickBranch(branches, valueOf, random) {
+  const list = branches || [];
+  const simulated = list
+    .filter((branch) => !branch?.isDefault && branch?.rule)
+    .every(({ rule }) => valueOf(rule.source, rule.variable) !== undefined);
+  if (simulated) {
+    const { branchName } = selectBranch({ branches: list, valueOf });
+    const chosen = list.find((branch) => branch?.name === branchName);
+    if (chosen) return chosen;
+  }
+  return list[Math.floor(random() * list.length)];
+}
+
+/**
+ * Path one participant takes through the flow. Mirrors the Study Flow preview:
+ * a `design` node hands the rest of the run to the chosen condition's flow,
+ * a `rule` node to the chosen branch's flow. `sampleNode(node)` draws the
+ * values of a visited task and returns them by variable name, so later rule
+ * blocks can test them.
+ */
+function walkParticipantPath(flow, random, sampleNode) {
   const nodes = [];
   const conditionLabels = [];
+  const branchLabels = [];
+  const values = {};
+  const valueOf = (nodeId, varName) => values[nodeId]?.[varName];
   let current = flow || [];
   let index = 0;
   while (index < current.length) {
     const stage = current[index];
     if (stage?.type === "my-node") {
       nodes.push(stage);
+      values[stage.id] = sampleNode(stage);
       index += 1;
     } else if (stage?.type === "design") {
       const condition = pickCondition(stage.conditions, random);
       if (condition?.label) conditionLabels.push(condition.label);
       current = condition?.flow || [];
       index = 0;
+    } else if (stage?.type === "rule" && stage.branches?.length) {
+      const branch = pickBranch(stage.branches, valueOf, random);
+      const label = branch?.label || branch?.name;
+      if (label) branchLabels.push(label);
+      current = branch?.flow || [];
+      index = 0;
     } else {
       index += 1;
     }
   }
-  return { nodes, condition: conditionLabels.join("-") || undefined };
+  return {
+    nodes,
+    values,
+    condition: conditionLabels.join("-") || undefined,
+    branch: branchLabels.join(", ") || undefined,
+  };
 }
 
 /**
@@ -357,23 +396,31 @@ export function generateSimulatedDataset({ flow, variablesByTaskId, config }) {
   const width = String(participants).length < 3 ? 3 : String(participants).length;
 
   const data = Array.from({ length: participants }, (_, i) => {
-    const { nodes, condition } = walkParticipantPath(flow, random);
-    const visited = new Set(nodes.map((node) => node?.id));
+    const { values, condition, branch } = walkParticipantPath(
+      flow,
+      random,
+      (node) =>
+        Object.fromEntries(
+          (variablesByTaskId?.[node?.componentID] || []).map(({ varName }) => {
+            const setting =
+              config?.variables?.[simulationVariableKey(node.id, varName)] ||
+              defaultSimulationSetting();
+            const value = sampleValue(setting, random);
+            return [
+              varName,
+              setting.mode === "integer" ? value : roundValue(value),
+            ];
+          }),
+        ),
+    );
     const row = {
       participant: `sim-${String(i + 1).padStart(width, "0")}`,
       condition,
+      branch,
       userType: "SIMULATED",
     };
     columns.forEach((column) => {
-      if (!visited.has(column.node?.id)) {
-        row[column.field] = null;
-        return;
-      }
-      const setting =
-        config?.variables?.[simulationVariableKey(column.node.id, column.varName)] ||
-        defaultSimulationSetting();
-      const value = sampleValue(setting, random);
-      row[column.field] = setting.mode === "integer" ? value : roundValue(value);
+      row[column.field] = values[column.node?.id]?.[column.varName] ?? null;
     });
     return row;
   });
@@ -389,6 +436,7 @@ export function generateSimulatedDataset({ flow, variablesByTaskId, config }) {
     })),
     { field: "participant", type: "general", editable: true },
     { field: "condition", type: "general", editable: true },
+    { field: "branch", type: "general", editable: true },
     { field: "userType", type: "general", editable: true },
   ];
 

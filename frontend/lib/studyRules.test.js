@@ -3,6 +3,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const {
+  valueText,
   evaluateRule,
   selectBranch,
   branchFlow,
@@ -204,4 +205,12 @@ test("survey choices compare by the option, wherever the question sits", () => {
   assert.equal(evaluateRule(choice("equals", "Yes"), "yes"), true);
   // without the format the saved slug is just text
   assert.equal(evaluateRule(rule("equals", "Yes"), "1-lq3x2a-1-yes"), false);
+});
+
+test("valueText shows tested values as text", () => {
+  assert.equal(valueText(["Cats", "Dogs"]), "Cats, Dogs");
+  assert.equal(valueText(true), "true");
+  assert.equal(valueText(5), "5");
+  assert.equal(valueText(undefined), "");
+  assert.equal(valueText({ a: 1 }), '{"a":1}');
 });

@@ -2,7 +2,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { stepsFrom, getNextSteps, stepsAfterUpdate } = require("./studyPath");
+const {
+  stepsFrom,
+  getNextSteps,
+  stepsAfterUpdate,
+  pathBranchLabels,
+} = require("./studyPath");
 const { routingValuesFor } = require("./studyRules");
 
 const now = () => 1000;
@@ -240,4 +245,18 @@ test("blocks added after a participant finished are given to them", () => {
     stepsAfterUpdate({ flow, path: [{ type: "end" }], selectCondition: firstCondition, now }),
     []
   );
+});
+
+test("pathBranchLabels lists the branches taken, never the conditions", () => {
+  assert.deepEqual(
+    pathBranchLabels([
+      { type: "registration" },
+      { id: "d", type: "branching", conditionLabel: "Group A" },
+      { id: "r1", type: "routing", branchName: "b1", branchLabel: "Gamers" },
+      { id: "r2", type: "routing", branchName: "otherwise" },
+      { id: "r1", type: "routing", branchName: "b1", branchLabel: "Gamers" },
+    ]),
+    ["Gamers", "otherwise"]
+  );
+  assert.deepEqual(pathBranchLabels(undefined), []);
 });

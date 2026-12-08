@@ -8,7 +8,14 @@ import csvWithPlainNumbers from "../../../../../lib/csvWithPlainNumbers";
 import { flattenRuntimeRow } from "../../../../../lib/runtime/flattenRow";
 
 // Columns this export sets on every row, after the row's own fields.
-const EXPORT_COLUMNS = ["url", "meta", "subtitle", "condition", "dataPolicy"];
+const EXPORT_COLUMNS = [
+  "url",
+  "meta",
+  "subtitle",
+  "condition",
+  "branch",
+  "dataPolicy",
+];
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
@@ -95,6 +102,8 @@ export default function DownloadByComponent({
             .map((c) => c?.subtitle),
           timestamp: result.createdAt,
           condition: participant?.condition,
+          // conditional branching, kept apart from the condition
+          branch: participant?.branch,
           dataPolicy,
           ...result.data,
           ...aggregateColumns({
@@ -127,6 +136,10 @@ export default function DownloadByComponent({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
+          // the conditional branch the task sits in
+          branch: components
+            .filter((c) => c?.testId === result?.metadata?.testVersion)
+            .map((c) => c?.branchLabel),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),

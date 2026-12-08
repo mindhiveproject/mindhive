@@ -205,4 +205,17 @@ function stepsAfterUpdate({ flow, path, selectCondition, now = Date.now }) {
   return [nextBlock];
 }
 
-module.exports = { stepsFrom, getNextSteps, stepsAfterUpdate };
+/**
+ * The conditional branching a participant's path went through: the labels
+ * of the branches taken, once each in path order (the branch column of
+ * Collect and the downloads, kept apart from the condition column).
+ */
+function pathBranchLabels(path) {
+  const labels = (Array.isArray(path) ? path : [])
+    .filter((step) => step?.type === "routing")
+    .map((step) => step?.branchLabel || step?.branchName)
+    .filter(Boolean);
+  return [...new Set(labels)];
+}
+
+module.exports = { stepsFrom, getNextSteps, stepsAfterUpdate, pathBranchLabels };

@@ -1,6 +1,8 @@
 // A conditional branching rule as short text for the canvas and the rule
 // panel: "games = Yes", "score ≥ 10", "kinds-2-video-games is selected".
 
+import { valueText } from "../../../../../lib/studyRules";
+
 // Symbols need no translation; the words do (see operatorLabel)
 const SYMBOLS = {
   equals: "=",
@@ -34,9 +36,6 @@ export function operatorLabel(t, operator) {
   };
   return labels[operator] || operator || "";
 }
-
-const valueText = (value) =>
-  Array.isArray(value) ? value.join(", ") : String(value ?? "");
 
 /** "games = Yes"; an empty string for a rule not set up yet. */
 export function ruleSummary(t, rule) {

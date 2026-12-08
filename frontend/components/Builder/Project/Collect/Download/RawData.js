@@ -7,7 +7,14 @@ import csvWithPlainNumbers from "../../../../../lib/csvWithPlainNumbers";
 import { flattenRuntimeRow } from "../../../../../lib/runtime/flattenRow";
 
 // Columns this export sets on every row, after the row's own fields.
-const EXPORT_COLUMNS = ["url", "meta", "subtitle", "condition", "dataPolicy"];
+const EXPORT_COLUMNS = [
+  "url",
+  "meta",
+  "subtitle",
+  "condition",
+  "branch",
+  "dataPolicy",
+];
 import useTranslation from "next-translate/useTranslation";
 
 import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
@@ -59,6 +66,10 @@ export default function DownloadRawData({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
+          // the conditional branch the task sits in
+          branch: components
+            .filter((c) => c?.testId === result?.metadata?.testVersion)
+            .map((c) => c?.branchLabel),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),

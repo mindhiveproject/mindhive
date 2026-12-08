@@ -79,6 +79,8 @@ export default function DownloadSummaryData({
             .map((c) => c?.subtitle),
           timestamp: result.createdAt,
           condition: participant?.condition,
+          // conditional branching, kept apart from the condition
+          branch: participant?.branch,
           dataPolicy,
         };
 
@@ -157,6 +159,7 @@ export default function DownloadSummaryData({
         "userType",
         "study",
         "condition",
+        "branch",
       ];
 
       const allParticipants = dataByTask.map((row) => row?.participant);

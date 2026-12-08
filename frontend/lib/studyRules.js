@@ -203,7 +203,16 @@ function pathValue(path, blockId, variable) {
   return undefined;
 }
 
+/** A tested value as text to show: a list is joined with commas. */
+function valueText(value) {
+  if (Array.isArray(value)) return value.map(valueText).join(", ");
+  if (value === undefined || value === null) return "";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
 module.exports = {
+  valueText,
   surveySlug,
   isMissing,
   evaluateRule,

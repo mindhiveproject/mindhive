@@ -432,7 +432,8 @@
 				},
 				"participants": "Number of participants",
 				"unlocked": "Not locked",
-				"unlockedHint": "The study design can still change; regenerate the simulated data if it does."
+				"unlockedHint": "The study design can still change; regenerate the simulated data if it does.",
+				"ruleHint": "Conditional branch: a simulated participant follows the branch whose rule their simulated values meet. A rule that tests a value which is not simulated, such as a survey answer, is decided at random."
 			},
 			"study": {
 				"currentStudy": "Study: {{title}}",
@@ -1678,7 +1679,8 @@
 		"publicId": "Public Id",
 		"publicReadableId": "Public Readable Id",
 		"startedAt": "Started At",
-		"studyStatus": "Study Status"
+		"studyStatus": "Study Status",
+		"branch": "Branch"
 	},
 	"header": {
 		"clickToRename": "Click to rename the project",
@@ -2016,7 +2018,9 @@
 		"publicReadableId": "Public readable ID",
 		"studyRelatedInfo": "Study-related information",
 		"yes": "Yes",
-		"zipCode": "Zip code"
+		"zipCode": "Zip code",
+		"branch": "Conditional branch",
+		"branchAnswer": "answer"
 	},
 	"participantPage": "Participant Page",
 	"participantPageMain": {
@@ -2829,7 +2833,9 @@
 			"legend": "Simulated over 100 participant runs. Paths are sorted by how often they occur.",
 			"previewBlock": "Preview",
 			"probabilityAria": "{{frequency}} percent of simulated runs",
-			"taskCount": "{{count}} tasks"
+			"taskCount": "{{count}} tasks",
+			"dependsOnAnswers": "Depends on answers",
+			"dependsOnAnswersInfo": "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. Each branch is listed as its own path."
 		}
 	},
 	"studyManager": {
@@ -3507,7 +3513,9 @@
 		"blocksShort": "Blocks",
 		"more": "…and {{count}} more",
 		"cancel": "Cancel",
-		"close": "Close"
+		"close": "Close",
+		"branch": "Branch",
+		"anyBranch": "Any branch"
 	},
 	"ruleBlock": {
 		"addBranch": "Add branch",
