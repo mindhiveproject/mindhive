@@ -9,6 +9,7 @@ import { GET_STUDY_RESULTS } from "../../../Queries/Study";
 import Navigation from "../Navigation/Main";
 import ParticipantPage from "./Participant/Main";
 import Table from "./Table/Main";
+import { flowTasks } from "../../../../lib/studyFlow";
 
 export default function Collect({ query, user, tab, studyId }) {
   const { t } = useTranslation("builder");
@@ -38,32 +39,20 @@ export default function Collect({ query, user, tab, studyId }) {
   });
   const study = studyData?.studyResults || { participants: [], guests: [] };
 
-  // find all tests in the study with recursive search
-  var components = [];
-  const findComponents = ({ flow, conditionLabel }) => {
-    flow?.forEach((stage) => {
-      if (stage?.type === "my-node") {
-        components.push({
-          // the flow node id, which is what the data source recorder keys its
-          // per-step aggregate windows on
-          id: stage?.id,
-          testId: stage?.testId,
-          name: stage?.name,
-          subtitle: stage?.subtitle,
-          conditionLabel,
-        });
-      }
-      if (stage?.type === "design") {
-        stage?.conditions?.forEach((condition) => {
-          findComponents({
-            flow: condition?.flow,
-            conditionLabel: condition?.label,
-          });
-        });
-      }
-    });
-  };
-  findComponents({ flow: study?.flow });
+  // every task of the study, with the between-subjects condition and the
+  // conditional branch it sits in (kept apart: different columns)
+  const components = flowTasks(study?.flow).map(
+    ({ stage, conditionLabel, branchLabel }) => ({
+      // the flow node id, which is what the data source recorder keys its
+      // per-step aggregate windows on
+      id: stage?.id,
+      testId: stage?.testId,
+      name: stage?.name,
+      subtitle: stage?.subtitle,
+      conditionLabel,
+      branchLabel,
+    })
+  );
 
   return (
     <>

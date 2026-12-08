@@ -3,13 +3,8 @@ const {
   finalIngestPayload,
   stampRunMetadata,
 } = require('./runResultStore');
+const { aggregateLabJsRows } = require('./labJsAggregate');
 
-function aggregateLabJsRows(data) {
-  return (Array.isArray(data) ? data : [])
-    .filter((row) => row?.aggregated)
-    .map((row) => row.aggregated)
-    .reduce((previous, current) => ({ ...previous, ...current }), {});
-}
 
 function neutralLabJsFinal(data) {
   const rows = Array.isArray(data) ? data : [];

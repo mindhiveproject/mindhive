@@ -10,6 +10,7 @@ import {
   getStudyVersionName,
 } from "../Participant/Results/Dataset";
 import { runIsDone } from "../../../../../lib/runInclusion";
+import { pathBranchLabels } from "../../../../../lib/studyPath";
 
 function getUnique(array) {
   return [...new Set(array)];
@@ -70,6 +71,10 @@ export default function ParticipantsTable({
     );
     const condition = conditionLabels.join(", ");
 
+    // conditional branches the participant followed (never conditions)
+    const branchLabels = pathBranchLabels(path);
+    const branch = branchLabels.join(", ");
+
     // return consent decisions for this study
     const studyConsent = study?.consent || [];
 
@@ -123,6 +128,7 @@ export default function ParticipantsTable({
       duration,
       numberCompleted,
       condition,
+      branch,
       consent,
       accountType: participant?.type,
       includeAnalysis,
@@ -131,6 +137,7 @@ export default function ParticipantsTable({
       studyVersion,
       // raw values for the bulk include filters (BulkInclude.js)
       conditionLabels,
+      branchLabels,
       consentAgreed,
       studyVersionIds: uniqueStudyVersions.filter((version) => version),
       studyStatusKeys: uniqueDatasetStatuses.filter((status) => status),

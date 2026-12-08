@@ -1,7 +1,8 @@
 // Converts between the design graph and the diagram JSON written by the
 // @projectstorm/react-diagrams canvas (study.diagram, StudyVersion.diagram,
 // study templates). The Storm format stays the saved format while both
-// canvases are in use, so either canvas can open any study.
+// canvases are in use, so either canvas can open any study, except one with a
+// conditional branching block (`rule`), which only the React Flow canvas draws.
 
 const {
   NODE_TYPES,
@@ -11,6 +12,7 @@ const {
   OUT_HANDLE,
   MAX_LINKS_PER_OUTPUT,
   TASK_FIELDS,
+  BRANCH_FIELDS,
 } = require("./constants");
 
 const LINK_LAYER = "diagram-links";
@@ -56,11 +58,31 @@ function nodeData(model, type) {
         })),
     };
   }
+  if (type === NODE_TYPES.RULE) {
+    return {
+      name: model.name,
+      details: model.details,
+      branches: (model.ports || [])
+        .filter((port) => port?.type === OUT_PORT)
+        .map((port) => {
+          const branch = {};
+          BRANCH_FIELDS.forEach((field) => {
+            if (port[field] !== undefined) branch[field] = port[field];
+          });
+          return branch;
+        }),
+    };
+  }
   if (type === NODE_TYPES.COMMENT) {
     return { author: model.author, time: model.time, content: model.content };
   }
   return {};
 }
+
+const hasInputPort = (node) =>
+  node.type === NODE_TYPES.TASK ||
+  node.type === NODE_TYPES.DESIGN ||
+  node.type === NODE_TYPES.RULE;
 
 /**
  * Storm diagram (string or object) → graph. Nodes of unknown types and links
@@ -163,7 +185,7 @@ function toStormDiagram(graph) {
     const legacyType = LEGACY_TYPES[node.type];
     if (!legacyType) return;
     const ports = [];
-    if (node.type === NODE_TYPES.TASK || node.type === NODE_TYPES.DESIGN) {
+    if (hasInputPort(node)) {
       ports.push(
         stormPort(node, { name: IN_HANDLE, kind: IN_PORT }, linksOf(node.id, IN_HANDLE, "target"))
       );
@@ -203,6 +225,21 @@ function toStormDiagram(graph) {
       });
     }
 
+    if (node.type === NODE_TYPES.RULE) {
+      (node.data?.branches || []).forEach((branch) => {
+        const extra = { maximumLinks: MAX_LINKS_PER_OUTPUT };
+        if (branch.rule !== undefined) extra.rule = branch.rule;
+        if (branch.isDefault !== undefined) extra.isDefault = branch.isDefault;
+        ports.push(
+          stormPort(
+            node,
+            { name: branch.name, kind: OUT_PORT, label: branch.label, extra },
+            linksOf(node.id, branch.name, "source")
+          )
+        );
+      });
+    }
+
     const model = {
       id: node.id,
       type: legacyType,
@@ -215,7 +252,10 @@ function toStormDiagram(graph) {
       TASK_FIELDS.forEach((field) => {
         if (node.data?.[field] !== undefined) model[field] = node.data[field];
       });
-    } else if (node.type === NODE_TYPES.DESIGN) {
+    } else if (
+      node.type === NODE_TYPES.DESIGN ||
+      node.type === NODE_TYPES.RULE
+    ) {
       model.name = node.data?.name;
       model.details = node.data?.details;
     } else if (node.type === NODE_TYPES.COMMENT) {
@@ -265,7 +305,21 @@ function toStormDiagram(graph) {
   };
 }
 
+/**
+ * Whether a saved diagram has a conditional branching block. The Storm
+ * canvas cannot draw one, so such a study opens on the React Flow canvas.
+ */
+function hasRuleBlocks(diagram) {
+  const parsed = parseDiagram(diagram);
+  const models =
+    (parsed?.layers || []).find((l) => l?.type === NODE_LAYER)?.models || {};
+  return Object.values(models).some(
+    (model) => model?.type === LEGACY_TYPES[NODE_TYPES.RULE]
+  );
+}
+
 module.exports = {
+  hasRuleBlocks,
   parseDiagram,
   isStormDiagram,
   fromStormDiagram,

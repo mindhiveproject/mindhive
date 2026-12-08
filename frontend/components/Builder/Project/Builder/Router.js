@@ -1,6 +1,7 @@
 import dynamic from "next/dynamic";
 
 import { BuilderLoading } from "./Loading";
+import { hasRuleBlocks } from "../../../../lib/studyGraph";
 
 export { BuilderLoading };
 
@@ -23,7 +24,8 @@ const BrowserFlowEngine = dynamic(() => import("./FlowEngine"), {
  * is the default; ?canvas=storm opens the classic Storm canvas (the fallback
  * to give users who hit issues), and NEXT_PUBLIC_STUDY_CANVAS=storm switches
  * a whole deployment back. Both save the design in the same format, so a
- * study can be opened in either.
+ * study can be opened in either, except a study with a conditional branching
+ * block: only the React Flow canvas has those (see Router below).
  */
 export function isFlowCanvas(query) {
   if (query?.canvas === "storm") return false;
@@ -41,9 +43,14 @@ export default function Router({
   handleMultipleUpdate,
   saveStudy,
 }) {
-  const SelectedEngine = isFlowCanvas(query) ? BrowserFlowEngine : BrowserEngine;
+  // the Storm canvas cannot draw conditional branching blocks: such a study
+  // opens on the React Flow canvas, which says why
+  const stormRefused = !isFlowCanvas(query) && hasRuleBlocks(study?.diagram);
+  const SelectedEngine =
+    isFlowCanvas(query) || stormRefused ? BrowserFlowEngine : BrowserEngine;
   return (
     <SelectedEngine
+      canvasNotice={stormRefused ? "stormUnavailable" : undefined}
       query={query}
       user={user}
       tab={tab}

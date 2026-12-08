@@ -1,6 +1,8 @@
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
+import { valueText } from "../../../../../../lib/studyRules";
+
 export default function ParticipantInformation({ study, participant, type }) {
   const { t } = useTranslation("builder");
   const studyInfo =
@@ -13,6 +15,8 @@ export default function ParticipantInformation({ study, participant, type }) {
     .filter((stage) => stage?.conditionLabel)
     .map((stage) => stage?.conditionLabel)
     .join(", ");
+  // conditional branching: the branch taken and the answer that chose it
+  const branches = path.filter((stage) => stage?.type === "routing");
 
   return (
     <div>
@@ -160,6 +164,23 @@ export default function ParticipantInformation({ study, participant, type }) {
           <p>{condition}</p>
         </div>
       )}
+
+      {branches.map((stage) => (
+        <div className="infoItem" key={stage?.id}>
+          <p>
+            {t("participantInfo.branch", "Conditional branch")}
+            {stage?.name ? ` (${stage.name})` : ""}
+          </p>
+          <p>
+            {stage?.branchLabel || stage?.branchName}
+            {stage?.routingValue !== undefined
+              ? ` · ${t("participantInfo.branchAnswer", "answer")}: ${valueText(
+                  stage.routingValue
+                )}`
+              : ""}
+          </p>
+        </div>
+      ))}
     </div>
   );
 }

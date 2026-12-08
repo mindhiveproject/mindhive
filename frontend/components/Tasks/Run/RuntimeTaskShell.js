@@ -127,14 +127,23 @@ export default function RuntimeTaskShell({
     };
   }, [buffer]);
 
-  const complete = useCallback(() => {
-    const {
-      onFinish: finish,
-      currentStep: step,
-      isTaskRetaken: retaken,
-    } = finishRef.current;
-    finish?.({ runToken, currentStep: step, isTaskRetaken: retaken });
-  }, [runToken]);
+  // `aggregated` is the run's summary, which conditional branching may test
+  const complete = useCallback(
+    (aggregated) => {
+      const {
+        onFinish: finish,
+        currentStep: step,
+        isTaskRetaken: retaken,
+      } = finishRef.current;
+      finish?.({
+        runToken,
+        currentStep: step,
+        isTaskRetaken: retaken,
+        aggregated: aggregated || {},
+      });
+    },
+    [runToken]
+  );
 
   const handleFinish = useCallback(
     (result) => {
@@ -150,7 +159,7 @@ export default function RuntimeTaskShell({
       stored.then(() => {
         // A standalone preview has nowhere to go next.
         if (!finishRef.current.onFinish) setState('finished');
-        complete();
+        complete(result?.aggregated);
       });
     },
     [buffer, complete, runToken]
@@ -181,7 +190,7 @@ export default function RuntimeTaskShell({
             }
           )}
         </p>
-        <button type="button" onClick={complete}>
+        <button type="button" onClick={() => complete()}>
           {t('runtime.continue', {}, { default: 'Continue' })}
         </button>
       </div>

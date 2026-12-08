@@ -321,3 +321,219 @@ test("the fingerprint of a saved design matches the shared document it came from
   const moved = { ...fromDoc, nodes: fromDoc.nodes.map((n) => ({ ...n, position: { x: 1, y: 2 } })) };
   assert.notEqual(graphFingerprint(moved), graphFingerprint(fromDoc));
 });
+
+// --- conditional branching (rule blocks) -----------------------------------
+
+const {
+  upstreamTaskBlocks,
+  ruleProblems,
+  layoutGraph,
+} = require("./index");
+
+const gamesRule = (source = "survey") => ({
+  source,
+  variable: "games",
+  operator: "equals",
+  value: "Yes",
+});
+
+// start → survey → rule ─ gamers → g → after
+//                       └ otherwise → after
+function ruleGraph({ branches } = {}) {
+  const task = (id, x = 0, y = 0) => ({
+    id,
+    type: "task",
+    position: { x, y },
+    data: { name: `Task ${id}`, componentID: `c-${id}`, testId: `t-${id}` },
+  });
+  return {
+    nodes: [
+      { id: "a", type: "anchor", position: { x: 0, y: 0 }, data: {} },
+      task("survey"),
+      {
+        id: "r",
+        type: "rule",
+        position: { x: 0, y: 0 },
+        data: {
+          name: "Conditional branching",
+          details: "by gaming",
+          branches: branches || [
+            { name: "gamers", label: "Gamers", rule: gamesRule() },
+            { name: "otherwise", label: "Everyone else", isDefault: true },
+          ],
+        },
+      },
+      task("g"),
+      task("after"),
+      task("loose"),
+    ],
+    edges: [
+      { id: "e1", source: "a", sourceHandle: "out", target: "survey", targetHandle: "in" },
+      { id: "e2", source: "survey", sourceHandle: "out", target: "r", targetHandle: "in" },
+      { id: "e3", source: "r", sourceHandle: "gamers", target: "g", targetHandle: "in" },
+      { id: "e4", source: "g", sourceHandle: "out", target: "after", targetHandle: "in" },
+      { id: "e5", source: "r", sourceHandle: "otherwise", target: "after", targetHandle: "in" },
+    ],
+    viewport: { x: 0, y: 0, zoom: 1 },
+  };
+}
+
+test("a rule block nests one flow per branch, under `branches`", () => {
+  const flow = buildStudyFlow(ruleGraph());
+  assert.deepEqual(flow.map((s) => [s.id, s.type, s.position]), [
+    ["a", "my-anchor", 0],
+    ["survey", "my-node", 1],
+    ["r", "rule", 2],
+  ]);
+  const rule = flow[2];
+  assert.equal(rule.conditions, undefined);
+  assert.equal(rule.name, "Conditional branching");
+  assert.deepEqual(
+    rule.branches.map(({ flow: f, ...branch }) => branch),
+    [
+      { name: "gamers", label: "Gamers", rule: gamesRule() },
+      { name: "otherwise", label: "Everyone else", isDefault: true },
+    ]
+  );
+  assert.deepEqual(rule.branches[0].flow.map((s) => [s.id, s.position]), [
+    ["g", 3],
+    ["after", 4],
+  ]);
+  assert.deepEqual(rule.branches[1].flow.map((s) => [s.id, s.position]), [
+    ["after", 3],
+  ]);
+});
+
+test("graph with a rule block → Storm diagram → graph is lossless", () => {
+  const original = ruleGraph();
+  const storm = toStormDiagram(original);
+  const model = storm.layers[1].models.r;
+  assert.equal(model.type, "rule");
+  assert.deepEqual(
+    model.ports.map((p) => [p.name, p.type, p.label, p.isDefault, p.rule]),
+    [
+      ["in", "inCustomPort", "in", undefined, undefined],
+      ["gamers", "outCustomPort", "Gamers", undefined, gamesRule()],
+      ["otherwise", "outCustomPort", "Everyone else", true, undefined],
+    ]
+  );
+  assert.deepEqual(fromStormDiagram(storm), original);
+  assert.deepEqual(
+    fromStormDiagram(JSON.stringify(storm)).nodes.find((n) => n.id === "r").data,
+    original.nodes.find((n) => n.id === "r").data
+  );
+  assert.deepEqual(serializeGraph(original).flow, buildStudyFlow(original));
+});
+
+test("connection rules for rule blocks", () => {
+  const graph = ruleGraph();
+  const check = (source, sourceHandle, target) =>
+    checkConnection(graph, { source, sourceHandle, target, targetHandle: "in" });
+  const withoutStartLink = {
+    ...graph,
+    edges: graph.edges.filter((e) => e.id !== "e1"),
+  };
+
+  assert.deepEqual(
+    checkConnection(withoutStartLink, { source: "a", sourceHandle: "out", target: "r", targetHandle: "in" }),
+    { ok: false, reason: "start" }
+  );
+  assert.deepEqual(check("r", "gamers", "loose"), { ok: false, reason: "limit" });
+  assert.deepEqual(check("r", "nope", "loose"), { ok: false, reason: "handle" });
+  assert.deepEqual(check("loose", "out", "r"), { ok: true });
+  assert.deepEqual(check("after", "out", "r"), { ok: false, reason: "cycle" });
+
+  const open = ruleGraph({
+    branches: [
+      { name: "gamers", label: "Gamers", rule: gamesRule() },
+      { name: "more", label: "More" },
+      { name: "otherwise", label: "Everyone else", isDefault: true },
+    ],
+  });
+  assert.deepEqual(
+    checkConnection(open, { source: "r", sourceHandle: "more", target: "loose", targetHandle: "in" }),
+    { ok: true }
+  );
+});
+
+test("upstreamTaskBlocks lists the task blocks that run before, nearest first", () => {
+  const graph = ruleGraph();
+  assert.deepEqual(upstreamTaskBlocks(graph, "r").map((n) => n.id), ["survey"]);
+  assert.deepEqual(upstreamTaskBlocks(graph, "after").map((n) => n.id), [
+    "g",
+    "survey",
+  ]);
+  assert.deepEqual(upstreamTaskBlocks(graph, "survey"), []);
+  assert.deepEqual(upstreamTaskBlocks(graph, "loose"), []);
+});
+
+test("ruleProblems reports incomplete and misplaced rules", () => {
+  assert.deepEqual(ruleProblems(ruleGraph()), []);
+
+  const problems = (branches) => ruleProblems(ruleGraph({ branches }));
+  const otherwise = { name: "otherwise", label: "Everyone else", isDefault: true };
+
+  assert.deepEqual(problems([otherwise]), [{ nodeId: "r", problem: "noBranches" }]);
+  assert.deepEqual(problems([{ name: "b", rule: gamesRule() }]), [
+    { nodeId: "r", problem: "noDefault" },
+  ]);
+  assert.deepEqual(problems([otherwise, { name: "b", rule: gamesRule() }]), [
+    { nodeId: "r", problem: "noDefault" },
+  ]);
+  assert.deepEqual(problems([{ name: "b" }, otherwise]), [
+    { nodeId: "r", branchName: "b", problem: "noRule" },
+  ]);
+  assert.deepEqual(problems([{ name: "b", rule: gamesRule("gone") }, otherwise]), [
+    { nodeId: "r", branchName: "b", problem: "missingSource" },
+  ]);
+  assert.deepEqual(problems([{ name: "b", rule: gamesRule("a") }, otherwise]), [
+    { nodeId: "r", branchName: "b", problem: "missingSource" },
+  ]);
+  assert.deepEqual(problems([{ name: "b", rule: gamesRule("loose") }, otherwise]), [
+    { nodeId: "r", branchName: "b", problem: "notUpstream" },
+  ]);
+  assert.deepEqual(
+    problems([
+      { name: "b", rule: { source: "survey", variable: " ", operator: "equals", value: "" } },
+      { name: "c", rule: { source: "survey", variable: "v", operator: "contains", value: "x" } },
+      { name: "d", rule: { source: "survey", variable: "v", operator: "oneOf", value: [] } },
+      { name: "e", rule: { source: "survey", variable: "v", operator: "answered" } },
+      otherwise,
+    ]),
+    [
+      { nodeId: "r", branchName: "b", problem: "noVariable" },
+      { nodeId: "r", branchName: "b", problem: "noValue" },
+      { nodeId: "r", branchName: "c", problem: "noOperator" },
+      { nodeId: "r", branchName: "d", problem: "noValue" },
+    ]
+  );
+});
+
+test("Tidy up places a rule block's branches side by side in branch order", () => {
+  const graph = ruleGraph();
+  graph.edges = graph.edges.filter((e) => e.id !== "e5");
+  graph.nodes.push({ id: "o", type: "task", position: { x: 0, y: 0 }, data: {} });
+  graph.edges.push({ id: "e6", source: "r", sourceHandle: "otherwise", target: "o", targetHandle: "in" });
+  const placed = layoutGraph(graph);
+  assert.ok(placed.g.x < placed.o.x);
+  assert.equal(placed.g.y, placed.o.y);
+  assert.ok(placed.r.y < placed.g.y);
+});
+
+test("a rule block's branches survive the shared document", () => {
+  const doc = new Y.Doc();
+  const graph = ruleGraph();
+  doc.transact(() => writeGraph(doc, graph, Y));
+  assert.deepEqual(readGraph(doc), withoutViewport(graph));
+});
+
+test("hasRuleBlocks tells which saved diagrams only the React Flow canvas can open", () => {
+  const { hasRuleBlocks } = require("./index");
+  assert.equal(hasRuleBlocks(JSON.stringify(toStormDiagram(ruleGraph()))), true);
+  assert.equal(
+    hasRuleBlocks(stormFixture().anchor("a").design("d", ["c1"]).build()),
+    false
+  );
+  assert.equal(hasRuleBlocks(null), false);
+  assert.equal(hasRuleBlocks("not json"), false);
+});

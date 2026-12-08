@@ -1534,6 +1534,110 @@ export const StyledCanvasBuilder = styled.div`
     }
   }
 
+  /* the settings of a conditional branching block (Modal/RuleSettings.js) */
+  .ruleEditor {
+    display: grid;
+    gap: 12px;
+    width: 100%;
+    min-width: 0;
+
+    p {
+      margin: 0;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .ruleIntro {
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+    }
+
+    .ruleHint {
+      color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+    }
+
+    .ruleBranch {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+      border-left: 4px solid #7a5ab5;
+      border-radius: 8px;
+    }
+
+    .ruleBranchDefault {
+      border-left-color: var(--MH-Theme-Neutrals-Dark, #a1a1a1);
+    }
+
+    .ruleBranchHeader {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .ruleBranchActions {
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .ruleField {
+      display: grid;
+      gap: 4px;
+      min-width: 0;
+
+      > span {
+        font: var(--MH-Type-Label-Base);
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+      }
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      width: 100%;
+      min-width: 0;
+      height: 40px;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+      background: var(--MH-Theme-Neutrals-White, #ffffff);
+      border: 1px solid var(--MH-Theme-Neutrals-Dark, #a1a1a1);
+      border-radius: 8px;
+      padding: 0 12px;
+      box-sizing: border-box;
+    }
+
+    .ruleChoices {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      border: none;
+
+      legend {
+        font: var(--MH-Type-Label-Base);
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+        margin-bottom: 4px;
+      }
+
+      label {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font: var(--MH-Type-Body-Base);
+      }
+    }
+
+    .ruleProblems {
+      margin: 0;
+      padding-left: 20px;
+      color: var(--MH-Theme-Error-Dark, #b3261e);
+      font: var(--MH-Type-Body-Base);
+    }
+  }
+
   .portsEditor {
     display: grid;
     margin: 0;

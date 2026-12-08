@@ -36,6 +36,8 @@ function shapeSummaryRow(row) {
     type: row?.type || null,
     user,
     guest: publicParticipant(row?.guest),
+    // the conditional branches the participant followed (never conditions)
+    branch: row?.branch || null,
     task: { title: row?.task?.title || "" },
     data: row?.data ?? {},
   };
@@ -53,24 +55,71 @@ function shapeDataSourceRecord(record) {
 }
 
 /**
- * Class codes of each participant, looked up once for all of them. Asking for
- * `user { studentIn { code } }` on every SummaryResult would run one class
- * query per row (Keystone does not batch to-many relations), thousands for a
- * large study.
- * @returns {Promise<Map<string, Array<{ code: string }>>>}
+ * The conditional branches a participant followed in the study: the labels
+ * of the "routing" steps of their path (studiesInfo[studyId].info.path),
+ * once each, joined with ", " as Collect shows them; null when none. Only
+ * these labels leave the server, never the path. studiesInfo is JSON on
+ * Postgres and text on SQLite.
  */
-async function classCodesByProfile(context, profileIds) {
+function pathBranch(studiesInfo, studyId) {
+  let info = studiesInfo;
+  if (typeof info === "string") {
+    try {
+      info = JSON.parse(info);
+    } catch {
+      return null;
+    }
+  }
+  const path = info?.[studyId]?.info?.path;
+  if (!Array.isArray(path)) return null;
+  const labels = path
+    .filter((step) => step?.type === "routing")
+    .map((step) => step?.branchLabel || step?.branchName)
+    .filter(Boolean);
+  return labels.length ? [...new Set(labels)].join(", ") : null;
+}
+
+/**
+ * Class codes and conditional branch of each participant, looked up once for
+ * all of them. Asking for `user { studentIn { code } }` on every
+ * SummaryResult would run one class query per row (Keystone does not batch
+ * to-many relations), thousands for a large study.
+ * @returns {Promise<Map<string, { studentIn: Array<{ code: string }>, branch: string | null }>>}
+ */
+async function participantsByProfile(context, profileIds, studyId) {
   const byProfile = new Map();
   const ids = [...new Set(profileIds.filter(Boolean))];
   if (!ids.length) return byProfile;
   const profiles = await context.prisma.profile.findMany({
     where: { id: { in: ids } },
-    select: { id: true, studentIn: { select: { code: true } } },
+    select: {
+      id: true,
+      studentIn: { select: { code: true } },
+      studiesInfo: true,
+    },
   });
   for (const profile of profiles) {
-    byProfile.set(profile.id, profile.studentIn || []);
+    byProfile.set(profile.id, {
+      studentIn: profile.studentIn || [],
+      branch: pathBranch(profile.studiesInfo, studyId),
+    });
   }
   return byProfile;
+}
+
+/** The conditional branch of each guest participant, as above. */
+async function branchByGuest(context, guestIds, studyId) {
+  const byGuest = new Map();
+  const ids = [...new Set(guestIds.filter(Boolean))];
+  if (!ids.length) return byGuest;
+  const guests = await context.prisma.guest.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, studiesInfo: true },
+  });
+  for (const guest of guests) {
+    byGuest.set(guest.id, pathBranch(guest.studiesInfo, studyId));
+  }
+  return byGuest;
 }
 
 /**
@@ -182,24 +231,38 @@ async function loadDatasourceStudyRows(context, datasourceId) {
           type
           data
           user { id publicId publicReadableId }
-          guest { publicId publicReadableId }
+          guest { id publicId publicReadableId }
           task { title }
         `,
       })
     : [];
 
-  const classCodes = await classCodesByProfile(
-    context,
-    summaryResults.map((row) => row?.user?.id)
-  );
-  const withClasses = summaryResults.map((row) =>
-    row?.user
-      ? {
-          ...row,
-          user: { ...row.user, studentIn: classCodes.get(row.user.id) || [] },
-        }
-      : row
-  );
+  const [profiles, guestBranches] = await Promise.all([
+    participantsByProfile(
+      context,
+      summaryResults.map((row) => row?.user?.id),
+      studyId
+    ),
+    branchByGuest(
+      context,
+      summaryResults.map((row) => row?.guest?.id),
+      studyId
+    ),
+  ]);
+  const withClasses = summaryResults.map((row) => {
+    if (row?.user) {
+      const profile = profiles.get(row.user.id);
+      return {
+        ...row,
+        user: { ...row.user, studentIn: profile?.studentIn || [] },
+        branch: profile?.branch || null,
+      };
+    }
+    if (row?.guest) {
+      return { ...row, branch: guestBranches.get(row.guest.id) || null };
+    }
+    return row;
+  });
 
   return {
     flow: study.flow ?? null,

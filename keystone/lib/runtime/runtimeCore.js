@@ -377,7 +377,18 @@ function mergeParameters(current, previousDefinitions, nextDefinitions) {
   return { parameters, added, removed, reset };
 }
 
-/** Whether a study's flow, including its conditions, contains the task. */
+// The flows nested in a stage: the conditions of a between-subjects design
+// block and the branches of a conditional branching block.
+function nestedFlows(stage) {
+  return [...(stage?.conditions || []), ...(stage?.branches || [])].map(
+    (nested) => nested?.flow
+  );
+}
+
+/**
+ * Whether a study's flow, including its conditions and branches, contains
+ * the task.
+ */
 function studyFlowUsesTask(flow, taskId) {
   let stages = flow;
   if (typeof stages === "string") {
@@ -392,7 +403,7 @@ function studyFlowUsesTask(flow, taskId) {
       (stage) =>
         (stage?.type === "my-node" &&
           String(stage.componentID) === String(taskId)) ||
-        (stage?.conditions || []).some((condition) => visit(condition.flow))
+        nestedFlows(stage).some((nested) => visit(nested))
     );
   return visit(stages);
 }
@@ -407,7 +418,7 @@ function findTaskVersion(flow, taskId, requestedVersion) {
       ) {
         matches.push(stage.testId ?? null);
       }
-      for (const condition of stage?.conditions || []) visit(condition.flow);
+      for (const nested of nestedFlows(stage)) visit(nested);
     }
   }
   visit(flow);

@@ -251,6 +251,21 @@ test("test version is derived from unchanged nested study flow", () => {
   assert.throws(() => findTaskVersion(flow, "task-1", "v3"), /not part/);
 });
 
+test("test version is found inside a conditional branching block", () => {
+  const flow = [
+    { type: "my-node", componentID: "survey", testId: "s1" },
+    {
+      type: "rule",
+      branches: [
+        { name: "b1", flow: [{ type: "my-node", componentID: "task-1", testId: "v2" }] },
+        { name: "otherwise", isDefault: true, flow: [] },
+      ],
+    },
+  ];
+  assert.equal(findTaskVersion(flow, "task-1", "v2"), "v2");
+  assert.throws(() => findTaskVersion(flow, "task-2"), /not part/);
+});
+
 test("asset tokens name one asset, expire, and are not run tokens", () => {
   const { signAssetToken, verifyAssetToken } = require("./runtimeCore");
   const secret = "test-secret";
@@ -332,4 +347,26 @@ test("a study flow uses a task directly or inside a condition", () => {
   assert.equal(studyFlowUsesTask(JSON.stringify(flow), "b"), true);
   assert.equal(studyFlowUsesTask(flow, "c"), false);
   assert.equal(studyFlowUsesTask("not json", "a"), false);
+});
+
+test("a study flow uses a task inside a branch, also nested in a condition", () => {
+  const { studyFlowUsesTask } = require("./runtimeCore");
+  const flow = [
+    { type: "my-node", componentID: "a" },
+    {
+      type: "design",
+      conditions: [
+        {
+          flow: [
+            {
+              type: "rule",
+              branches: [{ flow: [{ type: "my-node", componentID: "b" }] }],
+            },
+          ],
+        },
+      ],
+    },
+  ];
+  assert.equal(studyFlowUsesTask(flow, "b"), true);
+  assert.equal(studyFlowUsesTask(flow, "c"), false);
 });

@@ -27,6 +27,7 @@ const EMPTY_FILTERS = {
   startTo: "",
   consents: {}, // consent id → "any" | "agreed" | "notAgreed"
   conditions: [],
+  branches: [], // conditional branching, kept apart from conditions
   accountType: "any",
   versions: [],
   statuses: [],
@@ -79,6 +80,14 @@ function matches(participant, filters) {
     filters.conditions.length &&
     !(participant?.conditionLabels || []).some((label) =>
       filters.conditions.includes(label)
+    )
+  )
+    return false;
+
+  if (
+    filters.branches.length &&
+    !(participant?.branchLabels || []).some((label) =>
+      filters.branches.includes(label)
     )
   )
     return false;
@@ -149,6 +158,14 @@ export default function BulkInclude({ study, participants, disabled }) {
     const labels = new Set();
     participants.forEach((p) =>
       (p?.conditionLabels || []).forEach((label) => labels.add(label))
+    );
+    return [...labels].sort().map((label) => ({ value: label, label }));
+  }, [participants]);
+
+  const branchOptions = useMemo(() => {
+    const labels = new Set();
+    participants.forEach((p) =>
+      (p?.branchLabels || []).forEach((label) => labels.add(label))
     );
     return [...labels].sort().map((label) => ({ value: label, label }));
   }, [participants]);
@@ -399,6 +416,21 @@ export default function BulkInclude({ study, participants, disabled }) {
                   options={conditionOptions}
                   value={filters.conditions}
                   onChange={(v) => setFilter("conditions", v)}
+                />
+              </fieldset>
+            )}
+
+            {branchOptions.length > 0 && (
+              <fieldset>
+                <legend>{t("bulkInclude.branch", "Branch")}</legend>
+                <DropdownSelect
+                  portal
+                  multiple
+                  ariaLabel={t("bulkInclude.branch", "Branch")}
+                  placeholder={t("bulkInclude.anyBranch", "Any branch")}
+                  options={branchOptions}
+                  value={filters.branches}
+                  onChange={(v) => setFilter("branches", v)}
                 />
               </fieldset>
             )}
