@@ -5,10 +5,14 @@
 //   [ { id, type: "my-anchor", position: 0 },
 //     { id, type: "my-node", componentID, testId, ..., position: 1 },
 //     { id, type: "design", name, details, position: 2,
-//       conditions: [{ name, label, probability, ..., flow: [ ... ] }] } ]
+//       conditions: [{ name, label, probability, ..., flow: [ ... ] }] },
+//     { id, type: "rule", name, details, position: 3,
+//       branches: [{ name, label, rule, isDefault, flow: [ ... ] }] } ]
 //
 // Each block is pushed after the block that links to it; a design block
-// starts one nested flow per condition.
+// starts one nested flow per condition, a conditional branching block one
+// per branch. The two keep different keys (`conditions`, `branches`) so that
+// nothing mistakes a branch for a randomly assigned condition.
 
 const {
   NODE_TYPES,
@@ -16,6 +20,7 @@ const {
   OUT_HANDLE,
   TASK_FIELDS,
   CONDITION_FIELDS,
+  BRANCH_FIELDS,
 } = require("./constants");
 
 function pick(source, fields) {
@@ -42,7 +47,36 @@ function flowEntry(node, position) {
       })),
     };
   }
+  if (node.type === NODE_TYPES.RULE) {
+    return {
+      ...base,
+      ...pick(node.data, ["name", "details"]),
+      position,
+      branches: (node.data?.branches || []).map((branch) => ({
+        ...pick(branch, BRANCH_FIELDS),
+        flow: [],
+      })),
+    };
+  }
   return { ...base, position };
+}
+
+// The outputs of a block that start nested flows, with the flow entry list
+// each one fills: a design block's conditions, a rule block's branches.
+function nestedOutputs(node, entry) {
+  if (node.type === NODE_TYPES.DESIGN) {
+    return (node.data?.conditions || []).map((condition, index) => ({
+      handle: condition?.name,
+      flow: entry.conditions[index].flow,
+    }));
+  }
+  if (node.type === NODE_TYPES.RULE) {
+    return (node.data?.branches || []).map((branch, index) => ({
+      handle: branch?.name,
+      flow: entry.branches[index].flow,
+    }));
+  }
+  return null;
 }
 
 function buildStudyFlow(graph) {
@@ -68,10 +102,11 @@ function buildStudyFlow(graph) {
     const entry = flowEntry(node, position);
     flow.push(entry);
 
-    if (node.type === NODE_TYPES.DESIGN) {
-      (node.data?.conditions || []).forEach((condition, index) => {
-        childrenOf(node.id, condition?.name).forEach((child) =>
-          visit(child, entry.conditions[index].flow, position + 1, nextPath)
+    const nested = nestedOutputs(node, entry);
+    if (nested) {
+      nested.forEach(({ handle, flow: nestedFlow }) => {
+        childrenOf(node.id, handle).forEach((child) =>
+          visit(child, nestedFlow, position + 1, nextPath)
         );
       });
       return;

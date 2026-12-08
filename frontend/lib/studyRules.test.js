@@ -1,0 +1,187 @@
+// Run with: node --test lib/studyRules.test.js
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const {
+  evaluateRule,
+  selectBranch,
+  branchFlow,
+  routingVariables,
+  routingValuesFor,
+  pathValue,
+} = require("./studyRules");
+
+const rule = (operator, value) => ({ source: "s", variable: "v", operator, value });
+
+test("equals and notEquals compare text trimmed and case-insensitive", () => {
+  assert.equal(evaluateRule(rule("equals", "Yes"), " yes "), true);
+  assert.equal(evaluateRule(rule("equals", "Yes"), "No"), false);
+  assert.equal(evaluateRule(rule("notEquals", "Yes"), "No"), true);
+  assert.equal(evaluateRule(rule("notEquals", "Yes"), "YES"), false);
+  assert.equal(evaluateRule(rule("equals", "true"), true), true);
+});
+
+test("numbers saved as text compare as numbers", () => {
+  assert.equal(evaluateRule(rule("equals", 5), "5.0"), true);
+  assert.equal(evaluateRule(rule("greaterThan", 3), "5"), true);
+  assert.equal(evaluateRule(rule("greaterThan", "5"), 5), false);
+  assert.equal(evaluateRule(rule("greaterOrEqual", "5"), 5), true);
+  assert.equal(evaluateRule(rule("lessThan", 10), "9.5"), true);
+  assert.equal(evaluateRule(rule("lessOrEqual", 2), "3"), false);
+});
+
+test("a value that is not a number never passes a number comparison", () => {
+  assert.equal(evaluateRule(rule("greaterThan", 3), "many"), false);
+  assert.equal(evaluateRule(rule("lessThan", 3), "many"), false);
+  assert.equal(evaluateRule(rule("greaterThan", "x"), 4), false);
+  assert.equal(evaluateRule(rule("greaterThan", 3), [5]), false);
+});
+
+test("multiple choice answers: equals contains, oneOf overlaps, notEquals excludes", () => {
+  const chosen = ["Cats", "Dogs"];
+  assert.equal(evaluateRule(rule("equals", "dogs"), chosen), true);
+  assert.equal(evaluateRule(rule("equals", "Fish"), chosen), false);
+  assert.equal(evaluateRule(rule("oneOf", ["Fish", "Cats"]), chosen), true);
+  assert.equal(evaluateRule(rule("oneOf", ["Fish"]), chosen), false);
+  assert.equal(evaluateRule(rule("notEquals", "Fish"), chosen), true);
+  assert.equal(evaluateRule(rule("notEquals", "Cats"), chosen), false);
+  assert.equal(evaluateRule(rule("oneOf", ["a", "b"]), "B"), true);
+  assert.equal(evaluateRule(rule("oneOf", "b"), "b"), true);
+});
+
+test("a missing answer only satisfies notAnswered", () => {
+  [undefined, null, "", "  ", []].forEach((missing) => {
+    assert.equal(evaluateRule(rule("notAnswered"), missing), true);
+    assert.equal(evaluateRule(rule("answered"), missing), false);
+    assert.equal(evaluateRule(rule("notEquals", "Yes"), missing), false);
+    assert.equal(evaluateRule(rule("equals", ""), missing), false);
+  });
+  assert.equal(evaluateRule(rule("answered"), 0), true);
+  assert.equal(evaluateRule(rule("answered"), false), true);
+});
+
+test("objects and unknown operators never match", () => {
+  assert.equal(evaluateRule(rule("equals", "x"), { a: 1 }), false);
+  assert.equal(evaluateRule(rule("contains", "x"), "x"), false);
+  assert.equal(evaluateRule(null, "x"), false);
+});
+
+const branches = [
+  { name: "b1", label: "Gamers", rule: { source: "s", variable: "games", operator: "equals", value: "Yes" }, flow: ["g"] },
+  { name: "b2", label: "Unsure", rule: { source: "s", variable: "games", operator: "oneOf", value: ["Maybe", "Yes"] }, flow: ["u"] },
+  { name: "otherwise", label: "Everyone else", isDefault: true, flow: ["e"] },
+];
+
+test("the first branch whose rule holds is taken, with the value it tested", () => {
+  const valueOf = (source, variable) =>
+    source === "s" && variable === "games" ? "Yes" : undefined;
+  assert.deepEqual(selectBranch({ branches, valueOf }), {
+    branchName: "b1",
+    branchLabel: "Gamers",
+    routingValue: "Yes",
+  });
+  assert.deepEqual(
+    selectBranch({ branches, valueOf: () => "maybe" }),
+    { branchName: "b2", branchLabel: "Unsure", routingValue: "maybe" }
+  );
+});
+
+test("everyone else, and a missing answer, takes the default branch", () => {
+  assert.deepEqual(selectBranch({ branches, valueOf: () => "No" }), {
+    branchName: "otherwise",
+    branchLabel: "Everyone else",
+  });
+  assert.deepEqual(selectBranch({ branches, valueOf: () => undefined }), {
+    branchName: "otherwise",
+    branchLabel: "Everyone else",
+  });
+  assert.deepEqual(selectBranch({ branches: [branches[0]], valueOf: () => "No" }), {});
+  assert.deepEqual(selectBranch({ branches: undefined }), {});
+});
+
+test("a notAnswered rule matches without a routing value", () => {
+  const list = [
+    { name: "skip", label: "Skipped", rule: { source: "s", variable: "v", operator: "notAnswered" } },
+    branches[2],
+  ];
+  assert.deepEqual(selectBranch({ branches: list, valueOf: () => undefined }), {
+    branchName: "skip",
+    branchLabel: "Skipped",
+  });
+});
+
+test("branchFlow finds the flow by branch name", () => {
+  assert.deepEqual(branchFlow(branches, { branchName: "b2" }), ["u"]);
+  assert.equal(branchFlow(branches, { branchName: "nope" }), undefined);
+  assert.equal(branchFlow(undefined, {}), undefined);
+});
+
+// a survey, then a rule block testing it, with a nested rule inside a condition
+const flow = [
+  { id: "a", type: "my-anchor" },
+  { id: "survey", type: "my-node" },
+  {
+    id: "r1",
+    type: "rule",
+    branches: [
+      { name: "b1", rule: { source: "survey", variable: "games", operator: "equals", value: "Yes" }, flow: [] },
+      { name: "b2", rule: { source: "survey", variable: "age", operator: "greaterThan", value: 17 }, flow: [] },
+      { name: "otherwise", isDefault: true, flow: [] },
+    ],
+  },
+  {
+    id: "d",
+    type: "design",
+    conditions: [
+      {
+        name: "c1",
+        flow: [
+          { id: "t2", type: "my-node" },
+          {
+            id: "r2",
+            type: "rule",
+            branches: [
+              { name: "x", rule: { source: "t2", variable: "score", operator: "lessThan", value: 3 }, flow: [] },
+              { name: "otherwise", isDefault: true, flow: [] },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+test("routingVariables lists the variables rules test, per block, nested too", () => {
+  const variables = routingVariables(flow);
+  assert.deepEqual([...variables.keys()], ["survey", "t2"]);
+  assert.deepEqual([...variables.get("survey")], ["games", "age"]);
+  assert.deepEqual([...variables.get("t2")], ["score"]);
+  assert.equal(routingVariables(undefined).size, 0);
+});
+
+test("routingValuesFor keeps only the variables rules test", () => {
+  const aggregated = { games: "Yes", age: "21", email: "secret", mood: 3 };
+  assert.deepEqual(
+    routingValuesFor({ flow, blockId: "survey", aggregated }),
+    { games: "Yes", age: "21" }
+  );
+  assert.equal(routingValuesFor({ flow, blockId: "a", aggregated }), null);
+  assert.equal(
+    routingValuesFor({ flow, blockId: "t2", aggregated: { other: 1 } }),
+    null
+  );
+  assert.equal(routingValuesFor({ flow, blockId: "survey", aggregated: undefined }), null);
+});
+
+test("pathValue reads the latest kept value of a block", () => {
+  const path = [
+    { id: "survey", type: "task", routingValues: { games: "No" } },
+    { id: "other", type: "task", routingValues: { games: "Maybe" } },
+    { id: "survey", type: "task", routingValues: { games: "Yes" } },
+    { id: "survey", type: "task" },
+  ];
+  assert.equal(pathValue(path, "survey", "games"), "Yes");
+  assert.equal(pathValue(path, "survey", "age"), undefined);
+  assert.equal(pathValue(path, "missing", "games"), undefined);
+  assert.equal(pathValue(undefined, "survey", "games"), undefined);
+});
