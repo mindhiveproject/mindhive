@@ -6,6 +6,7 @@ const {
   stepsFrom,
   getNextSteps,
   stepsAfterUpdate,
+  reachesTask,
   pathBranchLabels,
 } = require("./studyPath");
 const { routingValuesFor } = require("./studyRules");
@@ -243,6 +244,43 @@ test("blocks added after a participant finished are given to them", () => {
   );
   assert.deepEqual(
     stepsAfterUpdate({ flow, path: [{ type: "end" }], selectCondition: firstCondition, now }),
+    []
+  );
+});
+
+test("a branch without blocks ends the study", () => {
+  // screening: everyone else stops after the survey
+  const screening = [
+    { id: "a", type: "my-anchor" },
+    task("survey"),
+    {
+      ...ruleBlock(gamesRule),
+      branches: [
+        { name: "gamers", label: "Gamers", rule: gamesRule, flow: [task("g")] },
+        { name: "otherwise", label: "Everyone else", isDefault: true, flow: [] },
+      ],
+    },
+  ];
+  const path = [{ id: "a", type: "registration" }, { id: "survey", type: "task" }];
+  const after = finish(path, "survey", { games: "No" }, firstCondition, screening);
+  const next = after.slice(path.length);
+  // the branch is recorded, but there is no task to run
+  assert.deepEqual(ids(next), [["routing", "r", "otherwise"]]);
+  assert.equal(reachesTask(next), false);
+  assert.equal(reachesTask([]), false);
+
+  const gamer = finish(path, "survey", { games: "Yes" }, firstCondition, screening);
+  assert.equal(reachesTask(gamer.slice(path.length)), true);
+
+  // a rule block added after the survey whose branch for this participant
+  // is empty gives them nothing new
+  const ended = [
+    { id: "a", type: "registration" },
+    { id: "survey", type: "task", finished: true, routingValues: { games: "No" } },
+    { type: "end" },
+  ];
+  assert.deepEqual(
+    stepsAfterUpdate({ flow: screening, path: ended, selectCondition: firstCondition, now }),
     []
   );
 });

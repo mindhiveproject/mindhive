@@ -176,7 +176,7 @@ export default function StudyTasks({ study }) {
                   <Tooltip
                     content={t("studyFlow.preview.dependsOnAnswersInfo", {}, {
                       default:
-                        "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. Each branch is listed as its own path.",
+                        "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. The preview lists the branches it reached as separate paths.",
                     })}
                   >
                     <div>

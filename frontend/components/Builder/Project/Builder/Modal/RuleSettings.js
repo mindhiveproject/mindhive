@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import uniqid from "uniqid";
@@ -89,6 +89,42 @@ function problemMessage(t, problem) {
 }
 
 /** The value field of a rule, shaped by the variable's kind and the operator. */
+const splitValues = (text) =>
+  text
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+
+/**
+ * "is one of": a list typed as text separated by commas. The text is kept as
+ * typed (so "yes," keeps its comma until the next value is typed) and the
+ * rule gets the list.
+ */
+function OneOfInput({ label, placeholder, value, onChange }) {
+  let list = [];
+  if (Array.isArray(value)) list = value.map(String);
+  else if (value != null && value !== "") list = [String(value)];
+  const listKey = list.join("\n");
+  const [text, setText] = useState(list.join(", "));
+  // follow a change made elsewhere (another variable, a co-editor)
+  useEffect(() => {
+    if (splitValues(text).join("\n") !== listKey) setText(list.join(", "));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [listKey]);
+  return (
+    <input
+      type="text"
+      aria-label={label}
+      placeholder={placeholder}
+      value={text}
+      onChange={({ target }) => {
+        setText(target.value);
+        onChange(splitValues(target.value));
+      }}
+    />
+  );
+}
+
 function ValueInput({ t, rule, variable, onChange }) {
   const { operator, value } = rule;
   const label = t("ruleBlock.value", {}, { default: "Value" });
@@ -156,21 +192,13 @@ function ValueInput({ t, rule, variable, onChange }) {
   }
   if (operator === "oneOf") {
     return (
-      <input
-        type="text"
-        aria-label={label}
+      <OneOfInput
+        label={label}
         placeholder={t("ruleBlock.oneOfPlaceholder", {}, {
           default: "Values separated by commas",
         })}
-        value={Array.isArray(value) ? value.join(", ") : value || ""}
-        onChange={({ target }) =>
-          onChange(
-            target.value
-              .split(",")
-              .map((item) => item.trim())
-              .filter(Boolean)
-          )
-        }
+        value={value}
+        onChange={onChange}
       />
     );
   }

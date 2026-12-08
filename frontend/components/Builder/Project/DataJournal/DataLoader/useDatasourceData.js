@@ -50,11 +50,12 @@ export function processRawData({
         name: c?.name,
         subtitle: c?.subtitle,
         condition: c?.conditionLabel,
-        branch: c?.branchLabel,
       }))[0];
     const subtitle = component?.subtitle;
     const condition = component?.condition;
-    const branch = component?.branch;
+    // the conditional branches the participant followed, from their path
+    // (keystone/lib/datasourceStudyRows.js)
+    const branch = result?.branch || undefined;
 
     // the physiological aggregates collected while this participant was on
     // this task (see lib/yqParticipantAggregates.js), joined by publicId
@@ -372,13 +373,12 @@ export default function useDatasourceData({ datasource, user }) {
       // the flow node id is what the data source recorder keys its per-step
       // aggregate windows on
       const components = flowTasks(studyObj?.flow).map(
-        ({ stage, conditionLabel, branchLabel }) => ({
+        ({ stage, conditionLabel }) => ({
           id: stage?.id,
           testId: stage?.testId,
           name: stage?.name,
           subtitle: stage?.subtitle,
           conditionLabel,
-          branchLabel,
         }),
       );
 

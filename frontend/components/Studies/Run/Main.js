@@ -25,9 +25,13 @@ export default function RunStudy({ user, study, task, version }) {
     async function initiateUserPath() {
       const nextStep = stepsFrom({ flow, selectCondition });
       if (nextStep) {
+        // a condition or branch without blocks right at the start: the
+        // study ends there
+        const last = nextStep[nextStep.length - 1]?.type;
+        const ended = last === "branching" || last === "routing";
         const updatedInfo = {
           ...info,
-          path: nextStep,
+          path: ended ? nextStep.concat({ type: "end" }) : nextStep,
         };
         setInfo(updatedInfo);
       }

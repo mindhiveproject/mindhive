@@ -102,7 +102,9 @@ function stepsFrom({
  * path yet, with the design and rule blocks on the way. A block the path
  * already holds is followed the way it went then (its condition or branch),
  * so a participant who comes back later stays on their branch. Returns []
- * at the end of the study. Studies/Run/Manager.js.
+ * at the end of the study. The steps may end without a task, when the chosen
+ * condition or branch holds no block: that is the end of the study too
+ * (see reachesTask). Studies/Run/Manager.js.
  */
 function getNextSteps({
   flow,
@@ -180,29 +182,45 @@ function stepsAfterUpdate({ flow, path, selectCondition, now = Date.now }) {
   const nextBlock = withLastTask[index + 1];
   if (!nextBlock) return [];
 
+  // only steps that lead to a new task are added: a condition or branch
+  // without blocks leaves the participant at the end
+  const leadingToTask = (added) => (reachesTask(added) ? added : []);
   if (nextBlock.type === STAGE.design) {
     const assigned = selectCondition({ conditions: nextBlock.conditions });
-    return [branchingStep(nextBlock, assigned, now)].concat(
-      stepsFrom({
-        flow: conditionFlow(nextBlock.conditions, assigned),
-        selectCondition,
-        knownPath: steps,
-        now,
-      })
+    return leadingToTask(
+      [branchingStep(nextBlock, assigned, now)].concat(
+        stepsFrom({
+          flow: conditionFlow(nextBlock.conditions, assigned),
+          selectCondition,
+          knownPath: steps,
+          now,
+        })
+      )
     );
   }
   if (nextBlock.type === STAGE.rule) {
     const step = routingStep(nextBlock, steps, now);
-    return [step].concat(
-      stepsFrom({
-        flow: branchFlow(nextBlock.branches, step),
-        selectCondition,
-        knownPath: steps.concat(step),
-        now,
-      })
+    return leadingToTask(
+      [step].concat(
+        stepsFrom({
+          flow: branchFlow(nextBlock.branches, step),
+          selectCondition,
+          knownPath: steps.concat(step),
+          now,
+        })
+      )
     );
   }
   return [nextBlock];
+}
+
+/**
+ * Whether `steps` end with a task to run. Steps that end with a "branching"
+ * or "routing" step went into a condition or branch without blocks: the
+ * participant has reached the end of the study.
+ */
+function reachesTask(steps) {
+  return Array.isArray(steps) && steps[steps.length - 1]?.type === "task";
 }
 
 /**
@@ -218,4 +236,10 @@ function pathBranchLabels(path) {
   return [...new Set(labels)];
 }
 
-module.exports = { stepsFrom, getNextSteps, stepsAfterUpdate, pathBranchLabels };
+module.exports = {
+  stepsFrom,
+  getNextSteps,
+  stepsAfterUpdate,
+  reachesTask,
+  pathBranchLabels,
+};

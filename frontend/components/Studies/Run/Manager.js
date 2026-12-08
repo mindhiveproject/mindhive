@@ -14,7 +14,7 @@ import { GET_GUEST } from "../../Queries/Guest";
 import { STUDY_COMPONENTS } from "../../Queries/Study";
 import { selectCondition as selectStudyCondition } from "../../../lib/studyConditions";
 import { routingValuesFor } from "../../../lib/studyRules";
-import { getNextSteps } from "../../../lib/studyPath";
+import { getNextSteps, reachesTask } from "../../../lib/studyPath";
 
 export default function Manager({
   user,
@@ -137,10 +137,12 @@ export default function Manager({
     if (!isTaskRetaken) {
       // find the next task
       const nextSteps = findNextSteps(updatedPath);
+      // the condition and branch steps on the way are kept even when they
+      // lead to no task (a branch without blocks ends the study)
+      updatedPath = updatedPath.concat(nextSteps);
       // update the path with the information about the next task
-      if (nextSteps.length > 0) {
+      if (reachesTask(nextSteps)) {
         setNextStep(nextSteps[nextSteps.length - 1]);
-        updatedPath = updatedPath.concat(nextSteps);
       } else {
         setNextStep(undefined);
         updatedPath = updatedPath.concat({ type: "end" });

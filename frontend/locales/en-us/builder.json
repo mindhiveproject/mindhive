@@ -1661,7 +1661,8 @@
 		"save": "Save",
 		"saveFailed": "The study could not be saved: {{message}}. Please check your connection and try again.",
 		"saveVersion": "Save version",
-		"studyLocked": "The study has been locked"
+		"studyLocked": "The study has been locked",
+		"ruleBlocksNeedFlow": "This uses conditional branching, which this canvas cannot show. Open the study on the default canvas (without ?canvas=storm) to load it."
 	},
 	"externalDataWarning": "The data will not be saved to the MH database",
 	"formatSurvey": "Format (for surveys only)",
@@ -2835,7 +2836,7 @@
 			"probabilityAria": "{{frequency}} percent of simulated runs",
 			"taskCount": "{{count}} tasks",
 			"dependsOnAnswers": "Depends on answers",
-			"dependsOnAnswersInfo": "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. Each branch is listed as its own path."
+			"dependsOnAnswersInfo": "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. The preview lists the branches it reached as separate paths."
 		}
 	},
 	"studyManager": {

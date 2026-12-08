@@ -25,6 +25,7 @@ export default function DownloadRawData({
   components,
   datasets,
   dataSourceRecords,
+  participantsInStudy = [],
 }) {
   const { t } = useTranslation("builder");
   const [loading, setLoading] = useState(false);
@@ -48,6 +49,9 @@ export default function DownloadRawData({
     const response = await fetch(`/api/download/rawfiles`, requestOptions);
     const data = await response.json();
 
+    const branchByPublicId = new Map(
+      participantsInStudy.map((p) => [p?.publicId, p?.branch])
+    );
     const rows = data
       .filter((result) => result?.data)
       .map((result) =>
@@ -66,10 +70,9 @@ export default function DownloadRawData({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
-          // the conditional branch the task sits in
-          branch: components
-            .filter((c) => c?.testId === result?.metadata?.testVersion)
-            .map((c) => c?.branchLabel),
+          // the conditional branches this participant followed (from their
+          // path: a task after the branches rejoin sits in several)
+          branch: branchByPublicId.get(result?.metadata?.publicId),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),

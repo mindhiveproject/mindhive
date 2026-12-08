@@ -154,10 +154,6 @@ export default function Dataset({
         condition: components
           .filter((c) => c?.testId === result?.metadata?.testVersion)
           .map((c) => c?.conditionLabel),
-        // the conditional branch the task sits in
-        branch: components
-          .filter((c) => c?.testId === result?.metadata?.testVersion)
-          .map((c) => c?.branchLabel),
         // constant across every row of the task — the aggregate covers the
         // whole step, not one trial
         ...aggregateColumns({

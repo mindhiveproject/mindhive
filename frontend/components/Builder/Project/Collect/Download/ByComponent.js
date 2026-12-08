@@ -118,6 +118,9 @@ export default function DownloadByComponent({
   // takes in the raw data and merge it together
   // it can extract either incremental or full data (dependent on what is available)
   const processRaw = ({ data }) => {
+    const branchByPublicId = new Map(
+      (participantsInStudy || []).map((p) => [p?.publicId, p?.branch])
+    );
     const rows = data
       .filter((result) => result?.data)
       .map((result) =>
@@ -136,10 +139,9 @@ export default function DownloadByComponent({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
-          // the conditional branch the task sits in
-          branch: components
-            .filter((c) => c?.testId === result?.metadata?.testVersion)
-            .map((c) => c?.branchLabel),
+          // the conditional branches this participant followed (from their
+          // path: a task after the branches rejoin sits in several)
+          branch: branchByPublicId.get(result?.metadata?.publicId),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),
