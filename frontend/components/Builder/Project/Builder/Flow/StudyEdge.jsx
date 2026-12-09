@@ -4,6 +4,7 @@ import useTranslation from "next-translate/useTranslation";
 
 import Chip from "../../../../DesignSystem/Chip";
 import { useCanvasActions } from "./CanvasActions";
+import { branchText } from "./ruleText";
 
 // What a link needs from the canvas: which link the pointer is on, and how to
 // remove one. Provided by StudyFlowCanvas.
@@ -12,7 +13,8 @@ export const EdgeUiProvider = EdgeUi.Provider;
 
 /**
  * A link between two blocks. A link leaving a between-subjects block shows its
- * condition ("Group A · 50%") halfway along. Every link shows a remove button
+ * condition ("Group A · 50%") halfway along, one leaving a conditional
+ * branching block its branch and rule ("Gamers · games = Yes"). Every link shows a remove button
  * there while the pointer is on it or it is selected (touch screens select it
  * with a tap).
  */
@@ -43,15 +45,20 @@ export const StudyEdge = memo(function StudyEdge({
   });
 
   const showRemove = !ui.isLocked && (selected || ui.hoveredEdgeId === id);
-  const condition = data?.condition;
+  const isBranch = !!data?.branch;
+  const condition = isBranch ? branchText(t, data.branch) : data?.condition;
   if (!condition && !showRemove) {
     return <BaseEdge path={path} markerEnd={markerEnd} style={style} interactionWidth={24} />;
   }
 
   const removeLabel = t("canvas.deleteLink", {}, { default: "Delete link" });
-  const settingsLabel = t("canvas.openConditionSettings", {}, {
-    default: "Open the block's condition settings",
-  });
+  const settingsLabel = isBranch
+    ? t("ruleBlock.openSettingsFromLink", {}, {
+        default: "Open the block's branching rules",
+      })
+    : t("canvas.openConditionSettings", {}, {
+        default: "Open the block's condition settings",
+      });
   return (
     <>
       <BaseEdge path={path} markerEnd={markerEnd} style={style} interactionWidth={24} />
@@ -67,14 +74,15 @@ export const StudyEdge = memo(function StudyEdge({
           onMouseLeave={() => ui.unhoverEdge?.(id)}
         >
           {condition && (
-            // opens the settings of the between-subjects block the link leaves
+            // opens the settings of the design or rule block the link leaves
             <button
               type="button"
               className="studyEdgeCondition"
               title={settingsLabel}
               onClick={(event) => {
                 event.stopPropagation();
-                actions.openDesignSettings?.({ nodeId: source });
+                if (isBranch) actions.openRuleSettings?.({ nodeId: source });
+                else actions.openDesignSettings?.({ nodeId: source });
               }}
             >
               <Chip label={condition} variant="static" tone="neutral" truncate={false} />
@@ -99,6 +107,20 @@ export const StudyEdge = memo(function StudyEdge({
 });
 
 export const edgeTypes = { study: StudyEdge };
+
+/**
+ * The branch a link leaves a conditional branching block from
+ * ({ label, rule, isDefault }), else null.
+ */
+export function linkBranch(sourceNode, sourceHandle) {
+  if (sourceNode?.type !== "rule") return null;
+  const branch = (sourceNode.data?.branches || []).find(
+    (b) => b?.name === sourceHandle
+  );
+  return branch
+    ? { label: branch.label, rule: branch.rule, isDefault: !!branch.isDefault }
+    : null;
+}
 
 /** "Group A · 50%" for a link leaving a design block's condition, else null. */
 export function conditionText(sourceNode, sourceHandle) {

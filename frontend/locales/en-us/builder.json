@@ -432,7 +432,8 @@
 				},
 				"participants": "Number of participants",
 				"unlocked": "Not locked",
-				"unlockedHint": "The study design can still change; regenerate the simulated data if it does."
+				"unlockedHint": "The study design can still change; regenerate the simulated data if it does.",
+				"ruleHint": "Conditional branch: a simulated participant follows the branch whose rule their simulated values meet. A rule that tests a value which is not simulated, such as a survey answer, is decided at random."
 			},
 			"study": {
 				"currentStudy": "Study: {{title}}",
@@ -1660,7 +1661,8 @@
 		"save": "Save",
 		"saveFailed": "The study could not be saved: {{message}}. Please check your connection and try again.",
 		"saveVersion": "Save version",
-		"studyLocked": "The study has been locked"
+		"studyLocked": "The study has been locked",
+		"ruleBlocksNeedFlow": "This uses conditional branching, which this canvas cannot show. Open the study on the default canvas (without ?canvas=storm) to load it."
 	},
 	"externalDataWarning": "The data will not be saved to the MH database",
 	"formatSurvey": "Format (for surveys only)",
@@ -1678,7 +1680,8 @@
 		"publicId": "Public Id",
 		"publicReadableId": "Public Readable Id",
 		"startedAt": "Started At",
-		"studyStatus": "Study Status"
+		"studyStatus": "Study Status",
+		"branch": "Branch"
 	},
 	"header": {
 		"clickToRename": "Click to rename the project",
@@ -2016,7 +2019,9 @@
 		"publicReadableId": "Public readable ID",
 		"studyRelatedInfo": "Study-related information",
 		"yes": "Yes",
-		"zipCode": "Zip code"
+		"zipCode": "Zip code",
+		"branch": "Conditional branch",
+		"branchAnswer": "answer"
 	},
 	"participantPage": "Participant Page",
 	"participantPageMain": {
@@ -2830,7 +2835,9 @@
 			"legend": "Simulated over 100 participant runs. Paths are sorted by how often they occur.",
 			"previewBlock": "Preview",
 			"probabilityAria": "{{frequency}} percent of simulated runs",
-			"taskCount": "{{count}} tasks"
+			"taskCount": "{{count}} tasks",
+			"dependsOnAnswers": "Depends on answers",
+			"dependsOnAnswersInfo": "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. The preview lists the branches it reached as separate paths."
 		}
 	},
 	"studyManager": {
@@ -3508,6 +3515,69 @@
 		"blocksShort": "Blocks",
 		"more": "…and {{count}} more",
 		"cancel": "Cancel",
-		"close": "Close"
+		"close": "Close",
+		"branch": "Branch",
+		"anyBranch": "Any branch"
+	},
+	"ruleBlock": {
+		"addBranch": "Add branch",
+		"answer": "Answer",
+		"branchDefault": "Branch {{number}}",
+		"branchName": "Branch name",
+		"cardDescription": "Show participants a different branch depending on an answer they gave earlier. Not random assignment: every participant with the same answer follows the same branch.",
+		"chooseAnswer": "Choose a question",
+		"chooseBlock": "Choose a block",
+		"chooseComparison": "Choose a comparison",
+		"chooseValue": "Choose an answer",
+		"comparison": "Comparison",
+		"externalHint": "This block links to another website and saves no answers here: participants will follow the default branch.",
+		"ifBlock": "If the answer in",
+		"incomplete": "Some rules are incomplete: open the settings",
+		"intro": "Participants follow the first branch whose rule matches an answer they gave earlier; everyone else follows the last branch. To assign participants at random, use a between-subjects design block instead.",
+		"moveDown": "Check this branch later",
+		"moveUp": "Check this branch earlier",
+		"noRuleShort": "no rule yet",
+		"noSourcesHint": "Link a task or survey before this block: rules test the answers of blocks that run earlier.",
+		"noVariablesHint": "This task lists no answers to choose from. Enter the name of a variable it saves in its summary data.",
+		"nodeDescription": "Participants follow the first branch whose rule holds",
+		"notSelected": "is not selected",
+		"oneOfPlaceholder": "Values separated by commas",
+		"openSettings": "Branching rules",
+		"openSettingsFromLink": "Open the block's branching rules",
+		"operator": {
+			"answered": "was answered",
+			"equals": "is",
+			"greaterOrEqual": "is at least",
+			"greaterThan": "is greater than",
+			"lessOrEqual": "is at most",
+			"lessThan": "is less than",
+			"notAnswered": "was not answered",
+			"notEquals": "is not",
+			"oneOf": "is one of"
+		},
+		"otherVariable": "Another variable (type its name)",
+		"otherwiseHint": "Everyone else: participants whose answers match no rule above, or who gave no answer.",
+		"otherwiseLabel": "Everyone else",
+		"otherwiseShort": "otherwise",
+		"problem": {
+			"missingSource": "Choose a task block that runs before this one.",
+			"noBranches": "Add a branch with a rule: everyone follows the default branch now.",
+			"noDefault": "The default branch is missing.",
+			"noOperator": "Choose how to compare the answer.",
+			"noRule": "Choose the block and the answer this branch tests.",
+			"noValue": "Enter the value to compare the answer with.",
+			"noVariable": "Choose the answer to test.",
+			"notUpstream": "The chosen block no longer runs before this one. Choose another block."
+		},
+		"removeBranch": "Remove",
+		"saveWithProblems": "{{count}} conditional branching block(s) have incomplete rules. Participants they cannot place follow the default branch. Save anyway?",
+		"selected": "is selected",
+		"startPrevented": "A conditional branching block chooses a branch from an earlier answer, so it cannot come right after the starting point. Link a task or survey before it.",
+		"startPreventedTitle": "Add a block before the branching",
+		"stormUnavailable": "This study uses conditional branching, which only this canvas shows",
+		"title": "Conditional branching",
+		"unstableHint": "Give this question a variable name in the survey, so the rule keeps working if the question moves.",
+		"value": "Value",
+		"variableName": "Variable name"
 	}
 }

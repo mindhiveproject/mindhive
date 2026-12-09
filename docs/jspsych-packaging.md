@@ -168,6 +168,14 @@ the same way:
   trial rows;
 - the summary object from `on_finish`, which also goes to the Data Journal.
 
+The summary object can also steer the study. A conditional branching block
+placed after your block can test any of its values, for example "show the
+follow-up survey only if `accuracy` is less than 0.6". Keep the values the
+block should be tested on as plain numbers, text or true/false at the top
+level of the object, and list their names in the task's aggregate variables
+so the rule panel offers them (a researcher can also type a name in). The
+participant's path keeps only the values a rule tests.
+
 Survey plugins that return objects (such as a survey `response`) are saved as
 nested objects. In CSV downloads they become one column per answer
 (`response.Q0`), and a field you named like one of MindHive's run columns

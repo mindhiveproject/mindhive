@@ -7,7 +7,14 @@ import csvWithPlainNumbers from "../../../../../lib/csvWithPlainNumbers";
 import { flattenRuntimeRow } from "../../../../../lib/runtime/flattenRow";
 
 // Columns this export sets on every row, after the row's own fields.
-const EXPORT_COLUMNS = ["url", "meta", "subtitle", "condition", "dataPolicy"];
+const EXPORT_COLUMNS = [
+  "url",
+  "meta",
+  "subtitle",
+  "condition",
+  "branch",
+  "dataPolicy",
+];
 import useTranslation from "next-translate/useTranslation";
 
 import buildAggregateColumns from "../../../../../lib/yqParticipantAggregates";
@@ -18,6 +25,7 @@ export default function DownloadRawData({
   components,
   datasets,
   dataSourceRecords,
+  participantsInStudy = [],
 }) {
   const { t } = useTranslation("builder");
   const [loading, setLoading] = useState(false);
@@ -41,6 +49,9 @@ export default function DownloadRawData({
     const response = await fetch(`/api/download/rawfiles`, requestOptions);
     const data = await response.json();
 
+    const branchByPublicId = new Map(
+      participantsInStudy.map((p) => [p?.publicId, p?.branch])
+    );
     const rows = data
       .filter((result) => result?.data)
       .map((result) =>
@@ -59,6 +70,9 @@ export default function DownloadRawData({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
+          // the conditional branches this participant followed (from their
+          // path: a task after the branches rejoin sits in several)
+          branch: branchByPublicId.get(result?.metadata?.publicId),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),

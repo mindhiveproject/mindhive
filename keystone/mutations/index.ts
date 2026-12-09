@@ -61,6 +61,7 @@ import cardAssignmentHomeworks from "./cardAssignmentHomeworks";
 import classDashboardProjects from "./classDashboardProjects";
 import classDashboardStudies from "./classDashboardStudies";
 import studiesParticipation from "./studiesParticipation";
+import dashboardOverview from "./dashboardOverview";
 import classDeidentificationNotices from "./classDeidentificationNotices";
 import {
   canReadDatasourceFile,
@@ -902,6 +903,12 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         # Counted the way the teacher dashboard counts them.
         # See lib/classDashboard.js.
         studiesParticipation(studyIds: [ID!]!): JSON!
+        # The signed-in caller's dashboard Home overview: what needs them,
+        # what they wait on, where their projects, studies and opportunities
+        # are, and recent activity, as codes and counts the page puts into
+        # words. Only the caller's own things (admins also get platform
+        # totals). See lib/dashboardOverview.js.
+        dashboardOverview: JSON!
         # Students of a class warned that their identity will be removed, as
         # [{ id, date }]. The class's teacher and co-teachers, or admins.
         classDeidentificationNotices(classId: ID!): JSON!
@@ -1014,6 +1021,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         classDashboardProjects,
         classDashboardStudies,
         studiesParticipation,
+        dashboardOverview,
         classDeidentificationNotices,
         doeRetentionSettings: retentionSettings,
         canReadDatasourceFile,

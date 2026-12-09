@@ -13,6 +13,7 @@ function fakeContext({
   study,
   summaries = [],
   profiles = [],
+  guests = [],
   signedIn = true,
   // The study's runs; by default the fixture study's `datasets`, all ticked
   // and all with summary data.
@@ -38,6 +39,10 @@ function fakeContext({
           calls.profileWhere = where;
           return profiles.filter((p) => where.id.in.includes(p.id));
         },
+      },
+      guest: {
+        findMany: async ({ where }) =>
+          guests.filter((g) => where.id.in.includes(g.id)),
       },
     },
     query: {
@@ -148,6 +153,7 @@ test("rows carry public ids only, no internal ids or participant info", () => {
       studentIn: [{ code: "CLASS1" }],
     },
     guest: null,
+    branch: null,
     task: { title: "Stroop" },
     data: { rt: 420 },
   });
@@ -183,6 +189,50 @@ test("class codes are looked up once for all participants, not per row", async (
     [[{ code: "CLASS1" }], [], []]
   );
   assert.ok(!JSON.stringify(rows).includes("internal-profile-id"));
+});
+
+test("rows carry the conditional branches the participant followed, not the path", async () => {
+  const path = [
+    { type: "registration" },
+    { id: "survey", type: "task", routingValues: { games: "Yes" } },
+    { id: "r", type: "routing", branchName: "gamers", branchLabel: "Gamers" },
+    { id: "d", type: "branching", conditionName: "c1", conditionLabel: "A" },
+    { type: "end" },
+  ];
+  const guestRow = {
+    ...summary,
+    type: "GUEST",
+    user: null,
+    guest: { id: "internal-guest-id", publicId: "g-1", publicReadableId: "calm-fox" },
+  };
+  const context = fakeContext({
+    readable: { id: "ds1", dataOrigin: "STUDY", study: { id: "st1" } },
+    study,
+    summaries: [summary, guestRow],
+    profiles: [
+      {
+        id: "internal-profile-id",
+        studentIn: [],
+        studiesInfo: { st1: { info: { path } }, other: { info: { path: [] } } },
+      },
+    ],
+    // stored as text on SQLite
+    guests: [
+      {
+        id: "internal-guest-id",
+        studiesInfo: JSON.stringify({ st1: { info: { path: path.slice(0, 2) } } }),
+      },
+    ],
+  });
+  const rows = await loadDatasourceStudyRows(context, "ds1");
+  assert.deepEqual(
+    rows.summaryResults.map((r) => r.branch),
+    ["Gamers", null]
+  );
+  const text = JSON.stringify(rows);
+  assert.ok(!text.includes("routingValues"));
+  assert.ok(!text.includes("internal-guest-id"));
+  assert.ok(!text.includes("conditionLabel"));
 });
 
 test("a ticked block without summary data is not served or counted", async () => {

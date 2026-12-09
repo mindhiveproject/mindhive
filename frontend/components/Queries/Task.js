@@ -343,6 +343,30 @@ export const TASK_TO_PARTICIPATE = gql`
   }
 `;
 
+// What a conditional branching rule can test in a task block's answers
+// (lib/studyRuleSources.js): its survey pages and declared summary variables
+export const RULE_SOURCE_TASK = gql`
+  query RULE_SOURCE_TASK($id: ID!) {
+    task(where: { id: $id }) {
+      id
+      title
+      isExternal
+      runtimeType
+      parameters
+      settings
+      aggregateVariables
+      template {
+        id
+        parameters
+      }
+      jsPsychExperiment {
+        id
+        parameters
+      }
+    }
+  }
+`;
+
 // get task to edit in the builder
 export const TASK_TO_EDIT = gql`
   query TASK_TO_EDIT($id: ID!) {

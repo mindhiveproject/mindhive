@@ -8,6 +8,7 @@ import * as Y from "yjs";
 import Navigation from "../Navigation/Main";
 import Builder from "./Builder";
 import CycleLinkPreventedModal from "../../shared/CycleLinkPreventedModal";
+import RuleStartPreventedModal from "./Flow/RuleStartPreventedModal";
 import VersionChoiceModal from "./VersionChoiceModal";
 import StudyFlowCanvas, { newId } from "./Flow/StudyFlowCanvas";
 import { CanvasActionsProvider } from "./Flow/CanvasActions";
@@ -18,10 +19,13 @@ import { BuilderLoading } from "./Loading";
 import {
   NODE_TYPES,
   LEGACY_TYPES,
+  DEFAULT_BRANCH,
   graphFromDiagram,
   graphFingerprint,
   serializeGraph,
   layoutGraph,
+  ruleProblems,
+  upstreamTaskBlocks,
 } from "../../../../lib/studyGraph";
 import { writeGraph, meta } from "../../../../lib/studyGraph/yjs";
 import { useCardCollabSession } from "../../../../lib/useCardCollabSession";
@@ -250,6 +254,9 @@ function FlowEditor({
   connected,
   workingAlone,
   reopened,
+  // "stormUnavailable": the Storm canvas was asked for, but the study has
+  // conditional branching blocks only this canvas draws (Router.js)
+  canvasNotice,
 }) {
   const { t } = useTranslation("builder");
   const apolloClient = useApolloClient();
@@ -266,6 +273,7 @@ function FlowEditor({
 
   const [versionNotice, setVersionNotice] = useState(null);
   const [cycleWarningOpen, setCycleWarningOpen] = useState(false);
+  const [ruleStartWarningOpen, setRuleStartWarningOpen] = useState(false);
   const saveDesignRef = useRef(async () => null);
 
   const {
@@ -397,6 +405,14 @@ function FlowEditor({
     [getNode]
   );
 
+  const openRuleSettings = useCallback(
+    ({ nodeId }) =>
+      panelOpenersRef.current.openRuleSettings?.({
+        node: nodeHandle(getNode, nodeId),
+      }),
+    [getNode]
+  );
+
   // Opens the settings panel of a block that was just added, so the user
   // sees right away what the block needs. Skipped if it was removed since.
   const openNodeSettings = (nodeId) => {
@@ -404,6 +420,8 @@ function FlowEditor({
     if (!node || isCanvasLockedRef.current) return;
     if (node.type === NODE_TYPES.DESIGN) {
       openDesignSettings({ nodeId });
+    } else if (node.type === NODE_TYPES.RULE) {
+      openRuleSettings({ nodeId });
     } else if (node.data?.componentID) {
       openComponentModal({
         nodeId,
@@ -541,6 +559,31 @@ function FlowEditor({
     data: { name: fields?.name, details: fields?.details, conditions: [] },
   });
 
+  // A conditional branching block starts with one branch to set up and the
+  // default branch, which takes everyone no rule matches
+  const ruleNode = (fields, position) => ({
+    id: newId(),
+    type: NODE_TYPES.RULE,
+    position,
+    data: {
+      name: fields?.name,
+      details: fields?.details,
+      branches: [
+        {
+          name: uniqid.time(),
+          label: t("ruleBlock.branchDefault", { number: 1 }, {
+            default: "Branch {{number}}",
+          }),
+        },
+        {
+          name: DEFAULT_BRANCH,
+          label: t("ruleBlock.otherwiseLabel", {}, { default: "Everyone else" }),
+          isDefault: true,
+        },
+      ],
+    },
+  });
+
   const addComponentToCanvas = (fields) => {
     if (isCanvasLockedRef.current) return alertLocked();
     const node = taskNode(fields, visibleCenter(), {
@@ -553,6 +596,13 @@ function FlowEditor({
   const addDesignToCanvas = (fields) => {
     if (isCanvasLockedRef.current) return alertLocked();
     const node = designNode(fields, visibleCenter());
+    store.addNode(node);
+    openNodeSettings(node.id);
+  };
+
+  const addRuleToCanvas = (fields) => {
+    if (isCanvasLockedRef.current) return alertLocked();
+    const node = ruleNode(fields, visibleCenter());
     store.addNode(node);
     openNodeSettings(node.id);
   };
@@ -613,6 +663,10 @@ function FlowEditor({
       onTaskNodeAdded(node.id);
     } else if (payload?.type === "design") {
       const node = designNode(payload, at);
+      store.addNode(node);
+      openNodeSettings(node.id);
+    } else if (payload?.type === "rule") {
+      const node = ruleNode(payload, at);
       store.addNode(node);
       openNodeSettings(node.id);
     } else if (payload?.type === "study") {
@@ -739,6 +793,30 @@ function FlowEditor({
     getDesignConditions: (node) => getNode(node.getID())?.data?.conditions || [],
     setDesignConditions: (node, conditions) =>
       store.setDesignConditions(node.getID(), conditions),
+    // conditional branching blocks (RuleSettings)
+    getRuleBranches: (node) => getNode(node.getID())?.data?.branches || [],
+    setRuleBranches: (node, branches) =>
+      store.setRuleBranches(node.getID(), branches),
+    // the task blocks that run before the block, nearest first
+    getRuleSources: (node) =>
+      upstreamTaskBlocks(store.graphRef.current, node.getID()).map((n) => ({
+        id: n.id,
+        name: n.data?.name,
+        subtitle: n.data?.subtitle,
+        componentID: n.data?.componentID,
+        taskType: n.data?.taskType,
+      })),
+    // what would be wrong with the block if it had these branches
+    getRuleProblems: (node, branches) => {
+      const graph = store.graphRef.current;
+      const nodeId = node.getID();
+      return ruleProblems({
+        ...graph,
+        nodes: graph.nodes.map((n) =>
+          n.id === nodeId ? { ...n, data: { ...n.data, branches } } : n
+        ),
+      }).filter((problem) => problem.nodeId === nodeId);
+    },
   };
 
   const addFunctions = {
@@ -750,6 +828,7 @@ function FlowEditor({
     addComment,
     addAnchor,
     addDesignToCanvas,
+    addRuleToCanvas,
     getDiagramState,
     shorten,
   };
@@ -779,7 +858,10 @@ function FlowEditor({
   // "Tidy up": arrange the design as a tree from the starting point (one
   // undo step), then show all of it
   const blockCount = store.graph.nodes.filter(
-    (n) => n.type === NODE_TYPES.TASK || n.type === NODE_TYPES.DESIGN
+    (n) =>
+      n.type === NODE_TYPES.TASK ||
+      n.type === NODE_TYPES.DESIGN ||
+      n.type === NODE_TYPES.RULE
   ).length;
   const tidyUp = () => {
     if (isCanvasLockedRef.current) return;
@@ -802,6 +884,7 @@ function FlowEditor({
     panelNodeId,
     openComponentModal,
     openDesignSettings,
+    openRuleSettings,
     openStudyPreview: () => panelOpenersRef.current.openStudyPreview?.(),
     duplicateNode,
     updateComment,
@@ -817,6 +900,7 @@ function FlowEditor({
           isLocked={isCanvasLocked}
           onDropPayload={onDropPayload}
           onCyclePrevented={() => setCycleWarningOpen(true)}
+          onRuleStartPrevented={() => setRuleStartWarningOpen(true)}
           onReady={onCanvasReady}
           others={others}
           nodePresence={nodePresence}
@@ -887,6 +971,25 @@ function FlowEditor({
   // when it does not exist yet. (Links are only ever made between two blocks
   // here, so there are no loose links to clean up first.)
   const saveVersion = async () => {
+    // incomplete rules send participants to the default branch: say so first
+    const problems = ruleProblems(store.graphRef.current);
+    if (
+      problems.length &&
+      !window.confirm(
+        t(
+          "ruleBlock.saveWithProblems",
+          {
+            count: new Set(problems.map((problem) => problem.nodeId)).size,
+          },
+          {
+            default:
+              "{{count}} conditional branching block(s) have incomplete rules. Participants they cannot place follow the default branch. Save anyway?",
+          }
+        )
+      )
+    ) {
+      return;
+    }
     autoSave.cancel();
     let result;
     try {
@@ -989,12 +1092,24 @@ function FlowEditor({
                 default: "Live collaboration is unavailable right now",
               })}
             />
+          ) : canvasNotice === "stormUnavailable" ? (
+            <CollaborationStatus
+              tone="neutral"
+              message={t("ruleBlock.stormUnavailable", {}, {
+                default:
+                  "This study uses conditional branching, which only this canvas shows",
+              })}
+            />
           ) : null
         }
       />
       <CycleLinkPreventedModal
         open={cycleWarningOpen}
         onClose={() => setCycleWarningOpen(false)}
+      />
+      <RuleStartPreventedModal
+        open={ruleStartWarningOpen}
+        onClose={() => setRuleStartWarningOpen(false)}
       />
       <VersionChoiceModal choice={versionChoice} onChoose={chooseVersion} />
     </ReactFlowProvider>
