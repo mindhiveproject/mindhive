@@ -1,6 +1,7 @@
 // "Tidy up": arranges a study design as a tree, top to bottom from the
-// starting point. The branches of a between-subjects block sit side by side in
-// the order of its condition outputs (left to right), so links never cross.
+// starting point. The branches of a between-subjects block (or of a
+// conditional branching block) sit side by side in the order of its outputs
+// (left to right), so links never cross.
 //
 //   layoutGraph(graph, { sizes }) → { [nodeId]: { x, y } }
 //
@@ -13,6 +14,7 @@
 // - The starting point stays where it is; everything moves around it.
 
 const { NODE_TYPES, OUT_HANDLE } = require("./constants");
+const { outputHandles } = require("./rules");
 
 const DEFAULT_SIZE = { width: 378, height: 128 };
 const DEFAULT_COMMENT_SIZE = { width: 280, height: 140 };
@@ -28,12 +30,9 @@ function layoutGraph(graph, { sizes = {}, gapX = GAP_X, gapY = GAP_Y } = {}) {
     sizes[node.id] ||
     (node.type === NODE_TYPES.COMMENT ? DEFAULT_COMMENT_SIZE : DEFAULT_SIZE);
 
-  // children in output order: "out", or one output per condition in order
+  // children in output order: "out", or one output per condition or branch
   const childrenOf = (node) => {
-    const handles =
-      node.type === NODE_TYPES.DESIGN
-        ? (node.data?.conditions || []).map((c) => c?.name)
-        : [OUT_HANDLE];
+    const handles = outputHandles(node);
     const result = [];
     handles.forEach((handle) => {
       edges

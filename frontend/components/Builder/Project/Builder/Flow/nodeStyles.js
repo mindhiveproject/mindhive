@@ -121,4 +121,9 @@ export const StyledNode = styled.div`
     cursor: pointer;
   }
 
+  /* a conditional branching block whose rules are incomplete */
+  .node-warning {
+    color: var(--MH-Theme-Error-Dark, #b3261e);
+  }
+
 `;

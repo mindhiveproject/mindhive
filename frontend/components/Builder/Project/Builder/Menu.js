@@ -4,6 +4,7 @@ import useTranslation from "next-translate/useTranslation";
 import Navbar, { NavbarItem } from "../../../DesignSystem/Navbar";
 import ComponentSelector from "./Selector/Main";
 import DesignBlockCard from "./Selector/DesignBlockCard";
+import RuleBlockCard from "./Selector/RuleBlockCard";
 import StudySettings from "./Settings/Main";
 import StudyTasks from "../../../Dashboard/Review/Board/StudyOverview/StudyTasks";
 
@@ -136,6 +137,13 @@ export default function Menu({
             addFunctions={addFunctions}
             isCanvasLocked={isCanvasLocked}
           />
+          {/* only the React Flow canvas has conditional branching blocks */}
+          {addFunctions?.addRuleToCanvas && (
+            <RuleBlockCard
+              addFunctions={addFunctions}
+              isCanvasLocked={isCanvasLocked}
+            />
+          )}
           <StudyTasks study={study} />
         </div>
       )}

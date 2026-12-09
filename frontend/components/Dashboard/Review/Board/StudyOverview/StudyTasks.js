@@ -10,6 +10,7 @@ import { StyledTasksPreview } from "../../../../styles/StyledStudyPage";
 
 import { STUDY_DATA_SOURCES } from "../../../../Queries/DataSourceBlock";
 import { UPDATE_STUDY_DATA_SOURCE } from "../../../../Mutations/DataSourceBlock";
+import { flowTasks } from "../../../../../lib/studyFlow";
 
 function hasInterpretableFlow(flow) {
   return Array.isArray(flow) && flow.length > 0;
@@ -22,15 +23,33 @@ function pathsHaveTasks(paths) {
 }
 
 // Every task step id in the flow, including those inside between-subjects
-// branches — the ids a data source's `scope.steps` refers to.
+// conditions and conditional branches — the ids a data source's
+// `scope.steps` refers to.
 function flowTaskIds(flow) {
-  return (flow || []).flatMap((stage) => {
-    if (stage?.type === "my-node") return [stage.id];
-    if (stage?.type === "design") {
-      return (stage.conditions || []).flatMap((c) => flowTaskIds(c?.flow));
-    }
-    return [];
-  });
+  return flowTasks(flow).map(({ stage }) => stage.id);
+}
+
+// A simulated path's identity and name. A path through a rule block also
+// counts its branch, as two branches may hold the same tasks.
+function keyOfPath(path) {
+  return (path || [])
+    .map((p) => (p?.type === "routing" ? `branch:${p?.branchName}` : p?.testId))
+    .join("-");
+}
+
+function labelOfPath(path) {
+  return (path || [])
+    .filter((p) => p?.type === "branching" || p?.type === "routing")
+    .map((p) =>
+      p?.type === "routing" ? p?.branchLabel || p?.branchName : p?.conditionLabel
+    )
+    .join("-");
+}
+
+// The share of participants on a path through a rule block depends on their
+// answers, so the preview's count does not estimate it.
+function dependsOnAnswers(path) {
+  return (path || []).some((p) => p?.type === "routing");
 }
 
 // A data source's `scope` is "study" (every step) or { steps: [...] } (only
@@ -48,7 +67,17 @@ function buildPathSequence(path) {
       sequence.push({
         kind: "branch",
         block,
+        label: block?.conditionLabel,
         key: `branch-${block?.conditionLabel || blockIndex}-${blockIndex}`,
+      });
+      return;
+    }
+    if (block?.type === "routing") {
+      sequence.push({
+        kind: "branch",
+        block,
+        label: block?.branchLabel || block?.branchName,
+        key: `routing-${block?.branchName || blockIndex}-${blockIndex}`,
       });
       return;
     }
@@ -167,6 +196,25 @@ export default function StudyTasks({ study }) {
         currentPosition: 0,
       });
     }
+
+    if (currentStage?.type === "rule") {
+      // which branch a participant follows depends on their answers, which
+      // the preview does not know: every branch is listed as its own path
+      const branches = currentStage?.branches || [];
+      const branch = branches[getRandomInt(0, branches.length)];
+      stages.push({
+        ...currentStage,
+        branches: undefined,
+        type: "routing",
+        branchName: branch?.name,
+        branchLabel: branch?.label,
+      });
+      return getNextStep({
+        stages,
+        currentFlow: branch?.flow,
+        currentPosition: 0,
+      });
+    }
   };
 
   const findPath = () => {
@@ -188,14 +236,11 @@ export default function StudyTasks({ study }) {
       let nextPaths = {};
       for (let i = 0; i < 100; i++) {
         let path = findPath();
-        const key = path?.map((p) => p?.testId).join("-") || "";
+        const key = keyOfPath(path);
         nextPaths[key] = {
           frequency: nextPaths[key]?.frequency + 1 || 1,
           path: path,
-          label: path
-            ?.filter((p) => p?.type === "branching")
-            .map((p) => p?.conditionLabel)
-            .join("-"),
+          label: labelOfPath(path),
         };
       }
       setPaths(nextPaths);
@@ -269,6 +314,14 @@ export default function StudyTasks({ study }) {
         "The probability that a participant is in this between-subjects condition (based on a simulated run of the study for 100 times).",
     }
   );
+
+  const dependsLabel = t("studyFlow.preview.dependsOnAnswers", {}, {
+    default: "Depends on answers",
+  });
+  const dependsInfo = t("studyFlow.preview.dependsOnAnswersInfo", {}, {
+    default:
+      "This path goes through a conditional branch. Which branch a participant follows depends on their earlier answers, so the path has no fixed share of participants. The preview lists the branches it reached as separate paths.",
+  });
 
   return (
     <StyledTasksPreview>
@@ -347,31 +400,54 @@ export default function StudyTasks({ study }) {
                   )}
                 </button>
                 <div className="probability">
-                  <Chip
-                    label={`${frequency}%`}
-                    style={{
-                      height: 28,
-                      fontSize: 12,
-                      lineHeight: "16px",
-                      paddingLeft: 10,
-                      paddingRight: 10,
-                    }}
-                    ariaLabel={t(
-                      "studyFlow.preview.probabilityAria",
-                      { frequency },
-                      { default: "{{frequency}} percent of simulated runs" }
-                    )}
-                  />
-                  <InfoPopover
-                    content={probabilityInfo}
-                    align="end"
-                    width={280}
-                    ariaLabel={t(
-                      "studyFlow.preview.probabilityAria",
-                      { frequency },
-                      { default: "{{frequency}} percent of simulated runs" }
-                    )}
-                  />
+                  {dependsOnAnswers(path) ? (
+                    <>
+                      <Chip
+                        label={dependsLabel}
+                        style={{
+                          height: 28,
+                          fontSize: 12,
+                          lineHeight: "16px",
+                          paddingLeft: 10,
+                          paddingRight: 10,
+                        }}
+                      />
+                      <InfoPopover
+                        content={dependsInfo}
+                        align="end"
+                        width={280}
+                        ariaLabel={dependsLabel}
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Chip
+                        label={`${frequency}%`}
+                        style={{
+                          height: 28,
+                          fontSize: 12,
+                          lineHeight: "16px",
+                          paddingLeft: 10,
+                          paddingRight: 10,
+                        }}
+                        ariaLabel={t(
+                          "studyFlow.preview.probabilityAria",
+                          { frequency },
+                          { default: "{{frequency}} percent of simulated runs" }
+                        )}
+                      />
+                      <InfoPopover
+                        content={probabilityInfo}
+                        align="end"
+                        width={280}
+                        ariaLabel={t(
+                          "studyFlow.preview.probabilityAria",
+                          { frequency },
+                          { default: "{{frequency}} percent of simulated runs" }
+                        )}
+                      />
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -386,7 +462,7 @@ export default function StudyTasks({ study }) {
                         <div className="branchStep" key={item.key}>
                           <span className="stepSpacer" aria-hidden="true" />
                           <Chip
-                            label={item.block?.conditionLabel || ""}
+                            label={item.label || ""}
                             leading={
                               <img
                                 src="/assets/icons/builder/medium-branch.svg"

@@ -2,14 +2,17 @@ import React from 'react';
 import { CanvasWidget } from '@projectstorm/react-canvas-core';
 import { DiagramModel } from '@projectstorm/react-diagrams';
 import uniqid from 'uniqid';
+import useTranslation from 'next-translate/useTranslation';
 
 import { DiagramCanvas } from '../DiagramCanvas';
 import { TaskModel } from '../models/TaskModel';
 import { DesignModel } from '../models/DesignModel';
 import { StyledCreatorWidget } from './my-creator-widget';
 import { removeDanglingLinks } from '../../../../shared/strictDiagramLinks';
+import { hasRuleBlocks } from '../../../../../../lib/studyGraph';
 
 export const CreatorWidget = props => {
+  const { t } = useTranslation('builder');
   // force update canvas
   const forceUpdate = React.useReducer(bool => !bool)[1];
 
@@ -74,8 +77,18 @@ export const CreatorWidget = props => {
 
     // using a template
     if (data.type === 'study') {
-      props.onBeforeCanvasMutation?.();
       const { diagram } = data;
+      // this canvas has no conditional branching block
+      if (hasRuleBlocks(diagram)) {
+        alert(
+          t('engine.ruleBlocksNeedFlow', {}, {
+            default:
+              'This uses conditional branching, which this canvas cannot show. Open the study on the default canvas (without ?canvas=storm) to load it.',
+          })
+        );
+        return;
+      }
+      props.onBeforeCanvasMutation?.();
       const model = new DiagramModel();
       model.deserializeModel(JSON.parse(diagram), diagramEngine);
       removeDanglingLinks(model);

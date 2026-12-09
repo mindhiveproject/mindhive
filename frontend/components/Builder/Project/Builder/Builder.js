@@ -13,6 +13,7 @@ import TaskPreview from "../../../Tasks/Preview/Main";
 
 import { StyledCanvasBuilder } from "../../../styles/StyledBuilder";
 import Modal from "./Modal/Main";
+import RuleSettings from "./Modal/RuleSettings";
 import StudyPreview from "../../../Studies/Preview/Main";
 import StudyTitle from "./StudyTitle";
 import StudyPeopleRow from "./StudyPeopleRow";
@@ -81,7 +82,8 @@ export default function Builder({
   const physiologicalDataEnabled = (classesData?.classes || []).some(
     (cl) => cl?.settings?.physiologicalDataEnabled === true
   );
-  // "default" shows the Menu tabs; "block", "design", and "dataSource" swap
+  // "default" shows the Menu tabs; "block", "design", "rule" (conditional
+  // branching) and "dataSource" swap
   // in a detail panel (Menu stays mounted, just hidden, so its tab survives).
   const [sidepanelMode, setSidepanelMode] = useState("default");
   // Held here rather than in Menu so the data source settings panel can send
@@ -150,7 +152,9 @@ export default function Builder({
   };
 
   const panelNodeId =
-    sidepanelMode === "block" || sidepanelMode === "design"
+    sidepanelMode === "block" ||
+    sidepanelMode === "design" ||
+    sidepanelMode === "rule"
       ? node?.getID?.() ?? node?.options?.id ?? null
       : null;
   useEffect(() => {
@@ -213,6 +217,19 @@ export default function Builder({
   const closeDesignSettings = () => {
     setSidepanelMode("default");
     unlockCanvasIfEditable();
+  };
+
+  // A conditional branching block's rules (only the React Flow canvas has
+  // these blocks)
+  const openRuleSettings = ({ node }) => {
+    if (isCanvasLocked) return;
+    setComponentId(null);
+    setIsInfoOpen(false);
+    setIsEditorOpen(false);
+    setIsPreviewOpen(false);
+    setDataSourceSettingsId(null);
+    setNode(node);
+    setSidepanelMode("rule");
   };
 
   const openStudyFlowTab = () => {
@@ -300,7 +317,9 @@ export default function Builder({
   const canvasTaskIds = canvas?.getTaskIds?.() || [];
 
   const wideSidepanel =
-    sidepanelMode === "block" || sidepanelMode === "design";
+    sidepanelMode === "block" ||
+    sidepanelMode === "design" ||
+    sidepanelMode === "rule";
   const actionsLabel = t("builder.actionsMenu", {}, { default: "Actions" });
 
   // The canvas's actions, one list with no section headings.
@@ -392,6 +411,7 @@ export default function Builder({
         {renderCanvas?.({
           openComponentModal,
           openDesignSettings,
+          openRuleSettings,
           openStudyPreview,
         })}
         <div
@@ -444,6 +464,15 @@ export default function Builder({
               close={() => closeDesignSettings()}
               markStudyChanged={markStudyChanged}
               study={study}
+            />
+          )}
+          {sidepanelMode === "rule" && node && (
+            <RuleSettings
+              key={node?.getID?.() || node?.options?.id || "rule"}
+              node={node}
+              canvas={canvas}
+              close={() => closeDesignSettings()}
+              markStudyChanged={markStudyChanged}
             />
           )}
           {sidepanelMode === "dataSource" && dataSourceSettingsId && (

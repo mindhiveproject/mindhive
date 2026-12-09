@@ -122,6 +122,7 @@ export default function Header({
               components={components}
               datasets={study?.datasets || []}
               dataSourceRecords={study?.dataSourceRecords || []}
+              participantsInStudy={participants}
             />
           )}
         </div>

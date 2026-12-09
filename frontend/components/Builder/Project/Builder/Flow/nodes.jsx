@@ -319,6 +319,87 @@ export const DesignNode = memo(function DesignNode({ id, data }) {
   );
 });
 
+/**
+ * A conditional branching block: one output per branch, the default branch
+ * ("Otherwise") last. Says so when its rules are incomplete
+ * (`data.ruleProblemCount`, from ruleProblems).
+ */
+export const RuleNode = memo(function RuleNode({ id, data }) {
+  const { t } = useTranslation("builder");
+  const actions = useCanvasActions();
+  const branches = data.branches || [];
+
+  // React Flow measures a block's handles once; see DesignNode
+  const updateNodeInternals = useUpdateNodeInternals();
+  const handleKey = branches.map((b) => b.name).join("|");
+  useEffect(() => {
+    updateNodeInternals(id);
+  }, [id, handleKey, updateNodeInternals]);
+
+  const settingsLabel = t("ruleBlock.openSettings", {}, {
+    default: "Branching rules",
+  });
+  return (
+    <StyledNode taskType="RULE">
+      <div className="node-header-container" style={{ backgroundColor: "white" }}>
+        <div className="node-header-text">{data.name}</div>
+        <div className="node-header-icons nodrag">
+          <div
+            className="icon"
+            role="button"
+            tabIndex={0}
+            aria-label={settingsLabel}
+            title={settingsLabel}
+            onClick={() => actions.openRuleSettings?.({ nodeId: id })}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                actions.openRuleSettings?.({ nodeId: id });
+              }
+            }}
+          >
+            <img src="/assets/icons/builder/settings.svg" alt="" />
+          </div>
+        </div>
+      </div>
+
+      <InHandle isLocked={actions.isLocked} />
+
+      <div className="node-content">
+        {data.ruleProblemCount > 0 ? (
+          <span className="node-warning">
+            {t("ruleBlock.incomplete", {}, {
+              default: "Some rules are incomplete: open the settings",
+            })}
+          </span>
+        ) : (
+          data.details ||
+          t("ruleBlock.nodeDescription", {}, {
+            default: "Participants follow the first branch whose rule holds",
+          })
+        )}
+      </div>
+
+      {branches.map((branch, index) => {
+        const left = `${((index + 1) * 100) / (branches.length + 1)}%`;
+        return (
+          <div key={branch.name}>
+            <div className="conditionLabel" style={{ left }}>
+              {branch.label}
+            </div>
+            <OutHandle
+              id={branch.name}
+              isLocked={actions.isLocked}
+              isFull={data.usedHandles?.includes(branch.name)}
+              style={{ left }}
+            />
+          </div>
+        );
+      })}
+    </StyledNode>
+  );
+});
+
 export const CommentNode = memo(function CommentNode({ id, data }) {
   const actions = useCanvasActions();
   const ref = useRef(null);
@@ -372,5 +453,6 @@ export const nodeTypes = {
   anchor: AnchorNode,
   task: TaskNode,
   design: DesignNode,
+  rule: RuleNode,
   comment: CommentNode,
 };

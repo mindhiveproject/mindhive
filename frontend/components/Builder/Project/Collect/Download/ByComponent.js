@@ -8,7 +8,14 @@ import csvWithPlainNumbers from "../../../../../lib/csvWithPlainNumbers";
 import { flattenRuntimeRow } from "../../../../../lib/runtime/flattenRow";
 
 // Columns this export sets on every row, after the row's own fields.
-const EXPORT_COLUMNS = ["url", "meta", "subtitle", "condition", "dataPolicy"];
+const EXPORT_COLUMNS = [
+  "url",
+  "meta",
+  "subtitle",
+  "condition",
+  "branch",
+  "dataPolicy",
+];
 import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
@@ -95,6 +102,8 @@ export default function DownloadByComponent({
             .map((c) => c?.subtitle),
           timestamp: result.createdAt,
           condition: participant?.condition,
+          // conditional branching, kept apart from the condition
+          branch: participant?.branch,
           dataPolicy,
           ...result.data,
           ...aggregateColumns({
@@ -109,6 +118,9 @@ export default function DownloadByComponent({
   // takes in the raw data and merge it together
   // it can extract either incremental or full data (dependent on what is available)
   const processRaw = ({ data }) => {
+    const branchByPublicId = new Map(
+      (participantsInStudy || []).map((p) => [p?.publicId, p?.branch])
+    );
     const rows = data
       .filter((result) => result?.data)
       .map((result) =>
@@ -127,6 +139,9 @@ export default function DownloadByComponent({
           condition: components
             .filter((c) => c?.testId === result?.metadata?.testVersion)
             .map((c) => c?.conditionLabel),
+          // the conditional branches this participant followed (from their
+          // path: a task after the branches rejoin sits in several)
+          branch: branchByPublicId.get(result?.metadata?.publicId),
           dataPolicy: datasets
             .filter((d) => d?.token === result?.metadata?.id)
             .map((d) => d?.dataPolicy),

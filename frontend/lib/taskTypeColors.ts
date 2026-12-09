@@ -1,5 +1,5 @@
 /** Builder block / task type identifiers used across the canvas and side panel. */
-export type TaskType = "TASK" | "SURVEY" | "BLOCK" | "DESIGN";
+export type TaskType = "TASK" | "SURVEY" | "BLOCK" | "DESIGN" | "RULE";
 
 /** A `{ bg, fg }` fill/text pair for a task-type label chip. */
 export interface TaskTypeLabelColors {
@@ -15,6 +15,8 @@ export const TASK_TYPE_COLORS: Record<TaskType, string> = {
   SURVEY: "#28619E",
   BLOCK: "#FFC7C3",
   DESIGN: "#007C70",
+  // conditional branching: kept apart from the between-subjects DESIGN teal
+  RULE: "#7A5AB5",
 };
 
 /**
@@ -39,6 +41,7 @@ export const TASK_TYPE_LABEL_COLORS: Record<TaskType, TaskTypeLabelColors> = {
   SURVEY: { bg: "#E5ECF3", fg: "#23558B" },
   BLOCK: { bg: "#FFEBE9", fg: "#5E4A48" },
   DESIGN: { bg: "#E1F0EE", fg: "#005F55" },
+  RULE: { bg: "#EFEAF7", fg: "#5A3F8C" },
 };
 
 /**

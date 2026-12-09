@@ -15,6 +15,9 @@ const NODE_TYPES = {
   ANCHOR: "anchor",
   TASK: "task",
   DESIGN: "design",
+  // conditional branching: a branch chosen from an earlier answer (never at
+  // random, never counted as a between-subjects condition)
+  RULE: "rule",
   COMMENT: "comment",
 };
 
@@ -24,6 +27,7 @@ const LEGACY_TYPES = {
   anchor: "my-anchor",
   task: "my-node",
   design: "design",
+  rule: "rule",
   comment: "my-comment",
 };
 
@@ -35,7 +39,8 @@ const IN_HANDLE = "in";
 const OUT_HANDLE = "out";
 
 // Links one output may have. A starting point or task block leads to one
-// next block, and so does each condition of a between-subjects design block.
+// next block, and so does each condition of a between-subjects design block
+// and each branch of a conditional branching block.
 const MAX_LINKS_PER_OUTPUT = 1;
 
 // Task fields kept on the block (and copied into study.flow)
@@ -58,6 +63,29 @@ const CONDITION_FIELDS = [
   "rule",
 ];
 
+// Branch fields kept on a conditional branching block (and in study.flow).
+//   rule: { source: <block id>, variable, operator, value }
+// The default branch ("Otherwise") has isDefault and no rule; it is last.
+const BRANCH_FIELDS = ["name", "label", "rule", "isDefault"];
+
+const DEFAULT_BRANCH = "otherwise";
+
+// How a rule compares the answer it tests with its value
+const RULE_OPERATORS = [
+  "equals",
+  "notEquals",
+  "oneOf",
+  "greaterThan",
+  "greaterOrEqual",
+  "lessThan",
+  "lessOrEqual",
+  "answered",
+  "notAnswered",
+];
+
+// Operators that need no value
+const VALUELESS_OPERATORS = ["answered", "notAnswered"];
+
 module.exports = {
   NODE_TYPES,
   LEGACY_TYPES,
@@ -67,4 +95,8 @@ module.exports = {
   MAX_LINKS_PER_OUTPUT,
   TASK_FIELDS,
   CONDITION_FIELDS,
+  BRANCH_FIELDS,
+  DEFAULT_BRANCH,
+  RULE_OPERATORS,
+  VALUELESS_OPERATORS,
 };

@@ -237,6 +237,30 @@ export default function useStudyGraph(
     [commit]
   );
 
+  /**
+   * Replaces a conditional branching block's branches; links of removed
+   * branches go too.
+   */
+  const setRuleBranches = useCallback(
+    (id, branches) =>
+      commit(
+        (g) => {
+          const names = new Set(branches.map((b) => b.name));
+          return {
+            ...g,
+            nodes: g.nodes.map((n) =>
+              n.id === id ? { ...n, data: { ...n.data, branches } } : n
+            ),
+            edges: g.edges.filter(
+              (e) => e.source !== id || names.has(e.sourceHandle)
+            ),
+          };
+        },
+        { undoable: true }
+      ),
+    [commit]
+  );
+
   /** Puts a whole design (template, version) on the canvas. */
   const replaceGraph = useCallback(
     (next) => commit(next, { undoable: true }),
@@ -283,6 +307,7 @@ export default function useStudyGraph(
     removeElements,
     addEdge,
     setDesignConditions,
+    setRuleBranches,
     replaceGraph,
     setViewport,
     undo,

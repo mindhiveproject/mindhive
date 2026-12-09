@@ -13,6 +13,7 @@ import {
   simulationVariableKey,
   validateSimulationSetting,
 } from "../../../../../../lib/simulateStudyDataset";
+import { branchText } from "../../../Builder/Flow/ruleText";
 import SimulationModeModal from "./SimulationModeModal";
 import { useSimulationModeCopy } from "./simulationModeCopy";
 import { StyledSimulatedConfig } from "./StyledSimulated";
@@ -147,6 +148,45 @@ function FlowSequence({ flow, variablesByTaskId, getSetting, setSetting, onOpenS
       );
     }
 
+    if (stage?.type === "rule") {
+      return (
+        <div className="simulatedFlow" key={stage.id || index}>
+          <p className="MH-Type-Body-Base simulatedHint">
+            {t(`${PREFIX}.ruleHint`, {}, {
+              default:
+                "Conditional branch: a simulated participant follows the branch whose rule their simulated values meet. A rule that tests a value which is not simulated, such as a survey answer, is decided at random.",
+            })}
+          </p>
+          {(stage.branches || []).map((branch, branchIndex) => (
+            <div className="simulatedBranch" key={branch?.name || branchIndex}>
+              <div className="simulatedConditionHeader">
+                <Chip
+                  variant="static"
+                  tone="neutral"
+                  label={branchText(t, branch) || ""}
+                  leading={
+                    <img
+                      src="/assets/icons/builder/medium-branch.svg"
+                      alt=""
+                      width={20}
+                      height={20}
+                    />
+                  }
+                />
+              </div>
+              <FlowSequence
+                flow={branch?.flow}
+                variablesByTaskId={variablesByTaskId}
+                getSetting={getSetting}
+                setSetting={setSetting}
+                onOpenSettings={onOpenSettings}
+              />
+            </div>
+          ))}
+        </div>
+      );
+    }
+
     return null;
   });
 }
@@ -188,7 +228,7 @@ export default function SimulatedSourceConfig({ source, config, onConfigChange }
   }
 
   const hasTasks = (flow || []).some(
-    (stage) => stage?.type === "my-node" || stage?.type === "design",
+    (stage) => ["my-node", "design", "rule"].includes(stage?.type),
   );
 
   return (

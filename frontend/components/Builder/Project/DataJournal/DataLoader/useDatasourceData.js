@@ -14,6 +14,7 @@ import {
   planStudyColumnNames,
   repeatColumnName,
 } from "../../../../../lib/studyColumnNames";
+import { flowTasks } from "../../../../../lib/studyFlow";
 
 const fetcher = (url) => fetch(url).then((res) => res.json());
 
@@ -52,6 +53,9 @@ export function processRawData({
       }))[0];
     const subtitle = component?.subtitle;
     const condition = component?.condition;
+    // the conditional branches the participant followed, from their path
+    // (keystone/lib/datasourceStudyRows.js)
+    const branch = result?.branch || undefined;
 
     // the physiological aggregates collected while this participant was on
     // this task (see lib/yqParticipantAggregates.js), joined by publicId
@@ -67,6 +71,7 @@ export function processRawData({
         classCode,
         userType: result?.type,
         condition,
+        branch,
       },
       task: {
         task: result.task.title,
@@ -365,31 +370,17 @@ export default function useDatasourceData({ datasource, user }) {
       const summaryResults = studyObj?.summaryResults || [];
       const emptyReason = studyObj?.includedCount ? null : "noneIncluded";
 
-      const components = [];
-      const findComponents = ({ flow, conditionLabel }) => {
-        flow?.forEach((stage) => {
-          if (stage?.type === "my-node") {
-            components.push({
-              // the flow node id, which is what the data source recorder keys
-              // its per-step aggregate windows on
-              id: stage?.id,
-              testId: stage?.testId,
-              name: stage?.name,
-              subtitle: stage?.subtitle,
-              conditionLabel,
-            });
-          }
-          if (stage?.type === "design") {
-            stage?.conditions?.forEach((condition) => {
-              findComponents({
-                flow: condition?.flow,
-                conditionLabel: condition?.label,
-              });
-            });
-          }
-        });
-      };
-      findComponents({ flow: studyObj?.flow });
+      // the flow node id is what the data source recorder keys its per-step
+      // aggregate windows on
+      const components = flowTasks(studyObj?.flow).map(
+        ({ stage, conditionLabel }) => ({
+          id: stage?.id,
+          testId: stage?.testId,
+          name: stage?.name,
+          subtitle: stage?.subtitle,
+          conditionLabel,
+        }),
+      );
 
       let modifiedData = [];
       let modifiedVariables = [];

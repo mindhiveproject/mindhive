@@ -14,17 +14,23 @@ import {
   NODE_TYPES,
   OUT_HANDLE,
   checkConnection,
+  ruleProblems,
 } from "../../../../../lib/studyGraph";
 import { getTaskTypeColor } from "../../../../../lib/taskTypeColors";
 import { nodeTypes } from "./nodes";
-import { edgeTypes, EdgeUiProvider, conditionText } from "./StudyEdge";
+import {
+  edgeTypes,
+  EdgeUiProvider,
+  conditionText,
+  linkBranch,
+} from "./StudyEdge";
 import { RemoteCursors } from "./Collaborators";
 import { StyledFlowCanvas } from "./styles";
 
 // Payload the side panel's draggable cards put on the drag (NodeTypeLabel)
 export const DRAG_DATA_TYPE = "application/x-mindhive-study-block";
 
-// The minimap appears once a study has this many task and design blocks
+// The minimap appears once a study has this many task, design and rule blocks
 const MINIMAP_MIN_BLOCKS = 5;
 
 // A link keeps its remove button this long after the pointer leaves it, so
@@ -35,6 +41,7 @@ const minimapColor = (node) => {
   if (node.type === NODE_TYPES.COMMENT) return "#fff59d";
   if (node.type === NODE_TYPES.ANCHOR) return "#9a9a9a";
   if (node.type === NODE_TYPES.DESIGN) return getTaskTypeColor("DESIGN");
+  if (node.type === NODE_TYPES.RULE) return getTaskTypeColor("RULE");
   return getTaskTypeColor(node.data?.taskType);
 };
 
@@ -55,6 +62,11 @@ function toFlowNodes(graph, previous, isLocked, nodePresence = {}) {
     list.push(edge.sourceHandle || OUT_HANDLE);
     usedHandles.set(edge.source, list);
   });
+  // incomplete rules of conditional branching blocks, counted per block
+  const problemCount = new Map();
+  ruleProblems(graph).forEach(({ nodeId }) =>
+    problemCount.set(nodeId, (problemCount.get(nodeId) || 0) + 1)
+  );
   const previousById = new Map(previous.map((n) => [n.id, n]));
   return graph.nodes.map((node) => {
     const prev = previousById.get(node.id);
@@ -64,7 +76,13 @@ function toFlowNodes(graph, previous, isLocked, nodePresence = {}) {
       type: node.type,
       // a block being dragged keeps following the pointer
       position: prev?.dragging ? prev.position : node.position,
-      data: { ...node.data, usedHandles: usedHandles.get(node.id) || [] },
+      data: {
+        ...node.data,
+        usedHandles: usedHandles.get(node.id) || [],
+        ...(node.type === NODE_TYPES.RULE
+          ? { ruleProblemCount: problemCount.get(node.id) || 0 }
+          : {}),
+      },
       deletable: !isLocked && node.type !== NODE_TYPES.ANCHOR,
       draggable: !isLocked,
       ...(node.type === NODE_TYPES.COMMENT
@@ -109,6 +127,10 @@ function toFlowEdges(graph, previous, isLocked) {
         nodeById.get(edge.source),
         edge.sourceHandle || OUT_HANDLE
       ),
+      branch: linkBranch(
+        nodeById.get(edge.source),
+        edge.sourceHandle || OUT_HANDLE
+      ),
     },
   }));
 }
@@ -122,6 +144,7 @@ export default function StudyFlowCanvas({
   isLocked,
   onDropPayload,
   onCyclePrevented,
+  onRuleStartPrevented,
   onReady,
   // collaborative editing (all optional)
   others = [],
@@ -174,7 +197,10 @@ export default function StudyFlowCanvas({
   );
 
   const blockCount = graph.nodes.filter(
-    (n) => n.type === NODE_TYPES.TASK || n.type === NODE_TYPES.DESIGN
+    (n) =>
+      n.type === NODE_TYPES.TASK ||
+      n.type === NODE_TYPES.DESIGN ||
+      n.type === NODE_TYPES.RULE
   ).length;
 
   // In a shared design others see a block move while it is dragged
@@ -247,12 +273,13 @@ export default function StudyFlowCanvas({
     [store]
   );
 
-  // A link that would close a loop is let through to onConnect so the user
-  // can be told why it was refused; every other refusal is silent.
+  // A link that would close a loop, or lead from the starting point straight
+  // to a conditional branching block, is let through to onConnect so the
+  // user can be told why it was refused; every other refusal is silent.
   const isValidConnection = useCallback(
     (connection) => {
       const result = checkConnection(store.graphRef.current, connection);
-      return result.ok || result.reason === "cycle";
+      return result.ok || result.reason === "cycle" || result.reason === "start";
     },
     [store]
   );
@@ -264,6 +291,10 @@ export default function StudyFlowCanvas({
         onCyclePrevented?.();
         return;
       }
+      if (result.reason === "start") {
+        onRuleStartPrevented?.();
+        return;
+      }
       if (!result.ok) return;
       store.addEdge({
         id: newId(),
@@ -273,7 +304,7 @@ export default function StudyFlowCanvas({
         targetHandle: connection.targetHandle,
       });
     },
-    [store, onCyclePrevented]
+    [store, onCyclePrevented, onRuleStartPrevented]
   );
 
   const onDrop = useCallback(

@@ -6,6 +6,8 @@ import * as lab from './lib/lab.js';
 import Plugin from './Plugin.js';
 import { stopExperiment } from './stopExperiment';
 
+import { aggregateLabJsRows } from '../../../lib/runtime/labJsAggregate';
+
 const DONE = 3; // lab.js's Status.done, which it doesn't export
 const endComponent = lab.core.Component.prototype.end;
 lab.core.Component.prototype.end = function end(...args) {
@@ -92,6 +94,10 @@ export default function ExperimentWindow({
     nextExperiment?.on('end', () => {
       if (!active || completedRef.current) return;
       completedRef.current = true;
+      // the run's summary, read now: conditional branching may test it
+      const aggregated = aggregateLabJsRows(
+        nextExperiment?.options?.datastore?.data
+      );
       // The final result is transmitted in the epilogue, after this event;
       // leaving before it lands would abort the request. Not awaited here:
       // lab.js waits on 'end' handlers before it runs the epilogue.
@@ -104,6 +110,7 @@ export default function ExperimentWindow({
           runToken: runContext?.runToken,
           currentStep,
           isTaskRetaken,
+          aggregated,
         });
       });
     });

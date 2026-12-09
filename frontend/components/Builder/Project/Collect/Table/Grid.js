@@ -123,6 +123,12 @@ export default function Grid({ query, studyId, participants, loading }) {
       filter: "agTextColumnFilter",
     },
     {
+      // conditional branching, chosen by answers (not random assignment)
+      field: "branch",
+      headerName: t("grid.branch", "Branch"),
+      filter: "agTextColumnFilter",
+    },
+    {
       field: "consent",
       headerName: t("grid.consent", "Consent"),
       filter: "agTextColumnFilter",

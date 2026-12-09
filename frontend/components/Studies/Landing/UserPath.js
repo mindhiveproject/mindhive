@@ -4,6 +4,7 @@ import TaskCard from "./TaskCard";
 import { useEffect, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 import Button from "../../DesignSystem/Button";
+import { childFlows } from "../../../lib/studyFlow";
 
 export default function UserPath({ query, user, study, isDashboard, path }) {
   const { t } = useTranslation('common');
@@ -34,14 +35,13 @@ export default function UserPath({ query, user, study, isDashboard, path }) {
           }
         }
       }
-      if (stage?.type === "design") {
-        stage?.conditions?.forEach((condition) => {
-          findTask({
-            taskId: taskId,
-            flow: condition?.flow,
-          });
+      // between-subjects conditions and conditional branches
+      childFlows(stage).forEach(({ flow: nested }) => {
+        findTask({
+          taskId: taskId,
+          flow: nested,
         });
-      }
+      });
     }
   };
 

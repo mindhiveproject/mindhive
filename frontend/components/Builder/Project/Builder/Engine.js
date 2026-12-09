@@ -35,6 +35,7 @@ import {
 } from "../../shared/strictDiagramLinks";
 import { isStudyLocked } from "../../../../lib/studyLock";
 import useAutoSave from "../../../../lib/useAutoSave";
+import { hasRuleBlocks } from "../../../../lib/studyGraph";
 import { MY_TASK_VERSION_USAGE, TASK_OWNERSHIP } from "../../../Queries/Task";
 import { COPY_TASK_FOR_STUDY } from "../../../Mutations/Task";
 import { STUDY_DATA_SOURCES } from "../../../Queries/DataSourceBlock";
@@ -733,6 +734,18 @@ export default function Engine({
       alert(
         t("version.invalidDiagram", {}, {
           default: "This version's diagram could not be loaded.",
+        })
+      );
+      return null;
+    }
+
+    // this canvas has no conditional branching block (Router.js opens such
+    // studies on the React Flow canvas)
+    if (hasRuleBlocks(parsed)) {
+      alert(
+        t("engine.ruleBlocksNeedFlow", {}, {
+          default:
+            "This uses conditional branching, which this canvas cannot show. Open the study on the default canvas (without ?canvas=storm) to load it.",
         })
       );
       return null;
