@@ -1282,6 +1282,23 @@ export const StyledCanvasBuilder = styled.div`
     pointer-events: auto;
   }
 
+  /* Short title and people that fit in full beside it: one row, the people
+     (and "+") taking the rest of it. See useTopBarLayout. */
+  .boardTopBar--inline {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+
+    .boardTopBarTitleButton {
+      align-self: center;
+    }
+
+    .boardTopBarPeople {
+      flex: 1 1 auto;
+      align-items: center;
+    }
+  }
+
   /* One line of people chips, faded out at the right edge when they run past
      it, or wrapped onto more lines ("View more"). "+" and "View more" stay on
      the right, level with the first line. */

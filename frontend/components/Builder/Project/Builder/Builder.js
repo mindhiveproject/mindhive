@@ -17,6 +17,7 @@ import RuleSettings from "./Modal/RuleSettings";
 import StudyPreview from "../../../Studies/Preview/Main";
 import StudyTitle from "./StudyTitle";
 import StudyPeopleRow from "./StudyPeopleRow";
+import useTopBarLayout from "./useTopBarLayout";
 
 import { GET_CLASSES } from "../../../Queries/Classes";
 import StudyConnector from "../../../Projects/StudyConnector/Main";
@@ -29,7 +30,7 @@ import SideMenu, {
 import {
   AddIcon,
   FeedbackIcon,
-  NetworkIcon,
+  MopIcon,
   UndoIcon,
 } from "../../../DesignSystem/Icons";
 
@@ -154,6 +155,10 @@ export default function Builder({
     return () => observer.disconnect();
     // the board only exists once a study is connected and not in preview
   }, [study?.id, isStudyPreviewOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The study header: title and people on one row when both fit.
+  const [topBar, setTopBar] = useState(null);
+  const isTopBarInline = useTopBarLayout(topBar);
 
   const toggleActionsMenu = () => {
     setActionsMenuOpen((open) => {
@@ -434,7 +439,7 @@ export default function Builder({
         {tidyUp && (
           <SideMenuItem
             id="tidyUpButton"
-            icon={<NetworkIcon />}
+            icon={<MopIcon />}
             label={t("canvas.tidyUp", {}, { default: "Tidy up" })}
             title={t("canvas.tidyUpHint", {}, {
               default:
@@ -609,7 +614,14 @@ export default function Builder({
         <div
           className="boardTopStack"
         >
-          <div className="boardTopBar" data-canvas-overlay>
+          <div
+            ref={setTopBar}
+            className={clsx(
+              "boardTopBar",
+              isTopBarInline && "boardTopBar--inline"
+            )}
+            data-canvas-overlay
+          >
             <StudyTitle
               study={study}
               projectId={project?.id}
