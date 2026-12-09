@@ -349,18 +349,17 @@ function FlowEditor({
     [store]
   );
 
-  // A point in the middle of the part of the canvas the side panel does not
-  // cover, a little off so blocks added one after another do not stack.
+  // A point in the middle of the part of the canvas no panel covers, a little off so blocks added one after another do not stack.
   const visibleCenter = () => {
     const instance = reactFlowRef.current;
     const element = document.getElementById("canvas");
     if (!instance || !element) return { x: 0, y: 0 };
     const rect = element.getBoundingClientRect();
-    const sidepanelWidth = document.getElementById("sidepanel")?.offsetWidth || 0;
+    const visible = getVisibleCanvasRect(element);
     const jitter = () => Math.round((Math.random() - 0.5) * 120);
     const point = instance.screenToFlowPosition({
-      x: rect.left + Math.max(rect.width - sidepanelWidth, 0) / 2 + jitter(),
-      y: rect.top + rect.height / 2 + jitter(),
+      x: rect.left + visible.x + visible.width / 2 + jitter(),
+      y: rect.top + visible.y + visible.height / 2 + jitter(),
     });
     return { x: point.x - BLOCK_WIDTH / 2, y: point.y - BLOCK_HEIGHT / 2 };
   };

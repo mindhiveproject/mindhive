@@ -467,56 +467,50 @@ export const StyledCanvasBuilder = styled.div`
     pointer-events: auto;
   }
 
+  /* Positions the side panel; its surface, width and collapse animation are
+     the design system's SideMenu (.studySidePanel), which folds to a rail of
+     the three tabs. */
   .sidepanel {
     display: flex;
-    flex-direction: column;
-    align-content: stretch;
     position: absolute;
     top: 0;
     right: 0;
     bottom: 0;
     z-index: 2;
-    width: min(548px, 46%);
-    height: auto;
-    min-width: 280px;
-    max-width: 100%;
-    transition: width 220ms ease, max-width 220ms ease;
-
-    &.sidepanel--block {
-      width: min(700px, 65%);
-      max-width: 66%;
-    }
-    overflow-x: hidden;
-    overflow-y: auto;
-    scrollbar-width: none;
-    -ms-overflow-style: none;
-    background: #ffffff;
-    /* Top padding is dropped here and re-added inside .sidepanelNavbar so that
-       the navbar can sit flush at top:0 when the panel scrolls. Keep this in
-       sync with the navbar's rendered height (16px top pad + 43px row + 7px
-       bottom pad). */
-    --sidepanel-nav-h: 66px;
-    padding: 0 16px 16px;
+    max-width: calc(100% - 16px);
     margin: 8px;
-    border-radius: 12px;
-    border: 1px solid #e6e6e6;
     box-sizing: border-box;
-    box-shadow: -4px 0px 7.5px rgba(0, 0, 0, 0.02);
 
-    &::-webkit-scrollbar {
+    .studySidePanel {
+      max-width: 100%;
+      box-shadow: -4px 0px 7.5px rgba(0, 0, 0, 0.02);
+    }
+
+    /* Open: the tabs sit beside the toggle; the content scrolls under them
+       with the side panel's own padding. */
+    .studySidePanel .DesignSystem-SideMenu-Header {
+      padding-bottom: 7px;
+    }
+    .studySidePanel:not(.DesignSystem-SideMenu--collapsed)
+      .DesignSystem-SideMenu-Body {
+      gap: 0;
+      padding: 0 16px 16px;
+    }
+
+    .sidepanelContent {
+      display: flex;
+      flex-direction: column;
+      flex: 1 0 auto;
+      min-width: 0;
+      width: 100%;
+    }
+    .sidepanelContent[hidden] {
       display: none;
-      width: 0;
-      height: 0;
     }
 
     .sidepanelNavbar {
-      position: sticky;
-      top: 0;
-      z-index: 3;
       width: 100%;
       min-width: 0;
-      padding: 16px 0 7px;
-      background: #ffffff;
       box-sizing: border-box;
 
       .navbar-container {
@@ -1252,16 +1246,14 @@ export const StyledCanvasBuilder = styled.div`
     top: 8px;
     bottom: var(--board-canvas-controls-h);
     left: 8px;
-    right: calc(max(280px, min(548px, 46%)) + 16px);
+    /* --sidepanel-w is set on the board from the side panel's width (open or
+       its rail), animated like the panel's own collapse. */
+    right: calc(var(--sidepanel-w, 548px) + 16px);
     display: flex;
     flex-direction: column;
     gap: 8px;
     pointer-events: none;
-    transition: right 220ms ease;
-
-    &.boardTopStack--wideSidepanel {
-      right: calc(max(280px, min(700px, 65%)) + 16px);
-    }
+    transition: right 280ms cubic-bezier(0.22, 0.61, 0.36, 1);
   }
 
   .boardTopStackBody {
@@ -1717,8 +1709,9 @@ export const StyledCanvasBuilder = styled.div`
 
     .addBlockFilters {
       position: sticky;
-      /* Sits directly under the sticky navbar; -1px closes any sub-pixel seam. */
-      top: calc(var(--sidepanel-nav-h) - 1px);
+      /* Sticks to the top of the side panel's scrolling body (the tabs are
+         in the panel's header, above it). */
+      top: 0;
       z-index: 2;
       display: flex;
       flex-direction: row;

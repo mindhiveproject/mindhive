@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/router";
 import { useQuery } from "@apollo/client";
 import useTranslation from "next-translate/useTranslation";
 import clsx from "clsx";
 
-import Menu from "./Menu";
+import Menu, { MenuTabs, MediumIcon, MENU_TAB_ICONS, menuLabels } from "./Menu";
 import { OPEN_STUDY_STATUS_EVENT } from "../../shared/studyDataCollection/StudyStageChip";
 import Component from "./Component/Main";
 import DataSources from "./DataSources/Main";
@@ -22,6 +22,7 @@ import { GET_CLASSES } from "../../../Queries/Classes";
 import StudyConnector from "../../../Projects/StudyConnector/Main";
 import MessageCard from "../../../DesignSystem/MessageCard";
 import SideMenu, {
+  SIDE_MENU_RAIL_WIDTH,
   SideMenuGroup,
   SideMenuItem,
 } from "../../../DesignSystem/SideMenu";
@@ -37,6 +38,20 @@ import {
 const ACTIONS_MENU_WIDTH = 272;
 // Remembers, per browser, whether the actions menu was left open.
 const ACTIONS_MENU_STORAGE_KEY = "mindhive.studyBuilder.actionsMenuOpen";
+// Remembers, per browser, whether the side panel was left open.
+const SIDEPANEL_STORAGE_KEY = "mindhive.studyBuilder.sidepanelOpen";
+
+// The side panel's open width for a board this wide: the tabs' panel, or the
+// wider one a block's, design's or rule's settings get.
+const sidepanelWidth = (boardWidth, wide) =>
+  Math.round(
+    Math.max(
+      280,
+      wide
+        ? Math.min(700, boardWidth * 0.65)
+        : Math.min(548, boardWidth * 0.46)
+    )
+  );
 
 export default function Builder({
   query,
@@ -101,6 +116,45 @@ export default function Builder({
       // storage blocked: keep the default
     }
   }, []);
+  // The side panel on the canvas's right: open by default, then as the
+  // viewer last left it; collapsed, it is a rail of the three tabs.
+  const [isSidepanelOpen, setSidepanelOpenState] = useState(true);
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(SIDEPANEL_STORAGE_KEY);
+      if (saved === "false") setSidepanelOpenState(false);
+    } catch (e) {
+      // storage blocked: keep the default
+    }
+  }, []);
+  const setSidepanelOpen = (open) => {
+    setSidepanelOpenState(open);
+    try {
+      window.localStorage.setItem(SIDEPANEL_STORAGE_KEY, String(open));
+    } catch (e) {
+      // storage blocked: the choice lasts this visit only
+    }
+  };
+  // Opening a block's, design's, rule's or data source's settings shows them.
+  useEffect(() => {
+    if (sidepanelMode !== "default") setSidepanelOpenState(true);
+  }, [sidepanelMode]);
+
+  // SideMenu animates to a width in px, so the panel's share of the board is
+  // worked out from the board's own width.
+  const boardRef = useRef(null);
+  const [boardWidth, setBoardWidth] = useState(0);
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const sync = () => setBoardWidth(el.clientWidth);
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(el);
+    return () => observer.disconnect();
+    // the board only exists once a study is connected and not in preview
+  }, [study?.id, isStudyPreviewOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const toggleActionsMenu = () => {
     setActionsMenuOpen((open) => {
       try {
@@ -118,6 +172,7 @@ export default function Builder({
   useEffect(() => {
     const showStatus = () => {
       setSidepanelMode("default");
+      setSidepanelOpenState(true);
       setMenuTab("study");
       // After the Settings tab renders and its cards load (they shift the
       // section down).
@@ -321,6 +376,24 @@ export default function Builder({
     sidepanelMode === "design" ||
     sidepanelMode === "rule";
   const actionsLabel = t("builder.actionsMenu", {}, { default: "Actions" });
+  const panelWidth = boardWidth
+    ? sidepanelWidth(boardWidth, wideSidepanel)
+    : wideSidepanel
+    ? 700
+    : 548;
+  const shownPanelWidth = isSidepanelOpen ? panelWidth : SIDE_MENU_RAIL_WIDTH;
+  const tabLabels = menuLabels(t);
+
+  // From the rail: back to the tabs, on the one picked, closing any
+  // block/design/rule/data source settings.
+  const openSidepanelTab = (key) => {
+    if (sidepanelMode === "block") closeComponentModal();
+    else if (sidepanelMode === "design" || sidepanelMode === "rule")
+      closeDesignSettings();
+    else if (sidepanelMode === "dataSource") closeDataSourceSettings();
+    setMenuTab(key);
+    setSidepanelOpen(true);
+  };
 
   // The canvas's actions, one list with no section headings.
   const actionsMenu = (
@@ -406,6 +479,9 @@ export default function Builder({
       <div
         className="board"
         id="board"
+        ref={boardRef}
+        // the top stack ends where the side panel (or its rail) begins
+        style={{ "--sidepanel-w": `${shownPanelWidth}px` }}
         // onContextMenu={(e) => e.preventDefault()}
       >
         {renderCanvas?.({
@@ -414,86 +490,124 @@ export default function Builder({
           openRuleSettings,
           openStudyPreview,
         })}
-        <div
-          className={clsx("sidepanel", wideSidepanel && "sidepanel--block")}
-          id="sidepanel"
-          data-canvas-overlay
-        >
-          <div
-            className="sidepanelDefaultHost"
-            hidden={sidepanelMode !== "default"}
+        <div className="sidepanel" id="sidepanel" data-canvas-overlay>
+          <SideMenu
+            className={clsx(
+              "studySidePanel",
+              wideSidepanel && "studySidePanel--block"
+            )}
+            title={t("builder.sidepanel", {}, { default: "Study builder panel" })}
+            // the tabs; a block's/design's/rule's settings bring their own
+            // titled header, so only the toggle shows above them
+            header={
+              sidepanelMode === "default" ? (
+                <MenuTabs tab={menuTab} setTab={setMenuTab} />
+              ) : (
+                <span />
+              )
+            }
+            side="right"
+            collapsed={!isSidepanelOpen}
+            onToggle={() => setSidepanelOpen(!isSidepanelOpen)}
+            openLabel={t("builder.openSidepanel", {}, {
+              default: "Open side panel",
+            })}
+            closeLabel={t("builder.closeSidepanel", {}, {
+              default: "Close side panel",
+            })}
+            width={panelWidth}
+            style={{ height: "100%" }}
           >
-            <Menu
-              user={user}
-              canvas={canvas}
-              addFunctions={lockedAddFunctions}
-              study={study}
-              handleChange={handleChange}
-              handleMultipleUpdate={handleMultipleUpdate}
-              isCanvasLocked={isCanvasLocked}
-              tab={menuTab}
-              setTab={setMenuTab}
-            />
-          </div>
-          {sidepanelMode === "block" && componentId && (
-            <Component
-              key={componentId}
-              query={query}
-              user={user}
-              study={study}
-              componentId={componentId}
-              close={() => closeComponentModal()}
-              isInfoOpen={isInfoOpen}
-              isPreviewOpen={false}
-              isEditorOpen={isEditorOpen}
-              updateCanvas={updateCanvas}
-              addFunctions={lockedAddFunctions}
-              node={node}
-              sharesTask={!!canvas?.sharesTask(node)}
-              onOpenPreview={openBlockPreview}
-              onDeleteFromCanvas={
-                isCanvasLocked ? undefined : deleteNodeFromCanvas
-              }
-            />
-          )}
-          {sidepanelMode === "design" && node && (
-            <Modal
-              key={node?.getID?.() || node?.options?.id || "design"}
-              user={user}
-              node={node}
-              canvas={canvas}
-              close={() => closeDesignSettings()}
-              markStudyChanged={markStudyChanged}
-              study={study}
-            />
-          )}
-          {sidepanelMode === "rule" && node && (
-            <RuleSettings
-              key={node?.getID?.() || node?.options?.id || "rule"}
-              node={node}
-              canvas={canvas}
-              close={() => closeDesignSettings()}
-              markStudyChanged={markStudyChanged}
-            />
-          )}
-          {sidepanelMode === "dataSource" && dataSourceSettingsId && (
-            <DataSourceSettings
-              key={dataSourceSettingsId}
-              study={study}
-              studyDataSourceId={dataSourceSettingsId}
-              onClose={closeDataSourceSettings}
-              onOpenStudyFlow={openStudyFlowTab}
-            />
-          )}
+            {!isSidepanelOpen && (
+              <SideMenuGroup>
+                {["addBlock", "flow", "study"].map((key) => (
+                  <SideMenuItem
+                    key={key}
+                    icon={<MediumIcon src={MENU_TAB_ICONS[key]} />}
+                    label={tabLabels[key]}
+                    selected={sidepanelMode === "default" && menuTab === key}
+                    onClick={() => openSidepanelTab(key)}
+                  />
+                ))}
+              </SideMenuGroup>
+            )}
+            {/* Kept mounted while collapsed, so a search or an unsaved edit
+                survives the panel being folded away. */}
+            <div className="sidepanelContent" hidden={!isSidepanelOpen}>
+              <div
+                className="sidepanelDefaultHost"
+                hidden={sidepanelMode !== "default"}
+              >
+                <Menu
+                  user={user}
+                  canvas={canvas}
+                  addFunctions={lockedAddFunctions}
+                  study={study}
+                  handleChange={handleChange}
+                  handleMultipleUpdate={handleMultipleUpdate}
+                  isCanvasLocked={isCanvasLocked}
+                  tab={menuTab}
+                  setTab={setMenuTab}
+                />
+              </div>
+              {sidepanelMode === "block" && componentId && (
+                <Component
+                  key={componentId}
+                  query={query}
+                  user={user}
+                  study={study}
+                  componentId={componentId}
+                  close={() => closeComponentModal()}
+                  isInfoOpen={isInfoOpen}
+                  isPreviewOpen={false}
+                  isEditorOpen={isEditorOpen}
+                  updateCanvas={updateCanvas}
+                  addFunctions={lockedAddFunctions}
+                  node={node}
+                  sharesTask={!!canvas?.sharesTask(node)}
+                  onOpenPreview={openBlockPreview}
+                  onDeleteFromCanvas={
+                    isCanvasLocked ? undefined : deleteNodeFromCanvas
+                  }
+                />
+              )}
+              {sidepanelMode === "design" && node && (
+                <Modal
+                  key={node?.getID?.() || node?.options?.id || "design"}
+                  user={user}
+                  node={node}
+                  canvas={canvas}
+                  close={() => closeDesignSettings()}
+                  markStudyChanged={markStudyChanged}
+                  study={study}
+                />
+              )}
+              {sidepanelMode === "rule" && node && (
+                <RuleSettings
+                  key={node?.getID?.() || node?.options?.id || "rule"}
+                  node={node}
+                  canvas={canvas}
+                  close={() => closeDesignSettings()}
+                  markStudyChanged={markStudyChanged}
+                />
+              )}
+              {sidepanelMode === "dataSource" && dataSourceSettingsId && (
+                <DataSourceSettings
+                  key={dataSourceSettingsId}
+                  study={study}
+                  studyDataSourceId={dataSourceSettingsId}
+                  onClose={closeDataSourceSettings}
+                  onOpenStudyFlow={openStudyFlowTab}
+                />
+              )}
+            </div>
+          </SideMenu>
         </div>
         {/* Floating over the canvas, left of the side panel: the study's
             header (title, then who has access) and, under it, the actions
             menu (down to the zoom controls) beside the locked warning. */}
         <div
-          className={clsx(
-            "boardTopStack",
-            wideSidepanel && "boardTopStack--wideSidepanel"
-          )}
+          className="boardTopStack"
         >
           <div className="boardTopBar" data-canvas-overlay>
             <StudyTitle
