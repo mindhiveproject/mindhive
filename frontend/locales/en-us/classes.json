@@ -786,6 +786,8 @@
 		"updateStudyStatus": "Update Study Status",
 		"updating": "Updating...",
 		"username": "Username",
+		"copyStudentEmail": "Copy email: {{email}}",
+		"studentEmailCopied": "Email copied",
 		"viewCreateOrAssignProjects": "View, create, or assign projects for the student",
 		"viewProjectBoard": "View Project Board",
 		"notSubmittedYet": "{{student}} hasn't submitted {{stage}} yet. Once they do, you can reopen it here for edits.",
@@ -2703,10 +2705,11 @@
 		},
 		"collaborators": {
 			"title": "Collaborators",
-			"description": "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make. Collaborators are always picked from the project or study team.",
-			"hint": "Teachers and mentors can always manage collaborators. Turning this off does not remove collaborators students already added.",
+			"description": "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
+			"hint": "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
 			"columns": {
-				"collaborators": "Add & remove collaborators"
+				"collaborators": "Add & remove collaborators",
+				"multiplePerTemplate": "Make more than one per template"
 			},
 			"rows": {
 				"boards": "Project boards",

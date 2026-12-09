@@ -183,6 +183,20 @@ export const StyledBuilderArea = styled.div`
         padding: 13px 15px;
       }
 
+      .templateOptionCardDisabled,
+      .templateOptionCardDisabled:hover {
+        border-color: var(--MH-Theme-Neutrals-Light, #e6e6e6);
+        background: var(--MH-Theme-Neutrals-Lighter, #fbfbfa);
+        cursor: not-allowed;
+        opacity: 0.7;
+      }
+
+      .templateOptionCardReason {
+        font: var(--MH-Type-Body-Small, var(--MH-Type-Body-Base));
+        letter-spacing: 0;
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+      }
+
       .templateOptionCardTitle {
         font: var(--MH-Type-Title-Small);
         letter-spacing: 0;

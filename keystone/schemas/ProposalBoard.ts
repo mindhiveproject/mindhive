@@ -13,6 +13,7 @@ import slugify from "slugify";
 
 import { signedInWrites, isAdmin } from "../access";
 const { loadCollaboratorCheck } = require("../lib/studentCollaborators");
+const { loadBoardLimitCheck } = require("../lib/boardPerTemplateLimit");
 
 const {
   changedStudyMilestoneStatuses,
@@ -60,6 +61,23 @@ export const ProposalBoard = list({
       context,
       addValidationError,
     }) {
+      // One board per class template per student unless the class allows
+      // more (lib/boardPerTemplateLimit.js); covers copyProposalBoard and a
+      // raw create. Only a signed-in caller is checked.
+      if (operation === "create") {
+        const classId = resolvedData.usedInClass?.connect?.id;
+        const templateId = resolvedData.clonedFrom?.connect?.id;
+        if (!classId || !templateId || !context.session?.itemId) return;
+        const error = await loadBoardLimitCheck({
+          context,
+          classId,
+          templateId,
+          authorId: resolvedData.author?.connect?.id,
+          isAdmin: isAdmin({ session: context.session }),
+        });
+        if (error) addValidationError(error);
+        return;
+      }
       if (operation !== "update" || !item?.id) return;
 
       // A study milestone's status (data collection) moves with the study,

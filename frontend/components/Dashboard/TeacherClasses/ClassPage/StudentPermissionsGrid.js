@@ -33,12 +33,20 @@ export const SHARING_GRID = {
 
 export const COLLABORATORS_GRID = {
   id: "collaborators",
-  columns: [{ id: "collaborators", label: "Add & remove collaborators" }],
+  columns: [
+    { id: "collaborators", label: "Add & remove collaborators" },
+    { id: "multiplePerTemplate", label: "Make more than one per template" },
+  ],
   rows: [
     {
       id: "boards",
       label: "Project boards",
-      cells: { collaborators: { key: KEYS.boardCollaborators } },
+      cells: {
+        collaborators: { key: KEYS.boardCollaborators },
+        // Off: one board per class template per student
+        // (keystone/lib/boardPerTemplateLimit.js).
+        multiplePerTemplate: { key: KEYS.multipleBoardsPerTemplate },
+      },
     },
     {
       id: "studies",

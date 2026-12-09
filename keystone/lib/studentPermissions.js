@@ -9,6 +9,7 @@ const PERMISSION_KEYS = {
   journalSharing: "allowStudentJournalSharing",
   journalCollaborators: "studentsManageJournalCollaborators",
   datasetSharing: "allowStudentDatasetSharing",
+  multipleBoardsPerTemplate: "allowStudentMultipleBoardsPerTemplate",
 };
 
 // Unset permissions are off, except dataset sharing: datasets were always

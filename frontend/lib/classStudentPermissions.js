@@ -10,6 +10,8 @@ export const STUDENT_PERMISSION_KEYS = {
   journalSharing: "allowStudentJournalSharing",
   journalCollaborators: "studentsManageJournalCollaborators",
   datasetSharing: "allowStudentDatasetSharing",
+  // Off: one project board per class template per student.
+  multipleBoardsPerTemplate: "allowStudentMultipleBoardsPerTemplate",
 };
 
 // Unset permissions are off, except dataset sharing: datasets were always

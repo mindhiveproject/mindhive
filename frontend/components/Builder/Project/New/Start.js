@@ -15,7 +15,6 @@ import Chip from "../../../DesignSystem/Chip";
 import { GET_USER_CLASSES } from "../../../Queries/User";
 import {
   DEFAULT_PROJECT_BOARDS,
-  GET_MY_PROJECT_BOARDS_IN_CLASS,
   TEMPLATE_PROPOSAL_BOARDS_LITE,
 } from "../../../Queries/Proposal";
 import { COPY_PROPOSAL_MUTATION } from "../../../Mutations/Proposal";
@@ -26,6 +25,7 @@ import {
   getVisibleTemplateOptionsForClasses,
 } from "../../../../lib/classTemplateBoards";
 import useCanPickCollaboratorsOnNew from "../../../../lib/useCanPickCollaboratorsOnNew";
+import useBoardTemplateLimits from "../../../../lib/useBoardTemplateLimits";
 import { useEffect, useMemo, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
@@ -71,18 +71,6 @@ export default function StartProject({ query, user }) {
     });
   };
 
-  const {
-    data: dataProjects,
-    error: errorProjects,
-    refetch,
-  } = useQuery(GET_MY_PROJECT_BOARDS_IN_CLASS, {
-    variables: {
-      userId: user?.id,
-      classId: inputs?.class?.id,
-    },
-    skip: !inputs?.class?.id,
-  });
-
   const handleClassSelect = (cl) => {
     handleChange({
       target: {
@@ -90,7 +78,6 @@ export default function StartProject({ query, user }) {
         value: cl,
       },
     });
-    refetch();
   };
 
   const classOptions = useMemo(
@@ -123,6 +110,16 @@ export default function StartProject({ query, user }) {
     && publicOptions.length === 0;
 
   const [selectedOptionKey, setSelectedOptionKey] = useState(null);
+
+  // Templates the student already made a board from in that class, when the
+  // class allows only one (lib/useBoardTemplateLimits.js; enforced by the
+  // server too).
+  const blockedKeys = useBoardTemplateLimits({
+    options: templateOptions,
+    fallbackClassId: inputs?.class?.id,
+    user,
+  });
+  const blockedSignature = [...blockedKeys].sort().join("|");
 
   const selectedOption = useMemo(
     () =>
@@ -157,10 +154,15 @@ export default function StartProject({ query, user }) {
       return;
     }
 
+    const blocked = new Set(blockedSignature ? blockedSignature.split("|") : []);
+    const available = templateOptions.filter(
+      (option) => !blocked.has(getOptionKey(option))
+    );
+
     setSelectedOptionKey((current) => {
       if (
         current
-        && templateOptions.some((option) => getOptionKey(option) === current)
+        && available.some((option) => getOptionKey(option) === current)
       ) {
         const option = templateOptions.find(
           (item) => getOptionKey(item) === current
@@ -176,7 +178,8 @@ export default function StartProject({ query, user }) {
         return current;
       }
 
-      const first = templateOptions[0];
+      const first = available[0];
+      if (!first) return null;
       if (first?.class) {
         handleChange({
           target: {
@@ -187,7 +190,7 @@ export default function StartProject({ query, user }) {
       }
       return getOptionKey(first);
     });
-  }, [templateOptions]);
+  }, [templateOptions, blockedSignature]);
 
   const router = useRouter();
 
@@ -197,6 +200,7 @@ export default function StartProject({ query, user }) {
   });
 
   const handleTemplateSelect = (key) => {
+    if (blockedKeys.has(key)) return;
     setSelectedOptionKey(key);
     const option = templateOptions.find(
       (item) => getOptionKey(item) === key
@@ -208,7 +212,6 @@ export default function StartProject({ query, user }) {
           value: option.class,
         },
       });
-      refetch();
     }
   };
 
@@ -225,6 +228,15 @@ export default function StartProject({ query, user }) {
 
     const templateId = selectedOption?.board?.id;
     const classIdUsed = selectedOption?.class?.id ?? inputs?.class?.id;
+
+    if (selectedOptionKey && blockedKeys.has(selectedOptionKey)) {
+      return alert(
+        t("newProject.templateAlreadyUsedAlert", {}, {
+          default:
+            "You already have a project board from this template in this class.",
+        })
+      );
+    }
 
     if (showTemplatePicker && !templateId) {
       return alert(
@@ -366,6 +378,7 @@ export default function StartProject({ query, user }) {
                   <TemplateOptionCards
                     options={templateOptions}
                     selectedKey={selectedOptionKey}
+                    disabledKeys={blockedKeys}
                     onSelect={handleTemplateSelect}
                     t={t}
                   />
@@ -435,26 +448,6 @@ export default function StartProject({ query, user }) {
                 </div>
               )}
 
-              {dataProjects && dataProjects?.proposalBoards.length > 1 && (
-                <Message warning>
-                  <MessageHeader>
-                    {isProjectFlow
-                      ? t("newProject.alreadyAssociatedTitle")
-                      : t("newProject.alreadyAssociatedTitleStudy", {}, {
-                          default:
-                            "You already have a study associated with this class",
-                        })}
-                  </MessageHeader>
-                  <p>
-                    {isProjectFlow
-                      ? t("newProject.alreadyAssociatedWarning")
-                      : t("newProject.alreadyAssociatedWarningStudy", {}, {
-                          default:
-                            "Do not proceed further unless you know what you are doing.",
-                        })}
-                  </p>
-                </Message>
-              )}
             </div>
             <div className="createAction">
               <Button

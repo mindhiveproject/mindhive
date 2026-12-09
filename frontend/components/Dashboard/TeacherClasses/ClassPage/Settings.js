@@ -948,7 +948,7 @@ export default function Settings({ myclass, user }) {
             <p>
               {t("studentPermissions.collaborators.description", {}, {
                 default:
-                  "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make. Collaborators are always picked from the project or study team.",
+                  "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
               })}
             </p>
           </div>
@@ -956,7 +956,7 @@ export default function Settings({ myclass, user }) {
             grid={COLLABORATORS_GRID}
             hint={t("studentPermissions.collaborators.hint", {}, {
               default:
-                "Teachers and mentors can always manage collaborators. Turning this off does not remove collaborators students already added.",
+                "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
             })}
             myclass={myclass}
             updateClassSettings={updateClassSettings}
