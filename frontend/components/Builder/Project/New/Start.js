@@ -25,6 +25,7 @@ import {
   getPublicTemplateOptions,
   getVisibleTemplateOptionsForClasses,
 } from "../../../../lib/classTemplateBoards";
+import useCanPickCollaboratorsOnNew from "../../../../lib/useCanPickCollaboratorsOnNew";
 import { useEffect, useMemo, useState } from "react";
 import useTranslation from "next-translate/useTranslation";
 
@@ -131,6 +132,15 @@ export default function StartProject({ query, user }) {
     [templateOptions, selectedOptionKey]
   );
 
+  // Students pick collaborators only when the board's class lets them
+  // (lib/classStudentPermissions.js; enforced by the server too).
+  const targetClassId = selectedOption?.class?.id ?? inputs?.class?.id;
+  const { allowed: canPickCollaborators } = useCanPickCollaboratorsOnNew({
+    kind: "board",
+    classIds: [targetClassId],
+    user,
+  });
+
   useEffect(() => {
     if (inputs?.class?.id || !studentClasses?.length) return;
     handleChange({
@@ -229,7 +239,9 @@ export default function StartProject({ query, user }) {
         id: templateId || defaultProposalBoardId,
         title: inputs?.projectName,
         classIdUsed,
-        collaborators: inputs?.collaborators.map((c) => c?.id),
+        collaborators: canPickCollaborators
+          ? inputs?.collaborators.map((c) => c?.id)
+          : [ownerId].filter(Boolean),
       },
     });
     if (res?.data?.copyProposalBoard) {
@@ -409,17 +421,19 @@ export default function StartProject({ query, user }) {
 
               {classChipRow}
 
-              <div className="formSection">
-                <div className="title">{t("newProject.addCollaborators")}</div>
-                <Collaborators
-                  userClasses={userClasses}
-                  collaborators={collaboratorIdsForUi}
-                  handleChange={handleCollaboratorsChange}
-                  selectedClass={inputs?.class}
-                  isStudent={isStudent}
-                  excludeUserId={ownerId}
-                />
-              </div>
+              {canPickCollaborators && (
+                <div className="formSection">
+                  <div className="title">{t("newProject.addCollaborators")}</div>
+                  <Collaborators
+                    userClasses={userClasses}
+                    collaborators={collaboratorIdsForUi}
+                    handleChange={handleCollaboratorsChange}
+                    selectedClass={inputs?.class}
+                    isStudent={isStudent}
+                    excludeUserId={ownerId}
+                  />
+                </div>
+              )}
 
               {dataProjects && dataProjects?.proposalBoards.length > 1 && (
                 <Message warning>

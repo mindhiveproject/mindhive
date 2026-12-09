@@ -10,6 +10,11 @@
 // These rules live in the UI only: the backend lets any signed-in user update
 // a board, and studies follow studyUpdateWhere (keystone/access.ts).
 
+import {
+  collaboratorsKey,
+  studentPermission,
+} from "./classStudentPermissions";
+
 const ids = (list) => (list || []).map((x) => x?.id).filter(Boolean);
 
 export const isAdminUser = (user) =>
@@ -95,25 +100,15 @@ export const canActOnBoard = (board, user) =>
 export const canActOnStudy = (study, user) =>
   isOnStudy(study, user?.id) || isStudyStaff(study, user);
 
-const classSettings = (cls) => {
-  const settings = cls?.settings;
-  if (typeof settings !== "string") return settings || {};
-  try {
-    return JSON.parse(settings) || {};
-  } catch {
-    return {};
-  }
-};
-
 /**
  * Whether the classes let their students manage the collaborators of their
- * own boards and studies: true when any of them has
- * Class.settings.studentsManageCollaborators on (off unless set to true;
- * toggled in the teacher class page's Settings tab).
+ * own boards ("board") or studies ("study"): true when any of them has that
+ * kind's setting on (lib/classStudentPermissions.js; set in the student
+ * permissions grid of the teacher class page's Settings tab).
  */
-export const classLetsStudentsManagePeople = (classes) =>
-  (classes || []).some(
-    (cls) => classSettings(cls).studentsManageCollaborators === true
+export const classLetsStudentsManagePeople = (classes, kind = "board") =>
+  (classes || []).some((cls) =>
+    studentPermission(cls?.settings, collaboratorsKey(kind))
   );
 
 /**
@@ -125,12 +120,27 @@ export function canManagePeople({ kind, object, user }) {
     if (isBoardStaff(object, user)) return true;
     if (!isOnBoard(object, user?.id)) return false;
     const cls = object?.usedInClass;
-    return !cls?.id || classLetsStudentsManagePeople([cls]);
+    return !cls?.id || classLetsStudentsManagePeople([cls], "board");
   }
   if (isStudyStaff(object, user)) return true;
   if (!isOnStudy(object, user?.id)) return false;
   const classes = studyClasses(object);
-  return !classes.length || classLetsStudentsManagePeople(classes);
+  return !classes.length || classLetsStudentsManagePeople(classes, "study");
+}
+
+/**
+ * May the user pick collaborators while making a new board or study in these
+ * classes? Admins and their staff always; with no class, yes; otherwise only
+ * when one of them lets students manage that kind's collaborators. The server applies the
+ * same rule (keystone/lib/studentCollaborators.js).
+ */
+export function canPickCollaboratorsOnNew({ kind, classes, user }) {
+  if (isAdminUser(user)) return true;
+  const list = (classes || []).filter((c) => c?.id);
+  if (!list.length) return true;
+  const staff = staffClassIds(user);
+  if (list.some((c) => staff.has(c.id))) return true;
+  return classLetsStudentsManagePeople(list, kind);
 }
 
 /**

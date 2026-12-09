@@ -12,6 +12,7 @@ import {
 import slugify from "slugify";
 
 import { signedInWrites, isAdmin } from "../access";
+const { loadCollaboratorCheck } = require("../lib/studentCollaborators");
 
 const {
   changedStudyMilestoneStatuses,
@@ -244,6 +245,23 @@ export const ProposalBoard = list({
     collaborators: relationship({
       ref: "Profile.collaboratorInProposal",
       many: true,
+      hooks: {
+        // Students change a class board's team only when the class lets them
+        // (Class.settings.studentsManageBoardCollaborators, falling back to
+        // studentsManageCollaborators;
+        // lib/studentCollaborators.js). Covers copyProposalBoard too.
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          const error = await loadCollaboratorCheck({
+            list: "ProposalBoard",
+            operation,
+            inputData,
+            item,
+            context,
+            isAdmin: isAdmin({ session: context.session } as any),
+          });
+          if (error) addValidationError(error);
+        },
+      },
     }),
     study: relationship({
       ref: "Study.proposal",
