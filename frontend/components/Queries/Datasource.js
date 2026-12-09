@@ -10,6 +10,7 @@ const DATASOURCE_LIST_FIELDS = gql`
     title
     dataOrigin
     collaboratorsCanEdit
+    canManage
     author {
       id
       username
@@ -110,6 +111,7 @@ export const GET_DATASOURCE_CONTENT = gql`
       content
       settings
       collaboratorsCanEdit
+      canManage
       author {
         id
         username

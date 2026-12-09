@@ -437,6 +437,8 @@ export function isDatasourceLockedFromPublicTemplate(datasource) {
  */
 export function getDatasourceDeleteDisabledReason(datasource, userId) {
   if (isDatasourceLockedFromPublicTemplate(datasource)) return "publicTemplate";
+  // `canManage` (server): author, admins, staff of the dataset's class
+  if (datasource?.canManage) return null;
   if (!userId || !datasource?.author?.id || datasource.author.id !== userId) {
     return "notOwner";
   }
@@ -444,7 +446,7 @@ export function getDatasourceDeleteDisabledReason(datasource, userId) {
 }
 
 /**
- * Delete is blocked if the dataset is tied to a public template part, or the viewer is not the author.
+ * Delete is blocked if the dataset is tied to a public template part, or the viewer may not manage it (author, admins, class staff).
  */
 export function isDatasourceDeleteDisabled(datasource, userId) {
   return getDatasourceDeleteDisabledReason(datasource, userId) != null;
@@ -500,6 +502,8 @@ export function getDatasourceWriteMode(datasource, context) {
   const { userId } = context || {};
   if (!userId) return "readOnly";
   if (datasource?.author?.id === userId) return "editable";
+  // Admins and the staff of the dataset's class edit it in place too.
+  if (datasource?.canManage) return "editable";
   // Collaborators edit in place, shared dataset or not (they may still make a
   // copy); everyone else edits a copy (mirrors the Datasource update rule).
   if (isDatasourceEditableCollaborator(datasource, userId)) return "editable";
@@ -509,9 +513,11 @@ export function getDatasourceWriteMode(datasource, context) {
 }
 
 /**
- * Only the dataset author may rename (title).
+ * The dataset author may rename (title), and so may admins and the staff of
+ * its class (`canManage`, resolved by the server).
  */
 export function canRenameDatasource(datasource, userId) {
+  if (datasource?.canManage) return true;
   return Boolean(userId && datasource?.author?.id === userId);
 }
 

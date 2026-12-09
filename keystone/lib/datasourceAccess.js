@@ -36,6 +36,24 @@ function canSeeSimulatedDatasets(session) {
  * request: the studies `me` researches, the classes `me` staffs and the
  * classes `me` belongs to (staff or student).
  */
+/**
+ * Datasets of the given classes' boards and studies: their staff (creator,
+ * teaching team, mentors) read, edit and delete them, private ones included.
+ * OR clauses; none without classes.
+ */
+function datasourceStaffClauses(staffClassIds = []) {
+  if (!staffClassIds.length) return [];
+  return [
+    { project: { usedInClass: { id: { in: staffClassIds } } } },
+    { study: { classes: { some: { id: { in: staffClassIds } } } } },
+    {
+      study: {
+        proposal: { some: { usedInClass: { id: { in: staffClassIds } } } },
+      },
+    },
+  ];
+}
+
 function datasourceReadWhere({
   me,
   studyIds = [],
@@ -75,19 +93,7 @@ function datasourceReadWhere({
       // class staff read every dataset of their class's boards and studies,
       // private ones included (a class may keep students' datasets private:
       // lib/studentDatasetSharing.ts)
-      ...(staffClassIds.length
-        ? [
-            { project: { usedInClass: { id: { in: staffClassIds } } } },
-            { study: { classes: { some: { id: { in: staffClassIds } } } } },
-            {
-              study: {
-                proposal: {
-                  some: { usedInClass: { id: { in: staffClassIds } } },
-                },
-              },
-            },
-          ]
-        : []),
+      ...datasourceStaffClauses(staffClassIds),
     ],
   };
   if (canSeeSimulated) return visible;
@@ -106,6 +112,7 @@ function datasourceReadWhere({
 
 module.exports = {
   SIMULATED_DATASET_ROLES,
+  datasourceStaffClauses,
   canSeeSimulatedDatasets,
   datasourceReadWhere,
 };

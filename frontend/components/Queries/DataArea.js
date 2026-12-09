@@ -36,6 +36,7 @@ export const GET_DATA_JOURNALS = gql`
             username
           }
           collaboratorsCanEdit
+          canManage
           collaborators {
             id
           }

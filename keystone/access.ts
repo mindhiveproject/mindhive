@@ -7,6 +7,7 @@ import { requestScope } from "./lib/requestScope";
 const {
   canSeeSimulatedDatasets,
   datasourceReadWhere,
+  datasourceStaffClauses,
 } = require("./lib/datasourceAccess");
 const {
   journalTeamWhere,
@@ -371,6 +372,32 @@ export async function datasourceQueryFilter({
     memberClassIds: memberIds,
     canSeeSimulated: canSeeSimulatedDatasets(session),
   });
+}
+
+/**
+ * Whether the session user may edit a dataset in place (its title,
+ * collaborators and data) or delete it: its author, admins, and the staff of
+ * a class whose boards or studies it belongs to (lib/datasourceAccess.js).
+ */
+export async function canManageDatasource(
+  context: any,
+  item: { id?: unknown; authorId?: unknown }
+): Promise<boolean> {
+  const session = context?.session;
+  if (!session?.itemId || !item?.id) return false;
+  if (item.authorId != null && item.authorId === session.itemId) return true;
+  if (isAdmin({ session } as any)) return true;
+  const staffIds = await staffClassIds(context);
+  if (!staffIds.length) return false;
+  const count = await context.sudo().db.Datasource.count({
+    where: {
+      AND: [
+        { id: { equals: String(item.id) } },
+        { OR: datasourceStaffClauses(staffIds) },
+      ],
+    },
+  });
+  return count > 0;
 }
 
 /**
