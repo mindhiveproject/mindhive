@@ -30,6 +30,9 @@ import {
 } from "../../../../../../lib/simulateStudyDataset";
 import SimulatedSourceConfig from "./SimulatedSourceConfig";
 import useSimulationSource from "./useSimulationSource";
+import { useUser } from "../../../../../Utils/Access/User";
+import useStudentPermission from "../../../../../../lib/useStudentPermission";
+import { STUDENT_PERMISSION_KEYS } from "../../../../../../lib/classStudentPermissions";
 
 const nanoid = customAlphabet("0123456789abcdefghijklmnopqrstuvwxyz", 7);
 
@@ -185,14 +188,28 @@ export default function DatasetForm({
     };
   };
 
+  // A class can keep its students' datasets private
+  // (lib/classStudentPermissions.js; enforced by the server too): no team
+  // sharing and no collaborators.
+  const { user } = useUser();
+  const { allowed: canShareWithTeam, loading: sharingRuleLoading } =
+    useStudentPermission({
+      key: STUDENT_PERMISSION_KEYS.datasetSharing,
+      studyIds: [studyId],
+      projectIds: [projectId],
+      user,
+    });
+
   const sharingIds = useMemo(
     () =>
-      collectSharingProfileIdsFromStudyAndProject(
-        studyData?.study,
-        projectBoardForSharing,
-        currentUserId,
-      ),
-    [studyData?.study, projectBoardForSharing, currentUserId],
+      canShareWithTeam
+        ? collectSharingProfileIdsFromStudyAndProject(
+            studyData?.study,
+            projectBoardForSharing,
+            currentUserId,
+          )
+        : [],
+    [canShareWithTeam, studyData?.study, projectBoardForSharing, currentUserId],
   );
 
   const sharingRecipientsTooltip = useMemo(() => {
@@ -250,6 +267,7 @@ export default function DatasetForm({
     const payload = {
       collaboratorsCanEdit,
     };
+    if (!canShareWithTeam) payload.sharedWithTeam = false;
     if (sharingIds.length > 0) {
       payload.collaborators = {
         connect: sharingIds.map((id) => ({ id })),
@@ -657,6 +675,18 @@ export default function DatasetForm({
           </div>
         ) : null}
       </fieldset>
+
+      {!canShareWithTeam && !sharingRuleLoading && (
+        <p
+          className="MH-Type-Body-Base"
+          style={{ marginTop: 8, color: TEXT_MUTED }}
+        >
+          {t("dataJournal.datasets.sharing.keptPrivate", {}, {
+            default:
+              "Your class keeps students’ datasets private: only you can see this one.",
+          })}
+        </p>
+      )}
 
       {sharingIds.length > 0 && (
         <div

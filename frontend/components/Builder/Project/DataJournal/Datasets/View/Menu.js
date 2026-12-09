@@ -158,6 +158,7 @@ export default function Menu({
   onCopyModalClose,
   onConfirmCopy,
   shareWithTeamOnCopy,
+  canShareWithTeamOnCopy = true,
   onShareWithTeamOnCopyChange,
   copyTitle = "",
   onCopyTitleChange,
@@ -419,29 +420,31 @@ export default function Menu({
               }}
             />
           </label>
-          <label
-            className="MH-Type-Label-Base"
-            style={{
-              display: "flex",
-              alignItems: "flex-start",
-              gap: 8,
-              cursor: "pointer",
-            }}
-          >
-            <input
-              type="checkbox"
-              checked={shareWithTeamOnCopy}
-              onChange={(e) =>
-                onShareWithTeamOnCopyChange(e.target.checked)
-              }
-            />
-            <span>
-              {t("dataJournal.datasets.sharing.shareWithTeamOnCopyLabel", {}, {
-                default:
-                  "Add the people working on this study and board as collaborators",
-              })}
-            </span>
-          </label>
+          {canShareWithTeamOnCopy && (
+            <label
+              className="MH-Type-Label-Base"
+              style={{
+                display: "flex",
+                alignItems: "flex-start",
+                gap: 8,
+                cursor: "pointer",
+              }}
+            >
+              <input
+                type="checkbox"
+                checked={shareWithTeamOnCopy}
+                onChange={(e) =>
+                  onShareWithTeamOnCopyChange(e.target.checked)
+                }
+              />
+              <span>
+                {t("dataJournal.datasets.sharing.shareWithTeamOnCopyLabel", {}, {
+                  default:
+                    "Add the people working on this study and board as collaborators",
+                })}
+              </span>
+            </label>
+          )}
           </div>
         }
       />

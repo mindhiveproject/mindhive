@@ -78,7 +78,7 @@ export default function JournalNavigation({
 
   // The private chip says who else is in, from where the viewer stands:
   //   teaching team:  Private · author · collaborators
-  //   author:         Private · Shared by teacher with collaborators
+  //   author:         Private · Shared with collaborators
   //   collaborator:   Private · author · Also shared with the others
   // The chip names two people at most (+N); the tooltip names everyone.
   const isAuthor = !!user?.id && journal?.author?.id === user.id;
@@ -105,18 +105,18 @@ export default function JournalNavigation({
     if (collaboratorNames.length) {
       privateChipParts.push(
         t(
-          "dataJournal.sideNav.privateChipSharedByTeacher",
+          "dataJournal.sideNav.privateChipSharedWith",
           { names: shortNames(collaboratorNames) },
-          { default: "Shared by teacher with {{names}}" },
+          { default: "Shared with {{names}}" },
         ),
       );
       privateTooltipParts.push(
         t(
-          "dataJournal.sideNav.privateChipTooltipSharedByTeacher",
+          "dataJournal.sideNav.privateChipTooltipSharedWith",
           { names: collaboratorNames.join(", ") },
           {
             default:
-              "Only you and the teaching team can see this journal. Your teacher also shared it with {{names}}.",
+              "Only you, the teaching team and {{names}} can see this journal.",
           },
         ),
       );
@@ -154,14 +154,14 @@ export default function JournalNavigation({
             { names: otherCollaboratorNames.join(", ") },
             {
               default:
-                "The teaching team shared it with you and {{names}}.",
+                "It was shared with you and {{names}}.",
             },
           ),
         );
       } else {
         privateTooltipParts.push(
           t("dataJournal.sideNav.privateChipTooltipYou", {}, {
-            default: "The teaching team shared it with you.",
+            default: "It was shared with you.",
           }),
         );
       }

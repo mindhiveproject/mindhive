@@ -8,6 +8,8 @@
 //   - shared with a class they belong to: `sharedWithClasses`, which only that
 //     class's staff may set (mutations/datasourceClassSharing.ts). Classmates
 //     never see each other's datasets through class links alone;
+//   - of their class: they staff (creator, teaching team, mentor) the class of
+//     its project board or study, private or not;
 //   - theirs: they authored it (uploaded, created, simulated), they are on its
 //     collaborator list (people the author picked from its study/board team,
 //     lib/datasourceTeam.ts), or — while `sharedWithTeam` is on — they work on
@@ -70,6 +72,22 @@ function datasourceReadWhere({
         ],
       },
       { sharedWithClasses: { some: { id: { in: memberClassIds } } } },
+      // class staff read every dataset of their class's boards and studies,
+      // private ones included (a class may keep students' datasets private:
+      // lib/studentDatasetSharing.ts)
+      ...(staffClassIds.length
+        ? [
+            { project: { usedInClass: { id: { in: staffClassIds } } } },
+            { study: { classes: { some: { id: { in: staffClassIds } } } } },
+            {
+              study: {
+                proposal: {
+                  some: { usedInClass: { id: { in: staffClassIds } } },
+                },
+              },
+            },
+          ]
+        : []),
     ],
   };
   if (canSeeSimulated) return visible;

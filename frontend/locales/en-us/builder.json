@@ -715,7 +715,9 @@
 				"summary": "Everyone working on this study or project can see this dataset. {{count}} of them will be added as collaborators.",
 				"tooltipRow": "{{name}} — {{roles}}",
 				"whoTooltipAria": "Who will receive access",
-				"shareWithTeamOnCopyLabel": "Add the people working on this study and board as collaborators"
+				"shareWithTeamOnCopyLabel": "Add the people working on this study and board as collaborators",
+				"keptPrivate": "Your class keeps students’ datasets private: only you can see this one.",
+				"noCollaborators": "Your class keeps students’ datasets private, so you can’t add collaborators."
 			},
 			"untitled": "Untitled Dataset",
 			"view": {
@@ -1200,11 +1202,11 @@
 			"makePrivate": "Make private",
 			"privateChip": "Private",
 			"privateChipNamesMore": "{{names}} +{{count}}",
-			"privateChipSharedByTeacher": "Shared by teacher with {{names}}",
+			"privateChipSharedWith": "Shared with {{names}}",
 			"privateChipAlsoShared": "Also shared with {{names}}",
-			"privateChipTooltipSharedByTeacher": "Only you and the teaching team can see this journal. Your teacher also shared it with {{names}}.",
-			"privateChipTooltipYouAndOthers": "The teaching team shared it with you and {{names}}.",
-			"privateChipTooltipYou": "The teaching team shared it with you.",
+			"privateChipTooltipSharedWith": "Only you, the teaching team and {{names}} can see this journal.",
+			"privateChipTooltipYouAndOthers": "It was shared with you and {{names}}.",
+			"privateChipTooltipYou": "It was shared with you.",
 			"privateChipTooltip": "Only its author and the teaching team can see this journal.",
 			"privateChipTooltipAuthor": "{{name}} made this journal private. Only they and the teaching team can see it.",
 			"shareWithTeam": "Share with my team",

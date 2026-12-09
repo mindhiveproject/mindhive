@@ -37,6 +37,11 @@ const generatedPermissions = Object.fromEntries(
 // Permissions check if someone meets a criteria - yes or no
 // Issue #7: removed hardcoded `isAwesome` username bypass; use the
 // canAccessAdminUI permission flag stored on the user's Role instead.
+const {
+  PERMISSION_KEYS: STUDENT_PERMISSION_KEYS,
+  studentPermission,
+} = require("./lib/studentPermissions");
+
 const TICKET_ROLE_NAMES = ["ADMIN", "TESTER"];
 // Who may upload and change jsPsych runtime assets. Using one in a Task stays
 // open to every researcher.
@@ -519,19 +524,60 @@ export async function canChangeJournalPrivacy(
 }
 
 /**
+ * Ids of the classes the session user studies in whose teachers let students
+ * choose their journals' collaborators
+ * (Class.settings.studentsManageJournalCollaborators).
+ */
+function journalCollaboratorClassIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "journalCollaboratorClasses", async () => {
+    const studentIds = await studentClassIds(context);
+    if (!studentIds.length) return [];
+    const classes = await context.sudo().query.Class.findMany({
+      where: { id: { in: studentIds } },
+      query: "id settings",
+    });
+    return classes
+      .filter((klass: any) =>
+        studentPermission(klass, STUDENT_PERMISSION_KEYS.journalCollaborators)
+      )
+      .map((klass: any) => String(klass.id));
+  });
+}
+
+/**
  * Whether the session user may choose a journal's collaborators: staff of a
- * class tied to its collection, or an admin.
+ * class tied to its collection, an admin, or the journal's author when one of
+ * the classes tied to the collection lets its students
+ * (studentsManageJournalCollaborators). The candidates stay within the
+ * journal's scope (journalCollaboratorScope) either way.
  */
 export async function canManageJournalCollaborators(
   context: any,
-  item: { vizJournalId?: string | null }
+  item: { vizJournalId?: string | null; authorId?: string | null }
 ): Promise<boolean> {
   const session = context?.session;
   if (!session?.itemId) return false;
   if (isAdmin({ session })) return true;
   if (!item?.vizJournalId) return false;
   const staffIds = await staffJournalIds(context);
-  return staffIds.includes(String(item.vizJournalId));
+  if (staffIds.includes(String(item.vizJournalId))) return true;
+  if (!item?.authorId || String(item.authorId) !== String(session.itemId)) {
+    return false;
+  }
+  const allowingIds = await journalCollaboratorClassIds(context);
+  if (!allowingIds.length) return false;
+  return (
+    (await context.sudo().query.VizJournal.count({
+      where: {
+        AND: [
+          { id: { equals: String(item.vizJournalId) } },
+          journalClassWhere(allowingIds),
+        ],
+      },
+    })) > 0
+  );
 }
 
 const TEAM_QUERY = "author { id username } collaborators { id username }";

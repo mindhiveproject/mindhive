@@ -16,6 +16,7 @@ import {
 } from "../access";
 import { fileTokensRefused } from "../mutations/dataFileAccess";
 import { journalContexts, teamProfiles } from "../lib/datasourceTeam";
+import { mayShareDataset } from "../lib/studentDatasetSharing";
 const { canSeeSimulatedDatasets } = require("../lib/datasourceAccess");
 const { newFileTokens } = require("../lib/datasourceFiles");
 
@@ -168,6 +169,52 @@ export const Datasource = list({
           }
         }
       }
+      // A class can keep its students' datasets private
+      // (Class.settings.allowStudentDatasetSharing;
+      // lib/studentDatasetSharing.ts): they may not then share one with the
+      // team or add collaborators. Removing collaborators stays possible.
+      if (!admin) {
+        const me = context.session?.itemId ? String(context.session.itemId) : "";
+        const addedPeople = new Set<string>();
+        addConnectIds(addedPeople, inputData?.collaborators?.connect);
+        addConnectIds(addedPeople, inputData?.collaborators?.set);
+        const current =
+          operation === "update" && item?.id
+            ? await context.sudo().query.Datasource.findOne({
+                where: { id: String(item.id) },
+                query: "sharedWithTeam collaborators { id } journal { id }",
+              })
+            : null;
+        for (const c of current?.collaborators || []) addedPeople.delete(c.id);
+        addedPeople.delete(me);
+        const startsSharing =
+          resolvedData?.sharedWithTeam === true && !current?.sharedWithTeam;
+        if (addedPeople.size || startsSharing) {
+          const journalIds = new Set<string>();
+          addConnectIds(journalIds, inputData?.journal?.connect);
+          addConnectIds(journalIds, inputData?.journal?.set);
+          for (const j of current?.journal || []) journalIds.add(j.id);
+          const studyId =
+            inputData?.study?.connect?.id ?? (item as any)?.studyId ?? null;
+          const projectId =
+            inputData?.project?.connect?.id ?? (item as any)?.projectId ?? null;
+          const allowed = await mayShareDataset(
+            context,
+            {
+              studyIds: [studyId].filter(Boolean).map(String),
+              projectIds: [projectId].filter(Boolean).map(String),
+              journalIds: [...journalIds],
+            },
+            admin
+          );
+          if (!allowed) {
+            addValidationError(
+              "Your class keeps students' datasets private: they cannot be shared with the team or given collaborators."
+            );
+          }
+        }
+      }
+
       // A study dataset hands its participant rows to everyone who may read
       // it (lib/datasourceStudyRows.js), so only the study's researchers may
       // link a dataset to a study.
@@ -211,6 +258,27 @@ export const Datasource = list({
       // study or board team is added as collaborators.
       if (resolvedData.sharedWithTeam === false) {
         return resolvedData;
+      }
+      // So does a student's dataset when the class keeps them private
+      // (lib/studentDatasetSharing.ts).
+      {
+        const journalIds = new Set<string>();
+        addConnectIds(journalIds, inputData.journal?.connect);
+        const studyId = inputData.study?.connect?.id;
+        const projectId = inputData.project?.connect?.id;
+        const allowed = await mayShareDataset(
+          context,
+          {
+            studyIds: studyId ? [String(studyId)] : [],
+            projectIds: projectId ? [String(projectId)] : [],
+            journalIds: [...journalIds],
+          },
+          isAdmin({ session: context.session } as any)
+        );
+        if (!allowed) {
+          resolvedData.sharedWithTeam = false;
+          return resolvedData;
+        }
       }
       const sessionId = context.session?.itemId as string | undefined;
       const ids = new Set<string>();

@@ -18,6 +18,8 @@ import Table from "./Table";
 import useDatasourceData from "../../DataLoader/useDatasourceData";
 import InclusionBanner from "./InclusionBanner";
 import { useDatasetSaveOrCopy } from "./Menu/UpdateDatasource";
+import useStudentPermission from "../../../../../../lib/useStudentPermission";
+import { STUDENT_PERMISSION_KEYS } from "../../../../../../lib/classStudentPermissions";
 
 const AUTOSAVE_DEBOUNCE_MS = 500;
 
@@ -58,6 +60,14 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
   const [error, setError] = useState(null);
   const [copyModalOpen, setCopyModalOpen] = useState(false);
   const [shareWithTeamOnCopy, setShareWithTeamOnCopy] = useState(false);
+  // A class can keep its students' datasets private: a copy then cannot be
+  // given the team (lib/classStudentPermissions.js; enforced by the server).
+  const { allowed: canShareCopyWithTeam } = useStudentPermission({
+    key: STUDENT_PERMISSION_KEYS.datasetSharing,
+    studyIds: [studyId],
+    projectIds: [projectId],
+    user: effectiveUser,
+  });
   const [copyTitle, setCopyTitle] = useState("");
   /** Only hydrate from network when switching datasets — not after each autosave. */
   const [hydratedForId, setHydratedForId] = useState(null);
@@ -252,7 +262,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
     try {
       await saveAsCopyRef.current?.({
         copyTitle: copyTitle.trim() || defaultCopyTitle(),
-        shareWithTeam: shareWithTeamOnCopy,
+        shareWithTeam: shareWithTeamOnCopy && canShareCopyWithTeam,
       });
       setCopyModalOpen(false);
     } catch (err) {
@@ -265,7 +275,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
         ),
       );
     }
-  }, [t, copyTitle, defaultCopyTitle, shareWithTeamOnCopy]);
+  }, [t, copyTitle, defaultCopyTitle, shareWithTeamOnCopy, canShareCopyWithTeam]);
 
   // Declining the copy undoes the edit: a shared dataset never changes in
   // place, so keeping the edit on screen would show work that is not saved.
@@ -328,6 +338,7 @@ export default function DatasetView({ dataset, user, onSaved, onCopied }) {
             onCopyModalClose={handleCopyModalClose}
             onConfirmCopy={handleConfirmCopy}
             shareWithTeamOnCopy={shareWithTeamOnCopy}
+            canShareWithTeamOnCopy={canShareCopyWithTeam}
             onShareWithTeamOnCopyChange={setShareWithTeamOnCopy}
             copyTitle={copyTitle}
             onCopyTitleChange={setCopyTitle}

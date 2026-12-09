@@ -1,4 +1,6 @@
-// Teaching team picks collaborators on a journal (VizPart). Collaborators see
+// The teaching team, or the author when the class allows it
+// (studentsManageJournalCollaborators), picks collaborators on a journal
+// (VizPart). Collaborators see
 // and edit the journal even while it is private. The server offers only people
 // from the journal's scope (collaboratorCandidates): the study's team, the
 // board's team, and the teams of boards linked to the study.
