@@ -417,6 +417,7 @@ export default function Builder({
         <div
           className={clsx("sidepanel", wideSidepanel && "sidepanel--block")}
           id="sidepanel"
+          data-canvas-overlay
         >
           <div
             className="sidepanelDefaultHost"
@@ -494,7 +495,7 @@ export default function Builder({
             wideSidepanel && "boardTopStack--wideSidepanel"
           )}
         >
-          <div className="boardTopBar">
+          <div className="boardTopBar" data-canvas-overlay>
             <StudyTitle
               study={study}
               projectId={project?.id}
@@ -512,7 +513,7 @@ export default function Builder({
             {actionsMenu}
             {isCanvasLocked && (
               // The side panel's Settings tab holds the study status controls.
-              <div className="lockedMessageOverlay">
+              <div className="lockedMessageOverlay" data-canvas-overlay>
                 <MessageCard
                   variant="warning"
                   message={
