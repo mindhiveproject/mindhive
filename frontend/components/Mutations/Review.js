@@ -36,3 +36,19 @@ export const TOGGLE_REVIEW_UPVOTE = gql`
     }
   }
 `;
+
+export const GENERATE_AI_FEEDBACK_HELP = gql`
+  mutation GENERATE_AI_FEEDBACK_HELP($input: AiFeedbackHelpInput!) {
+    generateAiFeedbackHelp(input: $input) {
+      threadId
+      status
+      result {
+        textDisplay
+        buttonsArray {
+          text
+          action
+        }
+      }
+    }
+  }
+`;
