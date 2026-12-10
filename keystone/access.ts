@@ -7,6 +7,7 @@ import { requestScope } from "./lib/requestScope";
 const {
   canSeeSimulatedDatasets,
   datasourceReadWhere,
+  datasourceStaffClauses,
 } = require("./lib/datasourceAccess");
 const {
   journalTeamWhere,
@@ -37,6 +38,11 @@ const generatedPermissions = Object.fromEntries(
 // Permissions check if someone meets a criteria - yes or no
 // Issue #7: removed hardcoded `isAwesome` username bypass; use the
 // canAccessAdminUI permission flag stored on the user's Role instead.
+const {
+  PERMISSION_KEYS: STUDENT_PERMISSION_KEYS,
+  studentPermission,
+} = require("./lib/studentPermissions");
+
 const TICKET_ROLE_NAMES = ["ADMIN", "TESTER"];
 // Who may upload and change jsPsych runtime assets. Using one in a Task stays
 // open to every researcher.
@@ -369,6 +375,32 @@ export async function datasourceQueryFilter({
 }
 
 /**
+ * Whether the session user may edit a dataset in place (its title,
+ * collaborators and data) or delete it: its author, admins, and the staff of
+ * a class whose boards or studies it belongs to (lib/datasourceAccess.js).
+ */
+export async function canManageDatasource(
+  context: any,
+  item: { id?: unknown; authorId?: unknown }
+): Promise<boolean> {
+  const session = context?.session;
+  if (!session?.itemId || !item?.id) return false;
+  if (item.authorId != null && item.authorId === session.itemId) return true;
+  if (isAdmin({ session } as any)) return true;
+  const staffIds = await staffClassIds(context);
+  if (!staffIds.length) return false;
+  const count = await context.sudo().db.Datasource.count({
+    where: {
+      AND: [
+        { id: { equals: String(item.id) } },
+        { OR: datasourceStaffClauses(staffIds) },
+      ],
+    },
+  });
+  return count > 0;
+}
+
+/**
  * Ids of the journal collections (VizJournal) whose team the session user is
  * on: the study's researchers or the board's team. See lib/journalAccess.js.
  */
@@ -519,19 +551,60 @@ export async function canChangeJournalPrivacy(
 }
 
 /**
+ * Ids of the classes the session user studies in whose teachers let students
+ * choose their journals' collaborators
+ * (Class.settings.studentsManageJournalCollaborators).
+ */
+function journalCollaboratorClassIds(context: any): Promise<string[]> {
+  const me = context?.session?.itemId;
+  if (!me) return Promise.resolve([]);
+  return cachedIds(context, "journalCollaboratorClasses", async () => {
+    const studentIds = await studentClassIds(context);
+    if (!studentIds.length) return [];
+    const classes = await context.sudo().query.Class.findMany({
+      where: { id: { in: studentIds } },
+      query: "id settings",
+    });
+    return classes
+      .filter((klass: any) =>
+        studentPermission(klass, STUDENT_PERMISSION_KEYS.journalCollaborators)
+      )
+      .map((klass: any) => String(klass.id));
+  });
+}
+
+/**
  * Whether the session user may choose a journal's collaborators: staff of a
- * class tied to its collection, or an admin.
+ * class tied to its collection, an admin, or the journal's author when one of
+ * the classes tied to the collection lets its students
+ * (studentsManageJournalCollaborators). The candidates stay within the
+ * journal's scope (journalCollaboratorScope) either way.
  */
 export async function canManageJournalCollaborators(
   context: any,
-  item: { vizJournalId?: string | null }
+  item: { vizJournalId?: string | null; authorId?: string | null }
 ): Promise<boolean> {
   const session = context?.session;
   if (!session?.itemId) return false;
   if (isAdmin({ session })) return true;
   if (!item?.vizJournalId) return false;
   const staffIds = await staffJournalIds(context);
-  return staffIds.includes(String(item.vizJournalId));
+  if (staffIds.includes(String(item.vizJournalId))) return true;
+  if (!item?.authorId || String(item.authorId) !== String(session.itemId)) {
+    return false;
+  }
+  const allowingIds = await journalCollaboratorClassIds(context);
+  if (!allowingIds.length) return false;
+  return (
+    (await context.sudo().query.VizJournal.count({
+      where: {
+        AND: [
+          { id: { equals: String(item.vizJournalId) } },
+          journalClassWhere(allowingIds),
+        ],
+      },
+    })) > 0
+  );
 }
 
 const TEAM_QUERY = "author { id username } collaborators { id username }";

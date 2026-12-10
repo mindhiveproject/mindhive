@@ -303,6 +303,7 @@ export const CLASS_ROSTER_QUERY = gql`
       id
       username
       publicId
+      email
     }
   }
 `;

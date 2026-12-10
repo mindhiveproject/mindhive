@@ -175,3 +175,34 @@ test("a named collaborator sees the dataset, even a private copy", () => {
   assert.equal(matches(copy, datasourceReadWhere({ me: "S4" })), true);
   assert.equal(matches(copy, datasourceReadWhere({ me: "S2" })), false);
 });
+
+test("class staff read their class's private datasets", () => {
+  const privateBoard = {
+    id: "pb",
+    author: { id: "S1" },
+    sharedWithTeam: false,
+    project: { author: { id: "S1" }, usedInClass: { id: "c1" } },
+    dataOrigin: "UPLOADED",
+  };
+  const privateStudy = {
+    id: "ps",
+    author: { id: "S1" },
+    sharedWithTeam: false,
+    study: { id: "stX", classes: [{ id: "c1" }] },
+    dataOrigin: "UPLOADED",
+  };
+  const privateStudyViaBoard = {
+    id: "psb",
+    author: { id: "S1" },
+    sharedWithTeam: false,
+    study: { id: "stY", proposal: [{ usedInClass: { id: "c1" } }] },
+    dataOrigin: "UPLOADED",
+  };
+  const rows = [privateBoard, privateStudy, privateStudyViaBoard];
+  const staff = datasourceReadWhere({ me: "T", staffClassIds: ["c1"], memberClassIds: ["c1"] });
+  same(rows.filter((r) => matches(r, staff)).map((r) => r.id), ["pb", "ps", "psb"]);
+  const otherTeacher = datasourceReadWhere({ me: "T2", staffClassIds: ["c2"], memberClassIds: ["c2"] });
+  same(rows.filter((r) => matches(r, otherTeacher)).map((r) => r.id), []);
+  const classmate = datasourceReadWhere({ me: "S2", memberClassIds: ["c1"] });
+  same(rows.filter((r) => matches(r, classmate)).map((r) => r.id), []);
+});

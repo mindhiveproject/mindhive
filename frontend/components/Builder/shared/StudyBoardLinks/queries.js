@@ -24,7 +24,7 @@ const PERSON = gql`
 `;
 
 // A class with its staff (who keep study access whatever the boards) and
-// its settings (studentsManageCollaborators, read by canManagePeople).
+// its settings (student permissions, read by canManagePeople).
 const STAFF = gql`
   fragment StudyBoardLinksStaff on Class {
     id
