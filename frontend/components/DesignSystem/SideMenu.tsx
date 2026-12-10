@@ -31,8 +31,15 @@ const IconButton = RawIconButton as unknown as React.FC<{
 /** The collapsed rail's width, matching the dashboard menu bar's. */
 export const SIDE_MENU_RAIL_WIDTH = 72;
 
-const SideMenuContext = createContext<{ collapsed: boolean }>({
+/** Which edge of the screen a {@link SideMenu} sits against. */
+export type SideMenuSide = "left" | "right";
+
+const SideMenuContext = createContext<{
+  collapsed: boolean;
+  side: SideMenuSide;
+}>({
   collapsed: false,
+  side: "left",
 });
 
 /**
@@ -76,6 +83,24 @@ const StyledSideMenu = styled(motion.nav)`
   }
   &.DesignSystem-SideMenu--collapsed .DesignSystem-SideMenu-Header {
     padding: 16px 0 0;
+  }
+
+  /* Against the right edge: the toggle sits on the outer (right) end of the
+     header, and its "close" arrow points right, the way the menu folds. */
+  &.DesignSystem-SideMenu--right .DesignSystem-SideMenu-Header {
+    flex-direction: row-reverse;
+  }
+  &.DesignSystem-SideMenu--right
+    .DesignSystem-SideMenu-Header
+    .DesignSystem-IconButton-Icon
+    svg {
+    transform: scaleX(-1);
+  }
+
+  /* A custom header (e.g. tabs) beside the toggle, in place of the title. */
+  .DesignSystem-SideMenu-HeaderContent {
+    flex: 1 1 auto;
+    min-width: 0;
   }
 
   .DesignSystem-SideMenu-Title {
@@ -232,10 +257,22 @@ const StyledItem = styled.button`
 export interface SideMenuProps {
   /** Heading shown beside the toggle while the menu is open. */
   title: React.ReactNode;
+  /**
+   * Shown beside the toggle while the menu is open, in place of the title —
+   * for a panel whose header is its own navigation (tabs). The title still
+   * names the `<nav>` when `ariaLabel` is not given.
+   */
+  header?: React.ReactNode;
   /** Accessible name of the `<nav>`. @default the title, when it is a string */
   ariaLabel?: string;
   /** Shows the icon rail instead of the full menu. */
   collapsed: boolean;
+  /**
+   * The screen edge the menu is against: puts the toggle on that (outer) end
+   * of the header, points its arrow that way, and opens the rail's tooltips
+   * toward the inside. @default "left"
+   */
+  side?: SideMenuSide;
   /** Called by the menu button in the header. */
   onToggle: () => void;
   /** Accessible name of the toggle while the rail shows. @default "Open menu" */
@@ -267,8 +304,10 @@ export interface SideMenuProps {
  */
 export default function SideMenu({
   title,
+  header,
   ariaLabel,
   collapsed,
+  side = "left",
   onToggle,
   openLabel = "Open menu",
   closeLabel = "Close menu",
@@ -280,11 +319,12 @@ export default function SideMenu({
   const toggleLabel = collapsed ? openLabel : closeLabel;
 
   return (
-    <SideMenuContext.Provider value={{ collapsed }}>
+    <SideMenuContext.Provider value={{ collapsed, side }}>
       <StyledSideMenu
         className={clsx(
           "DesignSystem-SideMenu",
           collapsed && "DesignSystem-SideMenu--collapsed",
+          side === "right" && "DesignSystem-SideMenu--right",
           className
         )}
         style={style}
@@ -308,7 +348,9 @@ export default function SideMenu({
               title={toggleLabel}
               aria-expanded={!collapsed}
             />
-            {collapsed ? null : (
+            {collapsed ? null : header != null ? (
+              <div className="DesignSystem-SideMenu-HeaderContent">{header}</div>
+            ) : (
               <h2 className="DesignSystem-SideMenu-Title">{title}</h2>
             )}
           </header>
@@ -381,12 +423,16 @@ export const SideMenuItem = forwardRef<HTMLButtonElement, SideMenuItemProps>(
     { icon, label, description, selected = false, className, type, ...rest },
     ref
   ) {
-    const collapsed = useSideMenuCollapsed();
+    const { collapsed, side } = useContext(SideMenuContext);
     return (
       <li>
         {/* Always wrapped, the tooltip only switched on for the rail, so the
             button is not remounted (and does not lose focus) on a toggle. */}
-        <Tooltip content={label} side="right" disabled={!collapsed}>
+        <Tooltip
+          content={label}
+          side={side === "right" ? "left" : "right"}
+          disabled={!collapsed}
+        >
           <StyledItem
             ref={ref}
             type={type ?? "button"}

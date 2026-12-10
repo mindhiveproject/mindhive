@@ -12,6 +12,11 @@ import RuleStartPreventedModal from "./Flow/RuleStartPreventedModal";
 import VersionChoiceModal from "./VersionChoiceModal";
 import StudyFlowCanvas, { newId } from "./Flow/StudyFlowCanvas";
 import { CanvasActionsProvider } from "./Flow/CanvasActions";
+import {
+  overlayAwareFitView,
+  getVisibleCanvasRect,
+  useOverlayAwareViewport,
+} from "./Flow/canvasInsets";
 import useStudyGraph, { SEED_ORIGIN } from "./Flow/useStudyGraph";
 import usePresence, { presenceByNode } from "./Flow/presence";
 import { CollaborationStatus, ReopenedNotice } from "./Flow/Collaborators";
@@ -335,6 +340,7 @@ function FlowEditor({
   const settingsChangedRef = useRef(false);
 
   const reactFlowRef = useRef(null);
+  useOverlayAwareViewport(reactFlowRef);
   // Set by Builder through renderCanvas: the side panel openers
   const panelOpenersRef = useRef({});
 
@@ -343,18 +349,17 @@ function FlowEditor({
     [store]
   );
 
-  // A point in the middle of the part of the canvas the side panel does not
-  // cover, a little off so blocks added one after another do not stack.
+  // A point in the middle of the part of the canvas no panel covers, a little off so blocks added one after another do not stack.
   const visibleCenter = () => {
     const instance = reactFlowRef.current;
     const element = document.getElementById("canvas");
     if (!instance || !element) return { x: 0, y: 0 };
     const rect = element.getBoundingClientRect();
-    const sidepanelWidth = document.getElementById("sidepanel")?.offsetWidth || 0;
+    const visible = getVisibleCanvasRect(element);
     const jitter = () => Math.round((Math.random() - 0.5) * 120);
     const point = instance.screenToFlowPosition({
-      x: rect.left + Math.max(rect.width - sidepanelWidth, 0) / 2 + jitter(),
-      y: rect.top + rect.height / 2 + jitter(),
+      x: rect.left + visible.x + visible.width / 2 + jitter(),
+      y: rect.top + visible.y + visible.height / 2 + jitter(),
     });
     return { x: point.x - BLOCK_WIDTH / 2, y: point.y - BLOCK_HEIGHT / 2 };
   };
@@ -373,13 +378,13 @@ function FlowEditor({
       ) {
         return;
       }
-      const element = document.getElementById("canvas");
-      if (!element?.clientWidth) return;
-      const sidepanelWidth = document.getElementById("sidepanel")?.offsetWidth || 0;
-      const visibleWidth = Math.max(element.clientWidth - sidepanelWidth, 0);
+      // Centre the lone starting point in the part of the canvas the
+      // floating panels leave visible.
+      const visible = getVisibleCanvasRect();
+      if (!visible) return;
       instance.setViewport({
-        x: Math.max((visibleWidth - BLOCK_WIDTH) / 2, 0),
-        y: Math.max((element.clientHeight - BLOCK_HEIGHT) / 2, 0),
+        x: visible.x + Math.max((visible.width - BLOCK_WIDTH) / 2, 0),
+        y: visible.y + Math.max((visible.height - BLOCK_HEIGHT) / 2, 0),
         zoom: 1,
       });
     },
@@ -649,7 +654,7 @@ function FlowEditor({
     }
     store.replaceGraph({ ...graph, viewport: store.graphRef.current.viewport });
     requestAnimationFrame(() =>
-      reactFlowRef.current?.fitView({ padding: 0.2, duration: 300 })
+      reactFlowRef.current?.fitView(overlayAwareFitView({ duration: 300 }))
     );
     return getDiagramState();
   };
@@ -874,7 +879,7 @@ function FlowEditor({
     const positions = layoutGraph(store.graphRef.current, { sizes });
     store.moveNodes(positions, { undoable: true });
     requestAnimationFrame(() =>
-      reactFlowRef.current?.fitView({ padding: 0.2, duration: 400 })
+      reactFlowRef.current?.fitView(overlayAwareFitView({ duration: 400 }))
     );
   };
 

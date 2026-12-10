@@ -36,32 +36,15 @@ import ProjectsTemplatePanel from "./Projects/ProjectsTemplatePanel";
 import MessageCard from "../../../DesignSystem/MessageCard";
 import ClassMentors from "./Mentors";
 import SettingsSectionNav from "./SettingsSectionNav";
+import StudentPermissionsGrid, {
+  COLLABORATORS_GRID,
+  SHARING_GRID,
+} from "./StudentPermissionsGrid";
 import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
 
 function getNotifyTeachersOfStudentPasswordReset(settings) {
   if (!settings || typeof settings !== "object") return true;
   return settings.notifyTeachersOfStudentPasswordReset !== false;
-}
-
-// Students may share their tasks, surveys and blocks with people in the class
-// only once a teacher turns it on; unset means off (keystone/lib/taskShare.js
-// reads the same key).
-function getStudentTaskSharing(settings) {
-  return settings?.allowStudentTaskSharing === true;
-}
-
-// Students may add and remove collaborators on their own project boards and
-// studies only once a teacher turns it on; unset means off
-// (frontend/lib/studyBoardLinks.js reads the same key).
-function getStudentsManageCollaborators(settings) {
-  return settings?.studentsManageCollaborators === true;
-}
-
-// Students may share their data journals with their team (make them not
-// private) only once a teacher turns it on; unset means off
-// (keystone/lib/journalAccess.js reads the same key).
-function getStudentJournalSharing(settings) {
-  return settings?.allowStudentJournalSharing === true;
 }
 
 function getPhysiologicalDataEnabled(settings) {
@@ -104,14 +87,6 @@ export default function Settings({ myclass, user }) {
   );
   const [notifyTeachersOfStudentPasswordReset, setNotifyTeachersOfStudentPasswordReset] =
     useState(() => getNotifyTeachersOfStudentPasswordReset(myclass?.settings));
-  const [studentTaskSharing, setStudentTaskSharing] = useState(() =>
-    getStudentTaskSharing(myclass?.settings)
-  );
-  const [studentJournalSharing, setStudentJournalSharing] = useState(() =>
-    getStudentJournalSharing(myclass?.settings)
-  );
-  const [studentsManageCollaborators, setStudentsManageCollaborators] =
-    useState(() => getStudentsManageCollaborators(myclass?.settings));
   const [physiologicalDataEnabled, setPhysiologicalDataEnabled] = useState(() =>
     getPhysiologicalDataEnabled(myclass?.settings)
   );
@@ -126,20 +101,6 @@ export default function Settings({ myclass, user }) {
       getNotifyTeachersOfStudentPasswordReset(myclass?.settings)
     );
   }, [myclass?.settings?.notifyTeachersOfStudentPasswordReset]);
-
-  useEffect(() => {
-    setStudentTaskSharing(getStudentTaskSharing(myclass?.settings));
-  }, [myclass?.settings?.allowStudentTaskSharing]);
-
-  useEffect(() => {
-    setStudentJournalSharing(getStudentJournalSharing(myclass?.settings));
-  }, [myclass?.settings?.allowStudentJournalSharing]);
-
-  useEffect(() => {
-    setStudentsManageCollaborators(
-      getStudentsManageCollaborators(myclass?.settings)
-    );
-  }, [myclass?.settings?.studentsManageCollaborators]);
 
   useEffect(() => {
     setPhysiologicalDataEnabled(
@@ -258,81 +219,6 @@ export default function Settings({ myclass, user }) {
         err?.message ||
           t("passwordResetEmailUpdateError", {}, {
             default: "Failed to update password reset email setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentsManageCollaborators = (enabled) => {
-    const previousValue = studentsManageCollaborators;
-    setStudentsManageCollaborators(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          studentsManageCollaborators: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentsManageCollaborators(previousValue);
-      alert(
-        err?.message ||
-          t("studentCollaborators.updateError", {}, {
-            default: "Failed to update the collaborators setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentTaskSharing = (enabled) => {
-    const previousValue = studentTaskSharing;
-    setStudentTaskSharing(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          allowStudentTaskSharing: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentTaskSharing(previousValue);
-      alert(
-        err?.message ||
-          t("taskSharing.updateError", {}, {
-            default: "Failed to update the sharing setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentJournalSharing = (enabled) => {
-    const previousValue = studentJournalSharing;
-    setStudentJournalSharing(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          allowStudentJournalSharing: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentJournalSharing(previousValue);
-      alert(
-        err?.message ||
-          t("journalSharing.updateError", {}, {
-            default: "Failed to update the journal sharing setting",
           })
       );
     });
@@ -636,17 +522,15 @@ export default function Settings({ myclass, user }) {
       label: t("taskVisibility.title", {}, { default: "Tasks & surveys" }),
     },
     {
-      id: "settings-task-sharing",
-      label: t("taskSharing.title", {}, { default: "Sharing between students" }),
-    },
-    {
-      id: "settings-journal-sharing",
-      label: t("journalSharing.title", {}, { default: "Sharing data journals" }),
+      id: "settings-student-sharing",
+      label: t("studentPermissions.sharing.title", {}, {
+        default: "Sharing",
+      }),
     },
     {
       id: "settings-student-collaborators",
-      label: t("studentCollaborators.title", {}, {
-        default: "Collaborators on student work",
+      label: t("studentPermissions.collaborators.title", {}, {
+        default: "Collaborators",
       }),
     },
     {
@@ -1028,133 +912,56 @@ export default function Settings({ myclass, user }) {
           <TaskVisibilitySettings myclass={myclass} />
         </div>
 
-        <section className="settingsSection" id="settings-task-sharing">
+        <section className="settingsSection" id="settings-student-sharing">
           <div className="settingsSectionHeader">
             <h3>
-              {t("taskSharing.title", {}, {
-                default: "Sharing between students",
+              {t("studentPermissions.sharing.title", {}, {
+                default: "Sharing",
               })}
             </h3>
             <p>
-              {t("taskSharing.description", {}, {
+              {t("studentPermissions.sharing.description", {}, {
                 default:
-                  "Students can share a copy of their tasks, surveys and blocks with classmates and with this class’s teachers and mentors. Each person gets their own copy, so nobody can change someone else’s work.",
+                  "Choose whether students may share their data journals and datasets with their project or study team, or must keep them private.",
               })}
             </p>
           </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentTaskSharing}
-                loading={updatingSettings}
-                onChange={updateStudentTaskSharing}
-                label={
-                  studentTaskSharing
-                    ? t("taskSharing.enabledLabel", {}, {
-                        default: "Students can share with the class",
-                      })
-                    : t("taskSharing.disabledLabel", {}, {
-                        default: "Students cannot share with the class",
-                      })
-                }
-                aria-label={t("taskSharing.title", {}, {
-                  default: "Sharing between students",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("taskSharing.hint", {}, {
-                  default:
-                    "Teachers and mentors can always share with the class. Turning this off does not remove copies students already added.",
-                })}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="settingsSection" id="settings-journal-sharing">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("journalSharing.title", {}, {
-                default: "Sharing data journals",
-              })}
-            </h3>
-            <p>
-              {t("journalSharing.description", {}, {
-                default:
-                  "Students’ data journals start private: only they and the teaching team can see them. Turn this on to let students share their journals with their project or study team.",
-              })}
-            </p>
-          </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentJournalSharing}
-                loading={updatingSettings}
-                onChange={updateStudentJournalSharing}
-                label={
-                  studentJournalSharing
-                    ? t("journalSharing.enabledLabel", {}, {
-                        default: "Students can share their journals",
-                      })
-                    : t("journalSharing.disabledLabel", {}, {
-                        default: "Students’ journals stay private",
-                      })
-                }
-                aria-label={t("journalSharing.title", {}, {
-                  default: "Sharing data journals",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("journalSharing.hint", {}, {
-                  default:
-                    "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
-                })}
-              </p>
-            </div>
-          </div>
+          <StudentPermissionsGrid
+            grid={SHARING_GRID}
+            hint={t("studentPermissions.sharing.hint", {}, {
+              default:
+                "Teachers and mentors can always share. Turning sharing off does not make journals or datasets already shared private again.",
+            })}
+            myclass={myclass}
+            updateClassSettings={updateClassSettings}
+            updating={updatingSettings}
+          />
         </section>
 
         <section className="settingsSection" id="settings-student-collaborators">
           <div className="settingsSectionHeader">
             <h3>
-              {t("studentCollaborators.title", {}, {
-                default: "Collaborators on student work",
+              {t("studentPermissions.collaborators.title", {}, {
+                default: "Collaborators",
               })}
             </h3>
             <p>
-              {t("studentCollaborators.description", {}, {
+              {t("studentPermissions.collaborators.description", {}, {
                 default:
-                  "Students can add and remove collaborators on their own project boards and studies.",
+                  "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
               })}
             </p>
           </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentsManageCollaborators}
-                loading={updatingSettings}
-                onChange={updateStudentsManageCollaborators}
-                label={
-                  studentsManageCollaborators
-                    ? t("studentCollaborators.enabledLabel", {}, {
-                        default: "Students can manage collaborators",
-                      })
-                    : t("studentCollaborators.disabledLabel", {}, {
-                        default: "Only teachers and mentors manage collaborators",
-                      })
-                }
-                aria-label={t("studentCollaborators.title", {}, {
-                  default: "Collaborators on student work",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("studentCollaborators.hint", {}, {
-                  default:
-                    "Teachers and mentors can always manage collaborators. Turning this off does not remove collaborators already added.",
-                })}
-              </p>
-            </div>
-          </div>
+          <StudentPermissionsGrid
+            grid={COLLABORATORS_GRID}
+            hint={t("studentPermissions.collaborators.hint", {}, {
+              default:
+                "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
+            })}
+            myclass={myclass}
+            updateClassSettings={updateClassSettings}
+            updating={updatingSettings}
+          />
         </section>
 
         <div id="settings-studies">

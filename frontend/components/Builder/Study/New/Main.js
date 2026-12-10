@@ -12,6 +12,7 @@ import { MY_STUDIES } from "../../../Queries/Study";
 
 import LinkClass from "../Navigation/Connect/LinkClass";
 import Collaborators from "../../../Global/Collaborators";
+import useCanPickCollaboratorsOnNew from "../../../../lib/useCanPickCollaboratorsOnNew";
 
 export default function NewStudy({ query, user }) {
   const { t } = useTranslation("builder");
@@ -52,6 +53,18 @@ export default function NewStudy({ query, user }) {
 
   const selectedClass = inputs?.classes?.[0] || null;
 
+  // Students pick collaborators only when the study's classes let them
+  // (lib/classStudentPermissions.js; enforced by the server too).
+  // A study's classes include the ones its author is a student in.
+  const { allowed: canPickCollaborators } = useCanPickCollaboratorsOnNew({
+    kind: "study",
+    classIds: [
+      ...(inputs?.classes || []).map((cl) => cl?.id),
+      ...(user?.studentIn || []).map((cl) => cl?.id),
+    ],
+    user,
+  });
+
   const router = useRouter();
 
   const [createStudy, { loading: studyLoading }] = useMutation(CREATE_STUDY, {
@@ -67,7 +80,9 @@ export default function NewStudy({ query, user }) {
       );
     }
     const collaboratorsIncludingAuthor = [
-      ...(inputs?.collaborators || []).filter((c) => c?.id !== ownerId),
+      ...(canPickCollaborators ? inputs?.collaborators || [] : []).filter(
+        (c) => c?.id !== ownerId
+      ),
       ...(ownerId ? [{ id: ownerId }] : []),
     ];
     const study = await createStudy({
@@ -147,21 +162,23 @@ export default function NewStudy({ query, user }) {
               <LinkClass study={inputs} handleChange={handleChange} />
             </div>
 
-            <div className="formSection">
-              <div className="title">
-                {t("newProject.addCollaborators", {}, {
-                  default: "Add collaborators",
-                })}
+            {canPickCollaborators && (
+              <div className="formSection">
+                <div className="title">
+                  {t("newProject.addCollaborators", {}, {
+                    default: "Add collaborators",
+                  })}
+                </div>
+                <Collaborators
+                  userClasses={userClasses}
+                  collaborators={collaboratorIdsForUi}
+                  handleChange={handleCollaboratorsChange}
+                  selectedClass={selectedClass}
+                  isStudent={isStudent}
+                  excludeUserId={ownerId}
+                />
               </div>
-              <Collaborators
-                userClasses={userClasses}
-                collaborators={collaboratorIdsForUi}
-                handleChange={handleCollaboratorsChange}
-                selectedClass={selectedClass}
-                isStudent={isStudent}
-                excludeUserId={ownerId}
-              />
-            </div>
+            )}
           </div>
 
           <div className="createAction createActionSplit">

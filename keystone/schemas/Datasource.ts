@@ -1,4 +1,4 @@
-import { list } from "@keystone-6/core";
+import { list, graphql } from "@keystone-6/core";
 import {
   json,
   text,
@@ -6,8 +6,10 @@ import {
   relationship,
   checkbox,
   select,
+  virtual,
 } from "@keystone-6/core/fields";
 import {
+  canManageDatasource,
   countWritableVizParts,
   datasourceQueryFilter,
   isAdmin,
@@ -16,13 +18,14 @@ import {
 } from "../access";
 import { fileTokensRefused } from "../mutations/dataFileAccess";
 import { journalContexts, teamProfiles } from "../lib/datasourceTeam";
+import { mayShareDataset } from "../lib/studentDatasetSharing";
 const { canSeeSimulatedDatasets } = require("../lib/datasourceAccess");
 const { newFileTokens } = require("../lib/datasourceFiles");
 
-// Fields only a dataset's author changes; collaborators edit its data.
+// Fields only a dataset's author (or its class staff, admins) changes;
+// collaborators edit its data.
 const authorOnlyUpdate = {
-  update: ({ session, item }: any) =>
-    !!session?.itemId && item.authorId === session.itemId,
+  update: ({ context, item }: any) => canManageDatasource(context, item),
 };
 
 function addConnectIds(
@@ -57,7 +60,8 @@ export const Datasource = list({
     item: {
       update: async ({ session, item, context }) => {
         if (!session?.itemId) return false;
-        if (item.authorId === session.itemId) return true;
+        // author, admins, and the staff of the dataset's class
+        if (await canManageDatasource(context, item)) return true;
         // Collaborators edit in place when the author allows it, shared
         // dataset or not; everyone else edits a copy of their own.
         const d = await context.query.Datasource.findOne({
@@ -69,10 +73,7 @@ export const Datasource = list({
           (c: { id: string }) => c.id === session.itemId
         );
       },
-      delete: ({ session, item }) =>
-        !!session?.itemId &&
-        item.authorId != null &&
-        item.authorId === session.itemId,
+      delete: ({ context, item }) => canManageDatasource(context, item),
     },
   },
   hooks: {
@@ -168,6 +169,52 @@ export const Datasource = list({
           }
         }
       }
+      // A class can keep its students' datasets private
+      // (Class.settings.allowStudentDatasetSharing;
+      // lib/studentDatasetSharing.ts): they may not then share one with the
+      // team or add collaborators. Removing collaborators stays possible.
+      if (!admin) {
+        const me = context.session?.itemId ? String(context.session.itemId) : "";
+        const addedPeople = new Set<string>();
+        addConnectIds(addedPeople, inputData?.collaborators?.connect);
+        addConnectIds(addedPeople, inputData?.collaborators?.set);
+        const current =
+          operation === "update" && item?.id
+            ? await context.sudo().query.Datasource.findOne({
+                where: { id: String(item.id) },
+                query: "sharedWithTeam collaborators { id } journal { id }",
+              })
+            : null;
+        for (const c of current?.collaborators || []) addedPeople.delete(c.id);
+        addedPeople.delete(me);
+        const startsSharing =
+          resolvedData?.sharedWithTeam === true && !current?.sharedWithTeam;
+        if (addedPeople.size || startsSharing) {
+          const journalIds = new Set<string>();
+          addConnectIds(journalIds, inputData?.journal?.connect);
+          addConnectIds(journalIds, inputData?.journal?.set);
+          for (const j of current?.journal || []) journalIds.add(j.id);
+          const studyId =
+            inputData?.study?.connect?.id ?? (item as any)?.studyId ?? null;
+          const projectId =
+            inputData?.project?.connect?.id ?? (item as any)?.projectId ?? null;
+          const allowed = await mayShareDataset(
+            context,
+            {
+              studyIds: [studyId].filter(Boolean).map(String),
+              projectIds: [projectId].filter(Boolean).map(String),
+              journalIds: [...journalIds],
+            },
+            admin
+          );
+          if (!allowed) {
+            addValidationError(
+              "Your class keeps students' datasets private: they cannot be shared with the team or given collaborators."
+            );
+          }
+        }
+      }
+
       // A study dataset hands its participant rows to everyone who may read
       // it (lib/datasourceStudyRows.js), so only the study's researchers may
       // link a dataset to a study.
@@ -211,6 +258,27 @@ export const Datasource = list({
       // study or board team is added as collaborators.
       if (resolvedData.sharedWithTeam === false) {
         return resolvedData;
+      }
+      // So does a student's dataset when the class keeps them private
+      // (lib/studentDatasetSharing.ts).
+      {
+        const journalIds = new Set<string>();
+        addConnectIds(journalIds, inputData.journal?.connect);
+        const studyId = inputData.study?.connect?.id;
+        const projectId = inputData.project?.connect?.id;
+        const allowed = await mayShareDataset(
+          context,
+          {
+            studyIds: studyId ? [String(studyId)] : [],
+            projectIds: projectId ? [String(projectId)] : [],
+            journalIds: [...journalIds],
+          },
+          isAdmin({ session: context.session } as any)
+        );
+        if (!allowed) {
+          resolvedData.sharedWithTeam = false;
+          return resolvedData;
+        }
       }
       const sessionId = context.session?.itemId as string | undefined;
       const ids = new Set<string>();
@@ -296,6 +364,15 @@ export const Datasource = list({
       ref: "Profile.collaboratorInDatasource",
       many: true,
       access: authorOnlyUpdate,
+    }),
+    // Whether the viewer may edit this dataset in place, rename it, pick its
+    // collaborators and delete it (same rule as the access above).
+    canManage: virtual({
+      field: graphql.field({
+        type: graphql.Boolean,
+        resolve: (item: any, _args: any, context: any) =>
+          canManageDatasource(context, item),
+      }),
     }),
     collaboratorsCanEdit: checkbox({
       defaultValue: true,

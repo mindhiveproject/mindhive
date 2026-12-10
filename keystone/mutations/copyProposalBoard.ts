@@ -7,6 +7,7 @@ import {
 import { isAdmin } from "../access";
 
 const { isFirstBoardInClass } = require("../lib/mainProject");
+const { loadBoardLimitCheck } = require("../lib/boardPerTemplateLimit");
 const { shouldReuseAssignments } = require("../lib/classAssignmentCopies");
 const {
   shouldCopyResources,
@@ -157,6 +158,20 @@ async function copyProposalBoard(
         "Forbidden: only the class's teachers and mentors can create its templates."
       );
     }
+  }
+
+  // One board per class template per student unless the class allows more
+  // (lib/boardPerTemplateLimit.js). Only a student's working copy is linked
+  // to its template (clonedFrom), so only that copy counts. Checked before
+  // anything is written; the ProposalBoard create hook enforces it too.
+  if (classIdUsed && !classIdTemplate && id) {
+    const limitError = await loadBoardLimitCheck({
+      context,
+      classId: classIdUsed,
+      templateId: id,
+      isAdmin: isAdmin({ session: sesh }),
+    });
+    if (limitError) throw new Error(limitError);
   }
 
   // The students' first board in the class starts as their main project.

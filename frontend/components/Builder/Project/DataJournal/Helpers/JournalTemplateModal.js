@@ -33,6 +33,9 @@ import {
   StyledModalButton,
   StyledDataSourceList,
 } from "../styles/StyledDataSourceModal";
+import { useUser } from "../../../../Utils/Access/User";
+import useStudentPermission from "../../../../../lib/useStudentPermission";
+import { STUDENT_PERMISSION_KEYS } from "../../../../../lib/classStudentPermissions";
 
 // Whether a component of the template names a dataset the user cannot read
 // (a simulated dataset for a non-tester, or one since deleted). The query only
@@ -97,7 +100,17 @@ export default function JournalTemplateModal({
   const [copyingId, setCopyingId] = useState(null);
   // Same choice as the dataset copy prompt: copies are private unless the
   // user adds the study and board team as collaborators.
-  const [shareWithTeam, setShareWithTeam] = useState(false);
+  const [shareWithTeamChoice, setShareWithTeam] = useState(false);
+  // A class can keep its students' datasets private: the copies then cannot
+  // be given the team (lib/classStudentPermissions.js; enforced by the server).
+  const { user } = useUser();
+  const { allowed: canShareWithTeam } = useStudentPermission({
+    key: STUDENT_PERMISSION_KEYS.datasetSharing,
+    studyIds: [studyId],
+    projectIds: [projectId],
+    user,
+  });
+  const shareWithTeam = shareWithTeamChoice && canShareWithTeam;
   const client = useApolloClient();
 
   const { data, loading, error } = useQuery(VIZPART_TEMPLATES, {
@@ -393,7 +406,7 @@ export default function JournalTemplateModal({
               )}
             </p>
           )}
-          {!loading && !error && templates.length > 0 && (
+          {!loading && !error && templates.length > 0 && canShareWithTeam && (
             <label
               className="MH-Type-Label-Base"
               style={{

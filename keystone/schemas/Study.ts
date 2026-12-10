@@ -18,6 +18,7 @@ import {
   isAdmin,
 } from "../access";
 import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
+const { loadCollaboratorCheck } = require("../lib/studentCollaborators");
 
 const { isTrustedSession } = require("../lib/studyDataCollection");
 
@@ -122,6 +123,21 @@ export const Study = list({
           } else {
             return inputData.collaborators;
           }
+        },
+        // Students change a class study's team only when the class lets them
+        // (Class.settings.studentsManageStudyCollaborators, falling back to
+        // studentsManageCollaborators;
+        // lib/studentCollaborators.js).
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          const error = await loadCollaboratorCheck({
+            list: "Study",
+            operation,
+            inputData,
+            item,
+            context,
+            isAdmin: isAdmin({ session: context.session } as any),
+          });
+          if (error) addValidationError(error);
         },
       },
     }),
