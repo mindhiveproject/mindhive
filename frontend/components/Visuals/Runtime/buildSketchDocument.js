@@ -62,8 +62,9 @@ export const PROTOCOL = "yq-visual/1";
 
 /**
  * Runs before any user code. Sets up the things the sketch talks to — the
- * `yq` namespace holding the live `params`, `sources`, `declareParameters` and
- * `sendEvent` — plus the log/error relay and the channel back to the app.
+ * `yq` namespace holding the live `params`, `sources`, `declareParameters`,
+ * `sendEvent` and `write` — plus the log/error relay and the channel back to the
+ * app.
  *
  * The channel is a private `MessagePort`. The frame is sandboxed *without*
  * `allow-same-origin`, so its origin is opaque: it can only reach the parent
@@ -136,6 +137,10 @@ function preamble(nonce) {
     params: window.params,
     declareParameters: window.declareParameters,
     sendEvent: window.sendEvent,
+    // Sends a number, or an array of them, to an actuator on a connected board.
+    write: function (actuator, values) {
+      post({ type: "write", actuator: String(actuator), values: values });
+    },
   };
   Object.defineProperty(window.yq, "sources", {
     enumerable: true,
