@@ -17,6 +17,7 @@ export default function Collaborators({
   selectedClass,
   isStudent,
   excludeUserId,
+  disabled = false,
 }) {
   const { t } = useTranslation("common");
 
@@ -68,6 +69,7 @@ export default function Collaborators({
       options={options}
       placeholder={placeholder}
       ariaLabel={placeholder}
+      disabled={disabled}
       onChange={(nextIds) => {
         handleChange({
           target: {

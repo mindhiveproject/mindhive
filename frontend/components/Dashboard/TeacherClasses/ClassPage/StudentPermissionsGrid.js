@@ -58,6 +58,11 @@ export const COLLABORATORS_GRID = {
       label: "Data journals",
       cells: { collaborators: { key: KEYS.journalCollaborators } },
     },
+    {
+      id: "consents",
+      label: "Consent protocols",
+      cells: { collaborators: { key: KEYS.consentCollaborators } },
+    },
   ],
 };
 

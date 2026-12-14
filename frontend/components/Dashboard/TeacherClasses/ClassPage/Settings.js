@@ -862,6 +862,7 @@ export default function Settings({ myclass, user }) {
               <DesignSystemButton
                 variant="text"
                 type="button"
+                style={{ color: "var(--color-neutral-black, #171717)", background: "var(--color-neutral-white, #ffffff)" }}
                 onClick={() =>
                   window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
                 }
@@ -919,6 +920,7 @@ export default function Settings({ myclass, user }) {
               <DesignSystemButton
                 variant="text"
                 type="button"
+                style={{ color: "var(--color-neutral-black, #171717)", background: "var(--color-neutral-white, #ffffff)" }}
                 onClick={() =>
                   window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
                 }
@@ -1045,7 +1047,7 @@ export default function Settings({ myclass, user }) {
             <p>
               {t("studentPermissions.collaborators.description", {}, {
                 default:
-                  "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
+                  "Choose whether students may add and remove the collaborators on the boards, studies, data journals and consent protocols they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
               })}
             </p>
           </div>

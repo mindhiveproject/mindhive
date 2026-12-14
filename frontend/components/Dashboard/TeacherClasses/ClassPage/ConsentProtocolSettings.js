@@ -6,9 +6,11 @@ import useTranslation from "next-translate/useTranslation";
 import { EDIT_CLASS } from "../../../Mutations/Classes";
 import { GET_CLASS } from "../../../Queries/Classes";
 import Radio from "../../../DesignSystem/Radio";
+import ToggleSwitch from "../../../DesignSystem/ToggleSwitch";
 import {
   CONSENT_LEVELS,
   classConsentLevel,
+  levelRules,
 } from "../../Consent/consentProtocolLevel";
 
 const StyledLevels = styled.div`
@@ -35,36 +37,54 @@ const StyledLevels = styled.div`
   }
 `;
 
+const StyledOwn = styled.div`
+  display: grid;
+  gap: 4px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid #ece9e6;
+
+  .optionHint {
+    color: var(--MH-Theme-Neutrals-Dark, #5d5763);
+    font-size: 14px;
+  }
+`;
+
+const ownSetting = (myclass) =>
+  myclass?.settings?.studentsWriteOwnConsent === true;
+
 // Class Settings: what students may copy and attach as consent protocols
-// (Class.settings.consentProtocolLevel, read by the study builder and
-// enforced by the server when a study is saved).
+// (Class.settings.consentProtocolLevel), and whether they may also write one
+// of their own (Class.settings.studentsWriteOwnConsent, editable levels
+// only). Read by the study builder and the consent protocols area, enforced
+// by the server.
 export default function ConsentProtocolSettings({ myclass }) {
   const { t } = useTranslation("classes");
   const [level, setLevel] = useState(() => classConsentLevel(myclass));
+  const [own, setOwn] = useState(() => ownSetting(myclass));
 
   useEffect(() => {
     setLevel(classConsentLevel(myclass));
-  }, [myclass?.settings?.consentProtocolLevel]);
+    setOwn(ownSetting(myclass));
+  }, [
+    myclass?.settings?.consentProtocolLevel,
+    myclass?.settings?.studentsWriteOwnConsent,
+  ]);
 
   const [updateClass, { loading }] = useMutation(EDIT_CLASS, {
     variables: { id: myclass?.id },
     refetchQueries: [{ query: GET_CLASS, variables: { code: myclass?.code } }],
   });
 
-  const choose = (value) => {
-    if (loading || value === level) return;
-    const previous = level;
-    setLevel(value);
+  const save = (changes, undo) => {
     const existingSettings =
       myclass?.settings && typeof myclass.settings === "object"
         ? myclass.settings
         : {};
     updateClass({
-      variables: {
-        settings: { ...existingSettings, consentProtocolLevel: value },
-      },
+      variables: { settings: { ...existingSettings, ...changes } },
     }).catch((err) => {
-      setLevel(previous);
+      undo();
       alert(
         err?.message ||
           t("consentProtocols.updateError", {}, {
@@ -73,6 +93,23 @@ export default function ConsentProtocolSettings({ myclass }) {
       );
     });
   };
+
+  const choose = (value) => {
+    if (loading || value === level) return;
+    const previous = level;
+    setLevel(value);
+    save({ consentProtocolLevel: value }, () => setLevel(previous));
+  };
+
+  const toggleOwn = (checked) => {
+    if (loading) return;
+    const previous = own;
+    setOwn(checked);
+    save({ studentsWriteOwnConsent: checked }, () => setOwn(previous));
+  };
+
+  // students' own protocols go through review: editable levels only
+  const ownAvailable = levelRules(level).allowsEdits;
 
   return (
     <section className="settingsSection" id="settings-consent-protocols">
@@ -126,6 +163,28 @@ export default function ConsentProtocolSettings({ myclass }) {
               );
             })}
           </StyledLevels>
+          <StyledOwn>
+            <ToggleSwitch
+              checked={ownAvailable && own}
+              disabled={!ownAvailable}
+              loading={loading}
+              onChange={toggleOwn}
+              label={t("consentProtocols.own.label", {}, {
+                default: "Students may also write their own protocol",
+              })}
+            />
+            <span className="optionHint">
+              {ownAvailable
+                ? t("consentProtocols.own.description", {}, {
+                    default:
+                      "Each student can write one protocol from scratch for this class. Like an edited copy, it needs teacher approval before it can be attached to a study.",
+                  })
+                : t("consentProtocols.own.unavailable", {}, {
+                    default:
+                      "Available when students may edit their copies, since a protocol a student writes needs your review.",
+                  })}
+            </span>
+          </StyledOwn>
           <p className="classDescriptionSettingsHint">
             {t("consentProtocols.hint", {}, {
               default:

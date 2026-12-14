@@ -32,6 +32,7 @@ const {
 const KIND_KEYS = {
   board: PERMISSION_KEYS.boardCollaborators,
   study: PERMISSION_KEYS.studyCollaborators,
+  consent: PERMISSION_KEYS.consentCollaborators,
 };
 
 /** Does the class let its students manage collaborators on this kind? */
@@ -125,6 +126,8 @@ async function loadCollaboratorCheck({
       query:
         list === "ProposalBoard"
           ? "author { id } creator { id } collaborators { id } usedInClass { id }"
+          : list === "Consent"
+          ? "author { id } collaborators { id } class { id }"
           : "author { id studentIn { id } } collaborators { id studentIn { id } } classes { id }",
     });
   }
@@ -139,7 +142,14 @@ async function loadCollaboratorCheck({
   const classIds = new Set();
   let onObject = operation === "create";
   let preApproved = [];
-  if (list === "ProposalBoard") {
+  if (list === "Consent") {
+    // a protocol's class decides (its teaching team reviews it)
+    const klass = inputData?.class?.connect?.id ?? current?.class?.id ?? null;
+    if (klass) classIds.add(String(klass));
+    if (current) {
+      onObject = [idOf(current.author), ...idsOf(current.collaborators)].includes(me);
+    }
+  } else if (list === "ProposalBoard") {
     const used =
       inputData?.usedInClass?.connect?.id ?? current?.usedInClass?.id ?? null;
     if (used) classIds.add(String(used));
@@ -200,7 +210,7 @@ async function loadCollaboratorCheck({
     : [];
 
   const allowed = mayChangeCollaborators({
-    kind: list === "ProposalBoard" ? "board" : "study",
+    kind: list === "ProposalBoard" ? "board" : list === "Consent" ? "consent" : "study",
     me,
     isAdmin,
     classes,
