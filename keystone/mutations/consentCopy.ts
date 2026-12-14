@@ -62,6 +62,8 @@ export async function copyConsentForClass(
       description: source.description || "",
       organization: source.organization || "",
       info: source.info,
+      // a copy is never public, whatever its source
+      public: false,
       settings: copySettings({ source, locked, fromPublic: check.fromPublic, now, sections }),
       class: { connect: { id: classId } },
       copiedFrom: { connect: { id: consentId } },

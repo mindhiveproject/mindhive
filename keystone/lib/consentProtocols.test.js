@@ -4,6 +4,8 @@ const {
   classConsentLevel,
   studyConsentRules,
   checkCopyRequest,
+  checkOwnProtocol,
+  classConsentRules,
   copySettings,
   checkStudentAttach,
   copyStateOf,
@@ -110,13 +112,29 @@ test("checkStudentAttach", () => {
     checkStudentAttach({ consent: publicCopy, classes: [klass("a", "team-public-locked")], userId: "student" }).ok,
     true
   );
-  // a protocol the student wrote needs an editable level
+  // a protocol the student wrote: only where every class allows it
   const ownWork = { ...approvedCopy, copiedFrom: null, settings: { review: { status: "approved" } } };
   assert.equal(checkStudentAttach({ consent: ownWork, classes, userId: "student" }).ok, false);
   assert.equal(
-    checkStudentAttach({ consent: ownWork, classes: [klass("a", "team-editable")], userId: "student" }).ok,
-    true
+    checkStudentAttach({ consent: ownWork, classes: [klass("a", "team-public-editable")], userId: "student" }).ok,
+    false
   );
+  const ownClass = (id) =>
+    klass(id, null, {
+      settings: { consentProtocolLevel: "team-editable", studentsWriteOwnConsent: true },
+    });
+  assert.equal(checkStudentAttach({ consent: ownWork, classes: [ownClass("a")], userId: "student" }).ok, true);
+  assert.equal(
+    checkStudentAttach({
+      consent: ownWork,
+      classes: [ownClass("a"), klass("b", "team-editable")],
+      userId: "student",
+    }).ok,
+    false
+  );
+  // a copy whose original was deleted is still a copy
+  const orphanCopy = { ...approvedCopy, copiedFrom: null };
+  assert.equal(checkStudentAttach({ consent: orphanCopy, classes, userId: "student" }).ok, true);
 });
 
 test("copyStateOf", () => {
@@ -143,4 +161,31 @@ test("helpers", () => {
   assert.deepEqual(relationInputIds({ connect: [p("a")], set: p("b") }), ["a", "b"]);
   assert.deepEqual(relationInputIds(null), []);
   assert.equal(sameJson('{"a":1}', { a: 1 }), true);
+});
+
+test("own protocols: editable levels with the class setting, one per class", () => {
+  const withOwn = (level) =>
+    klass("a", null, { settings: { consentProtocolLevel: level, studentsWriteOwnConsent: true } });
+  assert.equal(classConsentRules(withOwn("team-editable")).allowsOwn, true);
+  assert.equal(classConsentRules(withOwn("team-public-editable")).allowsOwn, true);
+  // no review at the locked levels, so no own protocols either
+  assert.equal(classConsentRules(withOwn("team-locked")).allowsOwn, false);
+  assert.equal(classConsentRules(klass("a", "team-editable")).allowsOwn, false);
+  assert.equal(
+    classConsentRules({
+      settings: JSON.stringify({ consentProtocolLevel: "team-editable", studentsWriteOwnConsent: true }),
+    }).allowsOwn,
+    true
+  );
+
+  const rules = studyConsentRules([withOwn("team-editable"), klass("b", "team-editable")]);
+  assert.equal(rules.allowsOwn, false);
+  assert.deepEqual(rules.limitedBy.map((c) => c.id), ["b"]);
+
+  const ok = (args) => checkOwnProtocol({ klass: withOwn("team-editable"), userId: "student", existingOwn: 0, ...args }).ok;
+  assert.equal(ok({}), true);
+  assert.equal(ok({ existingOwn: 1 }), false);
+  assert.equal(ok({ userId: "outsider" }), false);
+  assert.equal(ok({ klass: klass("a", "team-editable") }), false);
+  assert.equal(ok({ klass: null }), false);
 });

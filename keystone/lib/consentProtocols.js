@@ -14,8 +14,10 @@
 //   edits only if every class allows them.
 // - Students never attach an original: they copy it, and attach their own
 //   copy once it is approved for one of the study's classes. A locked copy
-//   is approved when it is made. A protocol a student wrote themselves
-//   counts as an edited copy.
+//   is approved when it is made.
+// - At the editable levels a class may also let students write a protocol
+//   of their own (Class.settings.studentsWriteOwnConsent): one per student
+//   and class, linked to it for good, reviewed like an edited copy.
 // - "Shared by the teaching team" = written by the class creator or a
 //   teaching-team member and linked to the class.
 
@@ -53,25 +55,39 @@ function levelRules(level) {
   };
 }
 
+// The level's rules plus `allowsOwn`: students may write one protocol of
+// their own. Only at the editable levels, since it needs teacher review.
+function classConsentRules(klass) {
+  const rules = levelRules(classConsentLevel(klass));
+  const settings = decodeJson(klass?.settings) || {};
+  return {
+    ...rules,
+    allowsOwn: rules.allowsEdits && settings.studentsWriteOwnConsent === true,
+  };
+}
+
+const RULE_KEYS = ["enabled", "allowsPublic", "allowsEdits", "allowsOwn"];
+
 // The rules a study follows, from its classes. `limitedBy` names the classes
 // that make a rule stricter than another class on the study would.
 function studyConsentRules(classes) {
   const list = (classes || []).filter((klass) => idOf(klass));
   if (list.length === 0) {
-    return { enabled: false, allowsPublic: false, allowsEdits: false, limitedBy: [] };
+    return {
+      enabled: false,
+      allowsPublic: false,
+      allowsEdits: false,
+      allowsOwn: false,
+      limitedBy: [],
+    };
   }
-  const perClass = list.map((klass) => ({
-    klass,
-    ...levelRules(classConsentLevel(klass)),
-  }));
-  const rules = {
-    enabled: perClass.every((c) => c.enabled),
-    allowsPublic: perClass.every((c) => c.allowsPublic),
-    allowsEdits: perClass.every((c) => c.allowsEdits),
-  };
+  const perClass = list.map((klass) => ({ klass, ...classConsentRules(klass) }));
+  const rules = Object.fromEntries(
+    RULE_KEYS.map((key) => [key, perClass.every((c) => c[key])])
+  );
   const limitedBy = [];
   if (list.length > 1) {
-    for (const key of ["enabled", "allowsPublic", "allowsEdits"]) {
+    for (const key of RULE_KEYS) {
       if (rules[key] || !perClass.some((c) => c[key])) continue;
       perClass
         .filter((c) => !c[key])
@@ -122,6 +138,28 @@ function checkCopyRequest({ source, klass, userId }) {
   if (isSharedWithClass(source, klass)) return { ok: true, fromPublic: false, rules };
   if (source.public && rules.allowsPublic) return { ok: true, fromPublic: true, rules };
   return { ok: false, reason: "This protocol isn't shared with your class." };
+}
+
+// Whether a student may write a protocol of their own linked to `klass`,
+// which `existingOwn` of theirs already are. Returns { ok, reason }.
+function checkOwnProtocol({ klass, userId, existingOwn }) {
+  if (!klass) return { ok: false, reason: "Link your protocol to your class." };
+  if (!idsOf(klass?.students).includes(String(userId))) {
+    return { ok: false, reason: "You can only link a protocol to a class you're in." };
+  }
+  if (!classConsentRules(klass).allowsOwn) {
+    return {
+      ok: false,
+      reason: "This class doesn't let students write their own protocol: copy one your teaching team shared.",
+    };
+  }
+  if (existingOwn > 0) {
+    return {
+      ok: false,
+      reason: "You already wrote a protocol for this class. Open it from your protocols to keep working on it.",
+    };
+  }
+  return { ok: true };
 }
 
 // Settings of a new copy. `sections` is the section snapshot an approved
@@ -180,8 +218,12 @@ function checkStudentAttach({ consent, classes, userId }) {
   if (isCopy && settings.copy?.fromPublic && !rules.allowsPublic) {
     return { ok: false, reason: `${title} comes from a public protocol, which this study's classes don't allow.` };
   }
-  if (!isCopy && !rules.allowsEdits) {
-    return { ok: false, reason: `${title} isn't a copy of a protocol your teaching team shared.` };
+  // a protocol the student wrote: only where every class allows it
+  if (!isCopy && !rules.allowsOwn) {
+    return {
+      ok: false,
+      reason: `${title} isn't a copy of a protocol your teaching team shared, and this study's classes don't allow protocols written by students.`,
+    };
   }
   return { ok: true };
 }
@@ -213,11 +255,13 @@ module.exports = {
   decodeJson,
   classConsentLevel,
   levelRules,
+  classConsentRules,
   studyConsentRules,
   teachingTeamIds,
   isStudentSession,
   isSharedWithClass,
   checkCopyRequest,
+  checkOwnProtocol,
   copySettings,
   checkStudentAttach,
   copyStateOf,

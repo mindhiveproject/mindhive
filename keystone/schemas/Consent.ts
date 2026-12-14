@@ -13,17 +13,51 @@ import {
 import slugify from "slugify";
 import uniqid from "uniqid";
 
-import { signedInWrites, authorOrCollaboratorFilter, authorFilter } from "../access";
+import {
+  signedInWrites,
+  authorOrCollaboratorFilter,
+  authorFilter,
+  isAdmin,
+} from "../access";
 import { isTrustedConsentWrite, trustedConsentContext } from "../lib/trustedConsentWrite";
 
+const { loadCollaboratorCheck } = require("../lib/studentCollaborators");
 const {
   decodeJson,
   copyStateOf,
   sameJson,
+  isStudentSession,
+  levelRules,
+  classConsentLevel,
+  checkOwnProtocol,
 } = require("../lib/consentProtocols");
 
 // Written only by the review and copy mutations (lib/trustedConsentWrite)
 const PROTECTED_SETTINGS = ["review", "copy"];
+
+// Whether the signed-in student may link a protocol they wrote themselves to
+// class `classId`: the class must allow it, and only one per class
+// (lib/consentProtocols checkOwnProtocol). Returns an error message or null.
+async function ownProtocolError(context: any, classId: string) {
+  const sessionId = String(context.session?.itemId || "");
+  const sudo = context.sudo();
+  const klass = await sudo.query.Class.findOne({
+    where: { id: classId },
+    query: `id settings students(where: { id: { equals: "${sessionId.replace(/"/g, "")}" } }) { id }`,
+  });
+  const mine = await sudo.query.Consent.findMany({
+    where: {
+      author: { id: { equals: sessionId } },
+      class: { id: { equals: classId } },
+      copiedFrom: null,
+    },
+    query: "id settings",
+  });
+  // a copy whose original was deleted is still a copy
+  const existingOwn = mine.filter((c: any) => !decodeJson(c.settings)?.copy).length;
+  const check = checkOwnProtocol({ klass, userId: sessionId, existingOwn });
+  return check.ok ? null : check.reason;
+}
 
 // Write `value` back in the form the field arrived in (a string on SQLite)
 function encodeLike(original: unknown, value: unknown) {
@@ -58,7 +92,23 @@ export const Consent = list({
       },
     }),
     title: text({ validation: { isRequired: true } }),
-    public: checkbox(),
+    // Public protocols are listed for every teacher and feed the class
+    // levels team-public-*: only admins mark a protocol public. Reading the
+    // flag stays open. Server copies (consentCopy.ts) are never public.
+    public: checkbox({
+      hooks: {
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          if (isTrustedConsentWrite(context)) return;
+          if (operation !== "create" && operation !== "update") return;
+          const next = inputData?.public;
+          if (next === undefined || next === null) return;
+          const current = operation === "update" ? !!(item as any)?.public : false;
+          if (!!next === current) return;
+          if (isAdmin({ session: context.session } as any)) return;
+          addValidationError("Only admins can make a protocol public or private.");
+        },
+      },
+    }),
     description: text(),
     organization: text(),
     info: json(),
@@ -90,6 +140,21 @@ export const Consent = list({
           } else {
             return inputData.collaborators;
           }
+        },
+        // Students change a class protocol's collaborators only when its
+        // class lets them (Class.settings.studentsManageConsentCollaborators;
+        // lib/studentCollaborators.js). Copies made by the server pass.
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          if (isTrustedConsentWrite(context)) return;
+          const error = await loadCollaboratorCheck({
+            list: "Consent",
+            operation,
+            inputData,
+            item,
+            context,
+            isAdmin: isAdmin({ session: context.session } as any),
+          });
+          if (error) addValidationError(error);
         },
       },
     }),
@@ -177,9 +242,58 @@ export const Consent = list({
     },
     // A protocol approved by its class teaching team is locked: only that
     // team may change it (reviewConsent reopens it for more work).
-    async validateInput({ operation, item, context, addValidationError }) {
-      if (operation !== "update") return;
+    async validateInput({ operation, item, resolvedData, context, addValidationError }) {
       if (isTrustedConsentWrite(context)) return;
+      const isStudent = isStudentSession(context.session);
+      const classInput: any = resolvedData?.class;
+      const connectedClassId = classInput?.connect?.id ? String(classInput.connect.id) : "";
+      // students start from a protocol shared with their class
+      // (copyConsentForClass), or write one of their own where the class
+      // allows it: one per class
+      if (operation === "create") {
+        if (!isStudent) return;
+        if (!connectedClassId) {
+          addValidationError(
+            "Students copy a protocol shared with their class instead of creating one."
+          );
+          return;
+        }
+        const error = await ownProtocolError(context, connectedClassId);
+        if (error) addValidationError(error);
+        return;
+      }
+      if (operation !== "update") return;
+      const changesClass =
+        classInput !== undefined &&
+        (!!classInput?.disconnect || connectedClassId !== String(item?.classId ?? ""));
+      if (isStudent && changesClass) {
+        // a student's protocol belongs to the class it was made for
+        if (item?.classId) {
+          addValidationError("A protocol stays linked to the class it was made for.");
+          return;
+        }
+        // an older protocol linked to a class now counts as their own one
+        if (connectedClassId) {
+          const error = await ownProtocolError(context, connectedClassId);
+          if (error) {
+            addValidationError(error);
+            return;
+          }
+        }
+      }
+      // a student's copy can't be changed where the class allows no edits
+      if (isStudent && item?.copiedFromId && item?.classId) {
+        const cl = await context.sudo().query.Class.findOne({
+          where: { id: String(item.classId) },
+          query: "settings",
+        });
+        if (!levelRules(classConsentLevel(cl)).allowsEdits) {
+          addValidationError(
+            "Your class uses protocols as they were shared: this copy can't be changed."
+          );
+          return;
+        }
+      }
       if (decodeJson(item?.settings)?.review?.status !== "approved") return;
       const sessionId = context.session?.itemId;
       const cl = item?.classId

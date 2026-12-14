@@ -17,7 +17,13 @@
 import resolveFormDefinition from "./resolveFormDefinition";
 import { trustedConsentContext } from "../lib/trustedConsentWrite";
 
-const { sameJson } = require("../lib/consentProtocols");
+const {
+  sameJson,
+  levelRules,
+  classConsentLevel,
+  classConsentRules,
+  isStudentSession,
+} = require("../lib/consentProtocols");
 
 const CONSENT_QUERY = `
   id
@@ -28,7 +34,7 @@ const CONSENT_QUERY = `
   copiedFrom { id }
   author { id username }
   collaborators { id }
-  class { id creator { id } teachingTeam { id } networks { id } }
+  class { id settings creator { id } teachingTeam { id } networks { id } }
 `;
 
 // Consent sections are defined per audience (keys consent_<audience>);
@@ -156,6 +162,21 @@ export async function submitConsentForReview(
 
   // submitting new forms counts as the student's first edit of a copy
   const infoChanged = info !== undefined && !sameJson(info, consent.info);
+  // a copy in a class that allows no edits is submitted as it is
+  const isCopy = !!consent.copiedFrom?.id || !!consent.settings?.copy;
+  if (
+    infoChanged &&
+    isCopy &&
+    !levelRules(classConsentLevel(consent.class)).allowsEdits
+  ) {
+    throw new Error("Your class uses protocols as they were shared: this copy can't be changed.");
+  }
+  // a protocol a student wrote themselves needs a class that allows them
+  if (!isCopy && isStudentSession(context.session) && !classConsentRules(consent.class).allowsOwn) {
+    throw new Error(
+      "This class doesn't let students write their own protocol: copy one your teaching team shared."
+    );
+  }
   const copy =
     infoChanged && consent.copiedFrom?.id && !consent.settings?.copy?.editedAt
       ? { ...(consent.settings?.copy || {}), editedAt: new Date().toISOString() }
