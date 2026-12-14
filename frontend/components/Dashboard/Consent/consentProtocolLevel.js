@@ -2,8 +2,10 @@
 // Mirrors keystone/lib/consentProtocols.js (the server enforces the same
 // rules when a study is saved); keep the two in sync.
 //
-// A class picks a level (Class.settings.consentProtocolLevel). A study in
-// several classes follows the most conservative of them, rule by rule.
+// A class picks a level (Class.settings.consentProtocolLevel). At the
+// editable levels it may also let students write one protocol of their own
+// (Class.settings.studentsWriteOwnConsent). A study in several classes
+// follows the most conservative of them, rule by rule.
 
 import { isStudentUser } from "./consentTypes";
 
@@ -58,6 +60,25 @@ export function levelRules(level) {
   };
 }
 
+// Whether the class lets students write their own protocol: only at the
+// editable levels, since that protocol needs teacher review
+export function classAllowsOwn(klass) {
+  return (
+    levelRules(classConsentLevel(klass)).allowsEdits &&
+    klass?.settings?.studentsWriteOwnConsent === true
+  );
+}
+
+// The level's rules plus `allowsOwn`
+export function classConsentRules(klass) {
+  return {
+    ...levelRules(classConsentLevel(klass)),
+    allowsOwn: classAllowsOwn(klass),
+  };
+}
+
+const RULE_KEYS = ["enabled", "allowsPublic", "allowsEdits", "allowsOwn"];
+
 // The rules a study follows, from its classes. `limitedBy` lists the classes
 // that make a rule stricter than another class on the study would.
 export function studyConsentRules(classes) {
@@ -67,21 +88,20 @@ export function studyConsentRules(classes) {
       enabled: false,
       allowsPublic: false,
       allowsEdits: false,
+      allowsOwn: false,
       limitedBy: [],
     };
   }
   const perClass = list.map((klass) => ({
     klass,
-    ...levelRules(classConsentLevel(klass)),
+    ...classConsentRules(klass),
   }));
-  const rules = {
-    enabled: perClass.every((c) => c.enabled),
-    allowsPublic: perClass.every((c) => c.allowsPublic),
-    allowsEdits: perClass.every((c) => c.allowsEdits),
-  };
+  const rules = Object.fromEntries(
+    RULE_KEYS.map((key) => [key, perClass.every((c) => c[key])])
+  );
   const limitedBy = [];
   if (list.length > 1) {
-    ["enabled", "allowsPublic", "allowsEdits"].forEach((key) => {
+    RULE_KEYS.forEach((key) => {
       if (rules[key] || !perClass.some((c) => c[key])) return;
       perClass
         .filter((c) => !c[key])
@@ -124,16 +144,43 @@ export function isCopy(consent) {
   return !!consent?.copiedFrom?.id || !!consent?.settings?.copy;
 }
 
+// The protocol `userId` wrote themselves for `klass` (one per class), if any
+export function ownProtocolFor(myConsents, klass, userId) {
+  return (myConsents || []).find(
+    (c) =>
+      !!klass?.id &&
+      c?.class?.id === klass.id &&
+      c?.author?.id === userId &&
+      !isCopy(c)
+  );
+}
+
 // Whether a student may attach their `consent` to a study with `classes`
 export function canStudentAttach(consent, classes, userId) {
   const rules = studyConsentRules(classes);
   if (!rules.enabled || !isOwnConsent(consent, userId)) return false;
   if (!idsOf(classes).includes(idOf(consent?.class))) return false;
   if (consent?.settings?.review?.status !== "approved") return false;
-  if (isCopy(consent)) {
-    return !consent?.settings?.copy?.fromPublic || rules.allowsPublic;
+  // a protocol the student wrote: only where every class allows it
+  if (!isCopy(consent)) return rules.allowsOwn;
+  return !consent?.settings?.copy?.fromPublic || rules.allowsPublic;
+}
+
+// Why `user` may not change their protocol `consent` (forms or settings),
+// or null when they may:
+// - "approved": approved by its class teaching team, locked for everyone
+//   else until they reopen it (the server refuses the write too)
+// - "noEdits": a student's copy in a class whose level allows no edits
+export function consentEditBlock(consent, user) {
+  const klass = consent?.class;
+  const approved = consent?.settings?.review?.status === "approved";
+  if (approved && klass?.id && !isTeachingTeamMember(klass, user?.id)) {
+    return "approved";
   }
-  return rules.allowsEdits;
+  if (isStudentUser(user) && isCopy(consent) && klass?.id) {
+    if (!levelRules(classConsentLevel(klass)).allowsEdits) return "noEdits";
+  }
+  return null;
 }
 
 // Students are gated by their classes' level; everyone else is not

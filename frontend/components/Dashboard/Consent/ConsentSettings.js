@@ -11,6 +11,8 @@ import Checkbox from "../../DesignSystem/Checkbox";
 import DropdownSelect from "../../DesignSystem/DropdownSelect";
 import Input from "../../DesignSystem/Input";
 import Tooltip from "../../DesignSystem/Tooltip";
+import ToggleSwitch from "../../DesignSystem/ToggleSwitch";
+import { isAdminUser } from "../../../lib/studyBoardLinks";
 
 import { CREATE_CONSENT, EDIT_CONSENT } from "../../Mutations/Consent";
 import {
@@ -18,11 +20,16 @@ import {
   GET_MY_CONSENTS,
   GET_MY_STUDENT_CLASSES,
 } from "../../Queries/Consent";
-import MessageCard from "../../DesignSystem/MessageCard";
 import BackToProtocols from "./BackToProtocols";
 import DeleteConsentSection from "./DeleteConsentSection";
+import ConsentLockNote from "./ConsentLockNote";
+import {
+  STUDENT_PERMISSION_KEYS,
+  studentPermission,
+} from "../../../lib/classStudentPermissions";
 import useSavedFlash from "./useSavedFlash";
 import useConsentSections from "./useConsentSections";
+import { consentEditBlock, isCopy } from "./consentProtocolLevel";
 import {
   DEFAULT_GROUPS,
   LINK_EXPIRY_DAYS,
@@ -42,7 +49,14 @@ import {
 // `consent` is empty, otherwise edits its settings.
 // `template`: a public protocol being customized; prefills a new protocol
 // that only gets created when the user clicks Create.
-export default function ConsentSettings({ consent, template, user }) {
+// `fixedClass`: the class a student writes their own protocol for (one per
+// class, where the class allows it); it can't be changed.
+export default function ConsentSettings({
+  consent,
+  template,
+  user,
+  fixedClass,
+}) {
   const router = useRouter();
   const { t } = useTranslation("dashboard");
   const isNew = !consent?.id;
@@ -56,7 +70,9 @@ export default function ConsentSettings({ consent, template, user }) {
         (template?.title ? `${template.title} (${user?.username}'s copy)` : ""),
       description: consent?.description || template?.description || "",
       collaborators: consent?.collaborators || [],
-      classId: consent?.class?.id || "",
+      classId: consent?.class?.id || fixedClass?.id || "",
+      // a protocol customized from a public one starts private
+      public: !!consent?.public,
       settings: normalizeSettings(
         // a copy never inherits the template's review state
         consent?.settings ||
@@ -87,10 +103,30 @@ export default function ConsentSettings({ consent, template, user }) {
   const loading = creating || saving;
   // students link the protocol to a class: its teaching team reviews it
   const isStudent = isStudentUser(user);
+  // only admins make a protocol public (the server refuses anyone else)
+  const isAdmin = isAdminUser(user);
   const { data: classData } = useQuery(GET_MY_STUDENT_CLASSES, {
     skip: !isStudent,
   });
   const studentClasses = classData?.authenticatedItem?.studentIn || [];
+  // a student's protocol stays linked to the class it was made for
+  const classLocked = !!fixedClass?.id || !!consent?.class?.id;
+  const classHint = t(
+    "consentSettings.copyClassHint",
+    {},
+    {
+      default:
+        "A copy stays linked to the class it was made for. Its teaching team reviews it.",
+    }
+  );
+  const ownClassHint = t(
+    "consentSettings.ownClassHint",
+    {},
+    {
+      default:
+        "Your protocol stays linked to this class. Its teaching team reviews it before you can use it in a study.",
+    }
+  );
   const classOptions = studentClasses.map((cl) => ({
     value: cl.id,
     label: cl.title || cl.code,
@@ -105,8 +141,20 @@ export default function ConsentSettings({ consent, template, user }) {
     classNetworkId: pickedClass?.networks?.[0]?.id,
     review: consent?.settings?.review,
   });
+  // students add collaborators only where the class allows it
+  // (Class.settings.studentsManageConsentCollaborators; enforced on save)
+  const collaboratorsClass = fixedClass || pickedClass || consent?.class;
+  const collaboratorsAllowed =
+    !isStudent ||
+    !collaboratorsClass ||
+    studentPermission(
+      collaboratorsClass.settings,
+      STUDENT_PERMISSION_KEYS.consentCollaborators
+    );
   // approved by the teaching team: read-only until they reopen it
-  const locked = consent?.settings?.review?.status === "approved";
+  // approved, or a student's copy in a class that allows no edits
+  const editBlock = isNew ? null : consentEditBlock(consent, user);
+  const locked = !!editBlock;
   const groups = visibleGroups(user);
   const selectedGroups = eligibility.groups.filter((key) =>
     groups.some((group) => group.key === key)
@@ -165,6 +213,7 @@ export default function ConsentSettings({ consent, template, user }) {
               class: inputs.classId
                 ? { connect: { id: inputs.classId } }
                 : null,
+              ...(isAdmin ? { public: !!inputs.public } : {}),
               // the creator is added as a collaborator by the server
               collaborators: collaborators.length
                 ? { connect: collaborators.map((c) => ({ id: c.id })) }
@@ -185,7 +234,12 @@ export default function ConsentSettings({ consent, template, user }) {
             description: inputs.description,
             settings: inputs.settings,
             collaborators: { set: ids.map((id) => ({ id })) },
-            ...(isStudent && inputs.classId
+            ...(isAdmin ? { public: !!inputs.public } : {}),
+            // a copy keeps the class it was made for
+            ...(isStudent &&
+            !isCopy(consent) &&
+            inputs.classId &&
+            inputs.classId !== consent?.class?.id
               ? { class: { connect: { id: inputs.classId } } }
               : {}),
           },
@@ -277,20 +331,44 @@ export default function ConsentSettings({ consent, template, user }) {
           }
         )}
       </p>
-      {locked && (
-        <p className="consentSettingsNote">
-          {t(
-            "consentAdmin.review.locked",
-            {},
-            {
-              default:
-                "This protocol was approved and is locked. Ask your teacher to reopen it to make changes.",
-            }
-          )}
-        </p>
-      )}
+      {locked && <ConsentLockNote reason={editBlock} />}
 
       <DisplayError error={createError || editError} />
+
+      {isStudent && (
+        <section className="consentSettingsCard">
+          <h2>{t("consentSettings.classHeading", {}, { default: "Class" })}</h2>
+          <label className="consentFormClass">
+            <DropdownSelect
+              value={inputs.classId || null}
+              options={classOptions}
+              disabled={loading || classLocked}
+              placeholder={t(
+                "consentSettings.pickClass",
+                {},
+                { default: "Choose your class" }
+              )}
+              ariaLabel={t("consentSettings.class", {}, { default: "Class" })}
+              onChange={(classId) =>
+                handleChange({ target: { name: "classId", value: classId } })
+              }
+            />
+            <span className="consentSettingsNote">
+              {isCopy(consent) && classHint}
+              {!isCopy(consent) && classLocked && ownClassHint}
+              {!classLocked &&
+                t(
+                  "consentSettings.classHint",
+                  {},
+                  {
+                    default:
+                      "Required. Your class’s teaching team reviews this protocol.",
+                  }
+                )}
+            </span>
+          </label>
+        </section>
+      )}
 
       <section className="consentSettingsCard">
         <h2>
@@ -343,52 +421,52 @@ export default function ConsentSettings({ consent, template, user }) {
             excludeUserId={ownerId}
             collaborators={collaborators}
             handleChange={handleChange}
+            disabled={loading || locked || !collaboratorsAllowed}
           />
-          {isStudent && (
-            <MessageCard
-              variant="information"
-              message={t(
-                "consentSettings.collaboratorsInfo",
-                {},
-                {
-                  default:
-                    "Need your teacher’s approval? Connect this protocol to your class below.",
-                }
-              )}
-            />
-          )}
-        </div>
-
-        {isStudent && (
-          <label className="consentFormClass">
-            <span>{t("consentSettings.class", {}, { default: "Class" })}</span>
-            <DropdownSelect
-              value={inputs.classId || null}
-              options={classOptions}
-              disabled={loading}
-              placeholder={t(
-                "consentSettings.pickClass",
-                {},
-                { default: "Choose your class" }
-              )}
-              ariaLabel={t("consentSettings.class", {}, { default: "Class" })}
-              onChange={(classId) =>
-                handleChange({ target: { name: "classId", value: classId } })
-              }
-            />
+          {!collaboratorsAllowed && (
             <span className="consentSettingsNote">
               {t(
-                "consentSettings.classHint",
+                "consentSettings.collaboratorsOff",
                 {},
                 {
                   default:
-                    "Required. Your class’s teaching team reviews this protocol.",
+                    "Your class doesn’t let students add or remove collaborators on consent protocols. Ask your teacher.",
                 }
               )}
             </span>
-          </label>
-        )}
+          )}
+        </div>
       </section>
+
+      {isAdmin && (
+        <section className="consentSettingsCard">
+          <div className="consentSettingRow">
+            <div>
+              <div className="consentSettingTitle">
+                <h2>
+                  {t("consentSettings.publicProtocol", {}, {
+                    default: "Public protocol",
+                  })}
+                </h2>
+              </div>
+              <p>
+                {t("consentSettings.publicProtocolInfo", {}, {
+                  default:
+                    "Every teacher can see this protocol and customize it for their own classes. Students can copy it where their class allows public protocols. Only admins can change this.",
+                })}
+              </p>
+            </div>
+            <ToggleSwitch
+              checked={!!inputs.public}
+              disabled={loading || locked}
+              aria-label={t("consentSettings.publicProtocol", {}, {
+                default: "Public protocol",
+              })}
+              onChange={(next) => handleMultipleUpdate({ public: next })}
+            />
+          </div>
+        </section>
+      )}
 
       <section className="consentSettingsCard">
         <h2>

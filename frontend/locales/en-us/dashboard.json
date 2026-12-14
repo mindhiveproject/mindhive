@@ -199,6 +199,75 @@
 			"same": "Same as the shared version",
 			"edited": "Edited",
 			"edited-source-changed": "Edited, and the shared version changed since"
+		},
+		"fromYourTeacher": "From your teacher",
+		"openMyCopy": "Open my copy",
+		"makeMyCopy": "Make my copy",
+		"useProtocol": "Use this protocol",
+		"copiedFrom": "Copied from",
+		"studentEmpty": "You don’t have a protocol for this class yet.",
+		"studentEmptyInfo": "Start from a protocol your teaching team shared: you’ll get your own copy to use in your study.",
+		"studentEmptyInfoOwn": "Start from a protocol your teaching team shared, or write one of your own. Either way your teacher reviews it before you use it in a study.",
+		"writeOwn": "Write my own protocol",
+		"ownExists": "You already wrote a protocol for this class.",
+		"openOwn": "Open my protocol",
+		"browseShared": "See what your teacher shared",
+		"noSharedProtocols": "Your teaching team hasn’t shared a protocol with this class yet.",
+		"noClassProtocolsStaff": "No protocol is linked to this class yet.",
+		"publicNotAllowed": "Public protocols aren’t available in this class.",
+		"publicNotAllowedInfo": "Start from a protocol your teaching team shared.",
+		"studentsCopy": "Start from a protocol your teacher shared.",
+		"noClass": "You’re not in a class yet.",
+		"noClassInfo": "Consent protocols come from your class. Once you join one, you’ll find the protocols you can use here.",
+		"noTaughtClass": "You don’t teach a class yet.",
+		"noTaughtClassInfo": "Protocols you link to a class you teach are shared with its students, and their copies show here for review.",
+		"studentStatus": {
+			"draft": "Draft",
+			"submitted": "Waiting for your teacher",
+			"approved": "Ready to use",
+			"reopened": "Changes requested",
+			"approvedUseInStudy": "Ready to use in your study’s participant page"
+		},
+		"studentCopyState": {
+			"edited": "Edited",
+			"edited-source-changed": "The original was updated"
+		},
+		"classBar": {
+			"label": "Consent protocols for",
+			"staffLabel": "Class",
+			"choose": "Choose a class",
+			"search": "Search classes",
+			"staffSummary": "Students’ setting: {{level}}.",
+			"staffSummaryOwn": "Students may also write one protocol of their own.",
+			"summaryOwn": "You can also write one protocol of your own for this class.",
+			"changeSetting": "Change in class settings",
+			"summary": {
+				"off": "Your teacher hasn’t turned on consent protocols for {{class}} yet. Once they do, you’ll find the protocols you can use here.",
+				"team-locked": "In {{class}} you can use protocols your teaching team shared. They can’t be changed, and they’re ready to attach to your study as soon as you pick one.",
+				"team-editable": "In {{class}} you can copy protocols your teaching team shared and edit them. Your teacher reviews your copy before you can attach it to a study.",
+				"team-public-locked": "In {{class}} you can use protocols your teaching team shared, or public ones. They can’t be changed, and they’re ready to attach to your study as soon as you pick one.",
+				"team-public-editable": "In {{class}} you can copy protocols your teaching team shared, or public ones, and edit them. Your teacher reviews your copy before you can attach it to a study."
+			}
+		},
+		"lock": {
+			"noEdits": "Your class uses protocols as they were shared, so this copy can’t be changed. It follows your teacher’s version."
+		},
+		"lastActionColumn": "Last update",
+		"lastAction": "{{action}} {{date}}",
+		"lastActions": {
+			"created": "Created",
+			"copied": "Copied",
+			"edited": "Edited",
+			"submitted": "Submitted",
+			"approved": "Approved",
+			"reopened": "Changes requested"
+		},
+		"unusable": {
+			"noClassLabel": "Not linked to a class",
+			"noClassLinkable": "You made this protocol before protocols belonged to a class, so it can’t go in a study. Link it to {{class}} in its settings: your teacher then reviews it before you use it.",
+			"noClass": "You made this protocol before protocols belonged to a class, so it can’t go in a study. Start from a protocol your teaching team shared instead.",
+			"ownLabel": "Not accepted by this class",
+			"own": "You wrote this protocol yourself, and {{class}} only uses copies of protocols your teaching team shared. Start from one of those instead."
 		}
 	},
 	"develop": {
@@ -216,12 +285,13 @@
 	},
 	"update": "Update",
 	"consentSettings": {
+		"publicProtocol": "Public protocol",
+		"publicProtocolInfo": "Every teacher can see this protocol and customize it for their own classes. Students can copy it where their class allows public protocols. Only admins can change this.",
 		"aboutProtocol": "About this protocol",
 		"afterDays_one": "After {{count}} day",
 		"afterDays_other": "After {{count}} days",
 		"class": "Class",
 		"classHint": "Required. Your class’s teaching team reviews this protocol.",
-		"collaboratorsInfo": "Need your teacher’s approval? Connect this protocol to your class below.",
 		"consentForms": "Consent forms",
 		"createProtocol": "Create protocol",
 		"days_one": "{{count}} day",
@@ -267,6 +337,20 @@
 		"ready": "Ready",
 		"saveToEdit": "Save the protocol to edit this form.",
 		"sendReminder": "Send a reminder",
-		"whoCanTakePart": "Who can take part"
+		"whoCanTakePart": "Who can take part",
+		"copyClassHint": "A copy stays linked to the class it was made for. Its teaching team reviews it.",
+		"ownClassHint": "Your protocol stays linked to this class. Its teaching team reviews it before you can use it in a study.",
+		"classHeading": "Class",
+		"collaboratorsOff": "Your class doesn’t let students add or remove collaborators on consent protocols. Ask your teacher."
+	},
+	"consentCard": {
+		"byYou": "By you",
+		"by": "By {{name}}",
+		"usedIn": "Used in {{count}} studies",
+		"oneForm": "1 form",
+		"forms": "{{count}} forms",
+		"parentPermission": "Parent permission required",
+		"preview": "Preview",
+		"usedInOne": "Used in 1 study"
 	}
 }

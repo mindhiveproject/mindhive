@@ -74,7 +74,6 @@ export default function DeleteConsentSection({ consent, user }) {
           type="button"
           leadingIcon={<TrashIcon />}
           onClick={() => setConfirming(true)}
-          style={{ color: "var(--MH-Theme-Danger-Dark, #8f1f14)" }}
         >
           {t("consentAdmin.delete", {}, { default: "Delete" })}
         </Button>

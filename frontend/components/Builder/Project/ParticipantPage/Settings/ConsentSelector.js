@@ -5,25 +5,18 @@ import styled from "styled-components";
 import useTranslation from "next-translate/useTranslation";
 
 import Button from "../../../../DesignSystem/Button";
-import Chip from "../../../../DesignSystem/Chip";
 import MessageCard from "../../../../DesignSystem/MessageCard";
 import Modal from "../../../../DesignSystem/Modal";
 import ToggleSwitch from "../../../../DesignSystem/ToggleSwitch";
 import useRefetchOnFocus from "../../../../../lib/useRefetchOnFocus";
+import ConsentProtocolCard from "../../../../Dashboard/Consent/ConsentProtocolCard";
 
 import { GET_STUDY_CONSENT_OPTIONS } from "../../../../Queries/Consent";
 import { COPY_CONSENT_FOR_CLASS } from "../../../../Mutations/Consent";
 import {
-  CopyStateChip,
-  ReviewStatusChip,
-} from "../../../../Dashboard/Consent/ConsentChips";
-import {
-  getConsentType,
-  PARTICIPANT_GROUPS,
-} from "../../../../Dashboard/Consent/consentTypes";
-import {
   canStudentAttach,
   classConsentLevel,
+  isCopy,
   isGatedUser,
   levelRules,
   isOwnConsent,
@@ -38,60 +31,50 @@ const StyledConsentSelector = styled.div`
   display: grid;
   gap: 16px;
 
+  /* the modal body is grey by default: cards set their own colors */
+  color: var(--MH-Theme-Neutrals-Black, #171717);
+
   .consentGroup {
     display: grid;
     gap: 8px;
   }
+  .consentGroup + .consentGroup {
+    padding-top: 8px;
+  }
   .consentGroupTitle {
-    font: var(--MH-Type-Label-Base);
-    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
-    margin: 0;
-  }
-  .consentCard {
     display: flex;
-    flex-wrap: wrap;
-    gap: 8px 16px;
-    align-items: flex-start;
-    padding: 12px 16px;
-    border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
-    border-radius: 8px;
-    background: var(--MH-Theme-Neutrals-White, #ffffff);
-  }
-  .consentCardTitle {
-    font: var(--MH-Type-Label-Large, 600 16px/24px Inter);
+    align-items: center;
+    gap: 8px;
     margin: 0;
+    font: var(--MH-Type-Title-Small, 500 14px/20px Inter);
+    font-weight: 600;
+    color: var(--MH-Theme-Neutrals-Black, #171717);
   }
-  .consentCardDescription {
-    margin: 2px 0 0;
+  .consentGroupCount {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--MH-Theme-Neutrals-Lighter, #f3f3f3);
+    font: var(--MH-Type-Label-Small, 500 12px/16px Inter);
     color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+    text-align: center;
   }
-  .consentCardMeta {
-    margin: 6px 0 0;
-    font-size: 14px;
-    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
-  }
-  .consentCardChips {
+  .consentInlineActions {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-top: 8px;
-  }
-  .consentCard > div:first-child {
-    flex: 1 1 220px;
-    min-width: 0;
-  }
-  .consentCardActions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: flex-end;
     align-items: center;
   }
-  .consentCardActions a {
-    font-size: 14px;
+  .consentActionNote {
+    font: 500 13px/18px "Inter", sans-serif;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
   }
   .consentEmpty {
     margin: 0;
+    padding: 12px 16px;
+    border: 1px dashed var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    border-radius: 12px;
+    font: 400 14px/20px "Inter", sans-serif;
     color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
   }
   .consentSearch {
@@ -108,19 +91,6 @@ const StyledConsentSelector = styled.div`
 `;
 
 const idOf = (item) => (item?.id ? String(item.id) : "");
-
-function groupLabels(consent) {
-  const groups = consent?.settings?.eligibility?.groups || [];
-  return PARTICIPANT_GROUPS.filter((group) => groups.includes(group.key)).map(
-    (group) => group.label
-  );
-}
-
-function formLabels(consent) {
-  return (consent?.info || [])
-    .map((block) => getConsentType(block?.name)?.label || block?.name)
-    .filter(Boolean);
-}
 
 function uniqueById(items) {
   const seen = new Map();
@@ -230,7 +200,7 @@ export default function ConsentSettingRow({
               }
             />
             {offClassesICanSet.length > 0 && (
-              <div className="consentCardActions" style={{ justifyContent: "flex-start" }}>
+              <div className="consentInlineActions">
                 {offClassesICanSet.map((klass) => (
                   <Link
                     key={klass.id}
@@ -301,11 +271,12 @@ export default function ConsentSettingRow({
                   </p>
                 ) : (
                   attached.map((consent) => (
-                    <ConsentCard
+                    <ConsentProtocolCard
                       key={consent.id}
-                      t={t}
                       consent={consent}
+                      user={user}
                       compact
+                      forStudent={isGatedUser(user)}
                       warning={
                         isGatedUser(user) &&
                         !canStudentAttach(consent, classes, user?.id)
@@ -444,9 +415,14 @@ function ConsentPicker({
     }
   }
 
+  // opens the protocols area on the study's class (the one a copy goes to)
+  const manageClass = classById.get(copyClassFor(null));
+  const manageHref = manageClass?.code
+    ? `/dashboard/irb?class=${encodeURIComponent(manageClass.code)}`
+    : "/dashboard/irb";
   const manageButton = (
     // new tab, so unsaved builder changes are kept
-    <a href="/dashboard/irb" target="_blank" rel="noopener noreferrer">
+    <a href={manageHref} target="_blank" rel="noopener noreferrer">
       <Button variant="outline" type="button">
         {t("consentSelector.manageProtocols", {}, {
           default: "Manage consent protocols",
@@ -459,8 +435,12 @@ function ConsentPicker({
 
   let groups;
   if (gated) {
+    // copies, plus a protocol the student wrote where the classes allow it
     const ownCopies = mine.filter(
-      (c) => classIds.includes(idOf(c.class)) && notAttached(c)
+      (c) =>
+        classIds.includes(idOf(c.class)) &&
+        (isCopy(c) || rules.allowsOwn) &&
+        notAttached(c)
     );
     const copiedSourceIds = mine.map((c) => idOf(c.copiedFrom)).filter(Boolean);
     const shared = classConsents.filter(
@@ -470,12 +450,19 @@ function ConsentPicker({
     groups = [
       {
         key: "mine",
-        title: t("consentSelector.yourCopies", {}, { default: "Your copies" }),
-        source: t("consentSelector.sourceMine", {}, { default: "Mine" }),
+        // where the classes allow it, a protocol the student wrote too
+        title: rules.allowsOwn
+          ? t("consentSelector.yourProtocols", {}, { default: "Your protocols" })
+          : t("consentSelector.yourCopies", {}, { default: "Your copies" }),
         items: ownCopies,
-        empty: t("consentSelector.noCopies", {}, {
-          default: "Copy a protocol below to attach it to this study.",
-        }),
+        empty: rules.allowsOwn
+          ? t("consentSelector.noOwnOrCopies", {}, {
+              default:
+                "Copy a protocol below, or write one of your own in Consent protocols, to attach it to this study.",
+            })
+          : t("consentSelector.noCopies", {}, {
+              default: "Copy a protocol below to attach it to this study.",
+            }),
         action: (c) =>
           canStudentAttach(c, classes, user?.id) ? (
             <Button
@@ -508,9 +495,6 @@ function ConsentPicker({
         title: t("consentSelector.sharedByTeam", {}, {
           default: "Shared by your teaching team",
         }),
-        source: t("consentSelector.sourceTeam", {}, {
-          default: "Teaching team",
-        }),
         items: shared,
         empty: t("consentSelector.noShared", {}, {
           default: "Your teaching team hasn't shared a protocol with this class yet.",
@@ -522,7 +506,6 @@ function ConsentPicker({
         title: t("consentSelector.publicProtocols", {}, {
           default: "Public protocols",
         }),
-        source: t("consentSelector.sourcePublic", {}, { default: "Public" }),
         items: publicConsents.filter(notAttached),
         empty: t("consentSelector.noPublic", {}, {
           default: "There are no public protocols yet.",
@@ -547,7 +530,6 @@ function ConsentPicker({
         title: t("consentSelector.myProtocols", {}, {
           default: "My protocols",
         }),
-        source: t("consentSelector.sourceMine", {}, { default: "Mine" }),
         items: mine.filter(notAttached),
         empty: t("consentSelector.noProtocols", {}, {
           default: "You don't have any consent protocols yet.",
@@ -560,7 +542,6 @@ function ConsentPicker({
         title: t("consentSelector.classProtocols", {}, {
           default: "Class protocols",
         }),
-        source: t("consentSelector.sourceClass", {}, { default: "Class" }),
         items: classConsents.filter(
           (c) => notAttached(c) && !isOwnConsent(c, user?.id)
         ),
@@ -575,7 +556,6 @@ function ConsentPicker({
         title: t("consentSelector.publicProtocols", {}, {
           default: "Public protocols",
         }),
-        source: t("consentSelector.sourcePublic", {}, { default: "Public" }),
         items: publicConsents.filter(notAttached),
         empty: t("consentSelector.noPublic", {}, {
           default: "There are no public protocols yet.",
@@ -588,7 +568,7 @@ function ConsentPicker({
   function copyAction(consent, copiedSourceIds) {
     if (copiedSourceIds.includes(consent.id)) {
       return (
-        <span className="consentCardMeta">
+        <span className="consentActionNote">
           {t("consentSelector.alreadyCopied", {}, {
             default: "You have a copy",
           })}
@@ -649,7 +629,12 @@ function ConsentPicker({
         const items = group.items.filter(matches);
         return (
           <section key={group.key} className="consentGroup">
-            <h4 className="consentGroupTitle">{group.title}</h4>
+            <h4 className="consentGroupTitle">
+              {group.title}
+              {items.length > 0 && (
+                <span className="consentGroupCount">{items.length}</span>
+              )}
+            </h4>
             {items.length === 0 ? (
               <p className="consentEmpty">
                 {search.trim()
@@ -660,12 +645,12 @@ function ConsentPicker({
               </p>
             ) : (
               items.map((consent) => (
-                <ConsentCard
+                <ConsentProtocolCard
                   key={consent.id}
-                  t={t}
                   consent={consent}
-                  source={group.source}
+                  user={user}
                   showStatus={group.showStatus}
+                  forStudent={gated}
                   action={group.action(consent)}
                 />
               ))
@@ -676,55 +661,5 @@ function ConsentPicker({
 
       <div>{manageButton}</div>
     </StyledConsentSelector>
-  );
-}
-
-function ConsentCard({ t, consent, source, showStatus, compact, warning, action }) {
-  const groups = compact ? [] : groupLabels(consent);
-  const forms = compact ? [] : formLabels(consent);
-  return (
-    <div className="consentCard">
-      <div>
-        <p className="consentCardTitle">{consent?.title}</p>
-        {consent?.description && (
-          <p className="consentCardDescription">{consent.description}</p>
-        )}
-        {groups.length > 0 && (
-          <p className="consentCardMeta">
-            {t("consentSelector.forGroups", {}, { default: "For:" })}{" "}
-            {groups.join(", ")}
-          </p>
-        )}
-        {forms.length > 0 && (
-          <p className="consentCardMeta">
-            {t("consentSelector.formsIncluded", {}, { default: "Forms:" })}{" "}
-            {forms.join(", ")}
-          </p>
-        )}
-        <div className="consentCardChips">
-          {source && <Chip variant="static" tone="neutral" label={source} />}
-          {consent?.class?.title && (
-            <Chip variant="static" tone="info" label={consent.class.title} />
-          )}
-          {(showStatus || compact) && (consent?.class || consent?.settings?.review) && (
-            <ReviewStatusChip consent={consent} />
-          )}
-          <CopyStateChip consent={consent} />
-          {warning && <Chip variant="static" tone="warning" label={warning} />}
-        </div>
-      </div>
-      <div className="consentCardActions">
-        {consent?.code && (
-          <a
-            href={`/dashboard/irb/${consent.code}`}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("consentSelector.preview", {}, { default: "Preview" })}
-          </a>
-        )}
-        {action}
-      </div>
-    </div>
   );
 }

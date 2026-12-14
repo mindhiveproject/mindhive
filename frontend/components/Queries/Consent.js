@@ -28,15 +28,22 @@ export const GET_MY_CONSENTS = gql`
       code
       title
       description
+      info
       settings
       createdAt
+      updatedAt
+      studiesCount
       copyState
       copiedFrom {
         id
+        code
+        title
       }
       class {
         id
+        code
         title
+        settings
       }
       author {
         id
@@ -61,6 +68,12 @@ export const GET_PUBLIC_CONSENTS = gql`
       settings
       description
       createdAt
+      updatedAt
+      studiesCount
+      author {
+        id
+        username
+      }
     }
   }
 `;
@@ -76,9 +89,12 @@ export const GET_CONSENT = gql`
       info
       settings
       organization
+      public
       class {
         id
         title
+        code
+        settings
         creator {
           id
           username
@@ -121,6 +137,7 @@ export const GET_MY_STUDENT_CLASSES = gql`
           id
           title
           code
+          settings
           networks {
             id
           }
@@ -137,6 +154,9 @@ const CONSENT_OPTION_FIELDS = `
   title
   description
   public
+  createdAt
+  updatedAt
+  studiesCount
   info
   settings
   copyState

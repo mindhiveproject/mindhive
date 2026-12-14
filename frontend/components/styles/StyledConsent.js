@@ -13,53 +13,67 @@ export const StyledConsent = styled.div`
     gap: 1rem;
   }
 
-  /* Protocol lists (same look as the student classes list) */
-  .consentListHeader,
-  .consentListRow {
+  /* Protocols as cards (ConsentProtocolCard) */
+  .consentCardGrid {
     display: grid;
-    grid-template-columns:
-      minmax(10rem, 2fr)
-      minmax(8rem, 2fr)
-      minmax(5rem, 1fr)
-      minmax(7rem, 1fr);
-    column-gap: 16px;
-    align-items: center;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    align-items: stretch;
   }
 
-  .consentListHeader.hasActions,
-  .consentListRow.hasActions {
-    grid-template-columns: minmax(10rem, 3fr) minmax(5rem, 1fr);
+  .consentCopyAction {
+    display: grid;
+    justify-items: end;
+    gap: 4px;
   }
 
-  .consentListHeader.hasAction,
-  .consentListRow.hasAction {
-    grid-template-columns:
-      minmax(10rem, 2fr)
-      minmax(8rem, 2fr)
-      minmax(7rem, 1fr)
-      8.5rem;
+  /* White card with a light grey rounded border, for blocks that would
+     otherwise sit loose on the page background */
+  .consentPanel,
+  .consentClassBar,
+  .consentListEmpty {
+    background: var(--MH-Theme-Neutrals-White, #ffffff);
+    border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    border-radius: 12px;
+    padding: 16px 20px;
+    min-width: 0;
   }
 
-  .consentListHeader.hasStatus,
-  .consentListRow.hasStatus {
-    grid-template-columns: minmax(10rem, 3fr) minmax(5rem, 1fr) minmax(10rem, 2fr);
+  /* Class picker and what the class setting allows */
+  .consentClassBar {
+    display: grid;
+    gap: 12px;
   }
 
-  .consentListHeader.hasClassColumns,
-  .consentListRow.hasClassColumns {
-    grid-template-columns:
-      minmax(10rem, 2fr)
-      minmax(7rem, 1.5fr)
-      minmax(5rem, 1fr)
-      minmax(6rem, 1fr)
-      8.5rem;
+  /* Copy state, description and lock note above a protocol's forms */
+  .consentPreviewMeta {
+    display: grid;
+    gap: 12px;
+    .consentSettingsIntro {
+      margin: 0;
+    }
   }
-
-  .consentListChips {
+  .consentPreviewCopy {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 8px;
-    white-space: normal;
+    margin: 0;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+  }
+  .consentClassPicker {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .consentClassPickerLabel {
+    color: var(--MH-Theme-Neutrals-Dark, #5d5763);
+    font-weight: 600;
+  }
+  .consentClassSummary {
+    margin: 0;
+    color: var(--MH-Theme-Neutrals-Dark, #5d5763);
   }
 
   .consentListFilters {
@@ -68,114 +82,8 @@ export const StyledConsent = styled.div`
     gap: 8px;
   }
 
-  .consentListContainer {
-    background-color: var(--MH-Theme-Neutrals-White, #ffffff);
-    border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
-    border-radius: 12px;
-    padding: 8px 8px 16px;
-  }
-
-  .consentListHeader {
-    margin: 0;
-    padding: 12px 16px 8px;
-    font: var(--MH-Type-Label-Small);
-    letter-spacing: 0;
-    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
-  }
-
-  .consentListBoard {
-    display: grid;
-    gap: 12px;
-    margin-top: 8px;
-  }
-
-  .consentListBoard > a {
-    display: block;
-    color: inherit;
-    text-decoration: none;
-    border-radius: 8px;
-  }
-
-  .consentListBoard > a:focus-visible {
-    outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
-    outline-offset: 2px;
-  }
-
-  .consentListRow {
-    padding: 18px 16px;
-    border-radius: 8px;
-    font: var(--MH-Type-Body-Base);
-    letter-spacing: 0;
-    color: var(--MH-Theme-Neutrals-Black, #171717);
-  }
-
-  .consentListRow.hasActions {
-    position: relative;
-    transition: background-color 180ms ease-out;
-
-    &:hover {
-      background-color: var(--MH-Theme-Primary-Light, #def8fb);
-    }
-  }
-
-  .consentListRowLink {
-    color: inherit;
-    text-decoration: none;
-    &::after {
-      content: "";
-      position: absolute;
-      inset: 0;
-      border-radius: 8px;
-    }
-    &:focus-visible {
-      outline: none;
-      &::after {
-        outline: 2px solid var(--MH-Theme-Primary-Dark, #336f8a);
-        outline-offset: 2px;
-      }
-    }
-  }
-
-  .consentListRow.hasActions > .consentListRowAction {
-    position: relative;
-    z-index: 1;
-  }
-
-  .consentListRow.hasAction {
-    cursor: pointer;
-    transition: background-color 180ms ease-out;
-
-    &:hover {
-      background-color: var(--MH-Theme-Primary-Light, #def8fb);
-    }
-  }
-
-  .consentListRow > div {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .consentListRowTitle a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .consentListRowMeta {
-    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
-  }
-
-  .consentListRow > .consentListRowAction {
-    overflow: visible;
-    display: flex;
-    gap: 8px;
-    justify-content: flex-end;
-  }
-
-  .consentListEmpty {
-    padding: 8px 0 16px;
-    max-width: 36rem;
+  .consentListEmpty p {
+    max-width: 40rem;
   }
 
   .consentListEmpty h3 {
@@ -197,30 +105,6 @@ export const StyledConsent = styled.div`
   .consentListError {
     color: var(--MH-Theme-Danger-Dark, #8f1f14);
     max-width: 36rem;
-  }
-
-  @media (max-width: 720px) {
-    .consentListHeader,
-    .consentListRow {
-      grid-template-columns: minmax(0, 1fr) minmax(6rem, auto);
-    }
-    .consentListHeader.hasActions,
-    .consentListRow.hasActions {
-      grid-template-columns: minmax(0, 1fr) 6.5rem;
-    }
-    .consentListHeader.hasAction,
-    .consentListRow.hasAction {
-      grid-template-columns: minmax(0, 1fr) 8.5rem;
-    }
-    /* keep title + action buttons */
-    .consentListHeader.hasActions > :nth-child(2),
-    .consentListRow.hasActions > :nth-child(2),
-    .consentListHeader.hasAction > :nth-child(2),
-    .consentListHeader.hasAction > :nth-child(3),
-    .consentListRow.hasAction > :nth-child(2),
-    .consentListRow.hasAction > :nth-child(3) {
-      display: none;
-    }
   }
 
   /* Protocol editor (Figma node 10:359) */

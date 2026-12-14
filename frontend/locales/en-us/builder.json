@@ -279,6 +279,8 @@
 		"yourCopies": "Your copies",
 		"sourceMine": "Mine",
 		"noCopies": "Copy a protocol below to attach it to this study.",
+		"yourProtocols": "Your protocols",
+		"noOwnOrCopies": "Copy a protocol below, or write one of your own in Consent protocols, to attach it to this study.",
 		"attach": "Attach",
 		"waitingApproval": "Waiting for approval",
 		"editAndSubmit": "Edit and submit for review",

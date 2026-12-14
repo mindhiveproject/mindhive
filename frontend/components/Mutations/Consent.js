@@ -20,6 +20,7 @@ export const EDIT_CONSENT = gql`
     $settings: JSON
     $class: ClassRelateToOneForUpdateInput
     $collaborators: ProfileRelateToManyForUpdateInput
+    $public: Boolean
   ) {
     updateConsent(
       where: { id: $id }
@@ -30,6 +31,7 @@ export const EDIT_CONSENT = gql`
         settings: $settings
         class: $class
         collaborators: $collaborators
+        public: $public
       }
     ) {
       id
