@@ -494,157 +494,118 @@ export default function Settings({ myclass, user }) {
   );
 
   const isCreator = isClassCreator(myclass, user?.id);
-  // Order matches the page; labels reuse each section's own heading.
+  // Sections grouped by theme; order matches the page. Labels reuse each
+  // section's own heading, groups label the rail and the page.
+  const groupLabels = {
+    profile: t("settingsGroups.profile", {}, { default: "Class profile" }),
+    people: t("settingsGroups.people", {}, { default: "People" }),
+    projects: t("settingsGroups.projects", {}, {
+      default: "Projects & collaboration",
+    }),
+    research: t("settingsGroups.research", {}, {
+      default: "Research & data",
+    }),
+    resources: t("settingsGroups.resources", {}, {
+      default: "Student resources",
+    }),
+    danger: t("settingsGroups.danger", {}, { default: "Danger zone" }),
+  };
   const navSections = [
     {
-      id: "project-boards",
-      label: t("projects.templateManagement", {}, { default: "Class board" }),
-    },
-    {
-      id: "mentors",
-      label: t("navigation.mentors", {}, { default: "Mentors" }),
-    },
-    {
-      id: "settings-network",
-      label: t("classNetworkSettingsTitle", {}, { default: "Network settings" }),
-    },
-    {
+      group: "profile",
       id: "settings-description",
       label: t("classDescriptionSettingsTitle", {}, {
         default: "Class description",
       }),
     },
     {
+      group: "profile",
       id: "settings-curriculum",
       label: t("classCurriculum", {}, { default: "Class Curriculum" }),
     },
     {
-      id: "settings-tasks",
-      label: t("taskVisibility.title", {}, { default: "Tasks & surveys" }),
+      group: "profile",
+      id: "settings-network",
+      label: t("classNetworkSettingsTitle", {}, { default: "Network settings" }),
     },
     {
+      group: "people",
+      id: "settings-teaching-team",
+      label: t("teachingTeam.title", {}, { default: "Teaching team" }),
+    },
+    {
+      group: "people",
+      id: "mentors",
+      label: t("navigation.mentors", {}, { default: "Mentors" }),
+    },
+    {
+      group: "people",
+      id: "settings-password-reset",
+      label: t("passwordResetEmailSettingsTitle", {}, {
+        default: "Student password reset emails",
+      }),
+    },
+    {
+      group: "projects",
+      id: "project-boards",
+      label: t("projects.templateManagement", {}, { default: "Class board" }),
+    },
+    {
+      group: "projects",
       id: "settings-student-sharing",
       label: t("studentPermissions.sharing.title", {}, {
         default: "Sharing",
       }),
     },
     {
+      group: "projects",
       id: "settings-student-collaborators",
       label: t("studentPermissions.collaborators.title", {}, {
         default: "Collaborators",
       }),
     },
     {
-      id: "settings-consent-protocols",
-      label: t("consentProtocols.title", {}, { default: "Consent protocols" }),
+      group: "resources",
+      id: "settings-tasks",
+      label: t("taskVisibility.title", {}, { default: "Tasks & surveys" }),
     },
     {
+      group: "resources",
       id: "settings-studies",
       label: t("studyVisibility.title", {}, { default: "Featured studies" }),
     },
     {
+      group: "research",
+      id: "settings-consent-protocols",
+      label: t("consentProtocols.title", {}, { default: "Consent protocols" }),
+    },
+    {
+      group: "research",
       id: "settings-data-collection",
       label: t("studies.milestoneCard.title", {}, {
         default: "Data collection milestone",
       }),
     },
-    {
-      id: "settings-password-reset",
-      label: t("passwordResetEmailSettingsTitle", {}, {
-        default: "Student password reset emails",
-      }),
-    },
     canConfigurePhysiologicalData && {
+      group: "research",
       id: "settings-physiological",
       label: t("physiologicalDataSettingsTitle", {}, {
         default: "Physiological data",
       }),
     },
-    {
-      id: "settings-teaching-team",
-      label: t("teachingTeam.title", {}, { default: "Teaching team" }),
+    isCreator && {
+      group: "danger",
+      id: "settings-delete-class",
+      label: t("deleteYourClass"),
     },
-    isCreator && { id: "settings-delete-class", label: t("deleteYourClass") },
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .map((section) => ({ ...section, groupLabel: groupLabels[section.group] }));
 
   return (
     <div className="settingsLayout">
       <div className="settings">
-        <div className="classTabPage" id="project-boards">
-          <ProjectsTemplatePanel myclass={myclass} user={user} />
-        </div>
-
-        <ClassMentors myclass={myclass} user={user} />
-
-        <section className="settingsSection" id="settings-network">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("classNetworkSettingsTitle", {}, {
-                default: "Network settings",
-              })}
-            </h3>
-            <p>
-              {t("classNetworksSettingsDescription", {}, {
-                default: "The networks this class belongs to.",
-              })}
-            </p>
-            {classNetworks.length > 0 && canAccessNetworkManagement ? (
-              <div className="networkSectionActions">
-                <DesignSystemButton
-                  variant="outline"
-                  type="button"
-                  onClick={handleOpenNetworkManagement}
-                >
-                  {t("classNetworkManageNetwork", {}, {
-                    default: "Manage network",
-                  })}
-                </DesignSystemButton>
-              </div>
-            ) : null}
-          </div>
-          {classNetworks.length > 0 ? (
-            networkCards
-          ) : (
-            <p className="networkEmptyState">
-              {t("classNetworkNoneYet", {}, {
-                default: "This class isn't part of a network yet.",
-              })}
-            </p>
-          )}
-          <MessageCard
-            variant="information"
-            message={t("classNetworkRequestAccess", {}, {
-              default:
-                "Want this class to join a network? Contact the MindHive team and we'll add it for you.",
-            })}
-            action={
-              <DesignSystemButton
-                variant="text"
-                type="button"
-                onClick={() =>
-                  window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
-                }
-              >
-                {t("classNetworkContactTeam", {}, {
-                  default: "Contact the MindHive team",
-                })}
-              </DesignSystemButton>
-            }
-          />
-          {isAdmin ? (
-            <div className="networkSectionActions">
-              <DesignSystemButton
-                variant="text"
-                type="button"
-                onClick={() => handleOpenAssociateNetwork(null)}
-              >
-                {t("classNetworkAssociateAdmin", {}, {
-                  default: "Associate network (admin)",
-                })}
-              </DesignSystemButton>
-            </div>
-          ) : null}
-        </section>
+        <h2 className="settingsGroupTitle">{groupLabels.profile}</h2>
 
         <section className="settingsSection" id="settings-description">
           <div className="settingsSectionHeader">
@@ -913,8 +874,139 @@ export default function Settings({ myclass, user }) {
           />
         </section>
 
-        <div id="settings-tasks">
-          <TaskVisibilitySettings myclass={myclass} />
+        <section className="settingsSection" id="settings-network">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("classNetworkSettingsTitle", {}, {
+                default: "Network settings",
+              })}
+            </h3>
+            <p>
+              {t("classNetworksSettingsDescription", {}, {
+                default: "The networks this class belongs to.",
+              })}
+            </p>
+            {classNetworks.length > 0 && canAccessNetworkManagement ? (
+              <div className="networkSectionActions">
+                <DesignSystemButton
+                  variant="outline"
+                  type="button"
+                  onClick={handleOpenNetworkManagement}
+                >
+                  {t("classNetworkManageNetwork", {}, {
+                    default: "Manage network",
+                  })}
+                </DesignSystemButton>
+              </div>
+            ) : null}
+          </div>
+          {classNetworks.length > 0 ? (
+            networkCards
+          ) : (
+            <p className="networkEmptyState">
+              {t("classNetworkNoneYet", {}, {
+                default: "This class isn't part of a network yet.",
+              })}
+            </p>
+          )}
+          <MessageCard
+            variant="information"
+            message={t("classNetworkRequestAccess", {}, {
+              default:
+                "Want this class to join a network? Contact the MindHive team and we'll add it for you.",
+            })}
+            action={
+              <DesignSystemButton
+                variant="text"
+                type="button"
+                onClick={() =>
+                  window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
+                }
+              >
+                {t("classNetworkContactTeam", {}, {
+                  default: "Contact the MindHive team",
+                })}
+              </DesignSystemButton>
+            }
+          />
+          {isAdmin ? (
+            <div className="networkSectionActions">
+              <DesignSystemButton
+                variant="text"
+                type="button"
+                onClick={() => handleOpenAssociateNetwork(null)}
+              >
+                {t("classNetworkAssociateAdmin", {}, {
+                  default: "Associate network (admin)",
+                })}
+              </DesignSystemButton>
+            </div>
+          ) : null}
+        </section>
+
+        <h2 className="settingsGroupTitle">{groupLabels.people}</h2>
+
+        <div id="settings-teaching-team">
+          <TeachingTeamSettings myclass={myclass} user={user} />
+        </div>
+
+        <ClassMentors myclass={myclass} user={user} />
+
+        <section className="settingsSection" id="settings-password-reset">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("passwordResetEmailSettingsTitle", {}, {
+                default: "Student password reset emails",
+              })}
+            </h3>
+            <p>
+              {t("passwordResetEmailSettingsDescription", {}, {
+                default:
+                  "When enabled, this class’s teacher receives student password-reset emails (student CC’d). Turn off to stop notifying this class’s teacher; the student only gets the link directly when every class they belong to has this setting off.",
+              })}
+            </p>
+          </div>
+          <div className="informationBlock">
+            <div className="block curriculumTypeBlock">
+              <ToggleSwitch
+                checked={notifyTeachersOfStudentPasswordReset}
+                loading={updatingSettings}
+                onChange={updateNotifyTeachersOfStudentPasswordReset}
+                label={
+                  notifyTeachersOfStudentPasswordReset
+                    ? t("passwordResetEmailSettingsEnabledLabel", {}, {
+                        default: "Notify teacher of student password resets",
+                      })
+                    : t("passwordResetEmailSettingsDisabledLabel", {}, {
+                        default:
+                          "Teacher is not notified of student password resets",
+                      })
+                }
+                aria-label={
+                  notifyTeachersOfStudentPasswordReset
+                    ? t("passwordResetEmailSettingsEnabledLabel", {}, {
+                        default: "Notify teacher of student password resets",
+                      })
+                    : t("passwordResetEmailSettingsDisabledLabel", {}, {
+                        default:
+                          "Teacher is not notified of student password resets",
+                      })
+                }
+              />
+              <p className="classDescriptionSettingsHint">
+                {t("passwordResetEmailSettingsHint", {}, {
+                  default:
+                    "When toggled off, this class’s teacher will not receive the reset link. Only when all of a student’s classes turn this off does the student receive the link alone. It is not recommended to deactivate this option when your students are under an account restriction that may prevent them from resetting their password in full autonomy.",
+                })}
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <h2 className="settingsGroupTitle">{groupLabels.projects}</h2>
+
+        <div className="classTabPage" id="project-boards">
+          <ProjectsTemplatePanel myclass={myclass} user={user} />
         </div>
 
         <section className="settingsSection" id="settings-student-sharing">
@@ -969,64 +1061,21 @@ export default function Settings({ myclass, user }) {
           />
         </section>
 
-        <ConsentProtocolSettings myclass={myclass} />
+        <h2 className="settingsGroupTitle">{groupLabels.resources}</h2>
+
+        <div id="settings-tasks">
+          <TaskVisibilitySettings myclass={myclass} />
+        </div>
 
         <div id="settings-studies">
           <StudyVisibilitySettings myclass={myclass} />
         </div>
 
-        <DataCollectionMilestoneCard myclass={myclass} placement="settings" />
+        <h2 className="settingsGroupTitle">{groupLabels.research}</h2>
 
-        <section className="settingsSection" id="settings-password-reset">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("passwordResetEmailSettingsTitle", {}, {
-                default: "Student password reset emails",
-              })}
-            </h3>
-            <p>
-              {t("passwordResetEmailSettingsDescription", {}, {
-                default:
-                  "When enabled, this class’s teacher receives student password-reset emails (student CC’d). Turn off to stop notifying this class’s teacher; the student only gets the link directly when every class they belong to has this setting off.",
-              })}
-            </p>
-          </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={notifyTeachersOfStudentPasswordReset}
-                loading={updatingSettings}
-                onChange={updateNotifyTeachersOfStudentPasswordReset}
-                label={
-                  notifyTeachersOfStudentPasswordReset
-                    ? t("passwordResetEmailSettingsEnabledLabel", {}, {
-                        default: "Notify teacher of student password resets",
-                      })
-                    : t("passwordResetEmailSettingsDisabledLabel", {}, {
-                        default:
-                          "Teacher is not notified of student password resets",
-                      })
-                }
-                aria-label={
-                  notifyTeachersOfStudentPasswordReset
-                    ? t("passwordResetEmailSettingsEnabledLabel", {}, {
-                        default: "Notify teacher of student password resets",
-                      })
-                    : t("passwordResetEmailSettingsDisabledLabel", {}, {
-                        default:
-                          "Teacher is not notified of student password resets",
-                      })
-                }
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("passwordResetEmailSettingsHint", {}, {
-                  default:
-                    "When toggled off, this class’s teacher will not receive the reset link. Only when all of a student’s classes turn this off does the student receive the link alone. It is not recommended to deactivate this option when your students are under an account restriction that may prevent them from resetting their password in full autonomy.",
-                })}
-              </p>
-            </div>
-          </div>
-        </section>
+        <ConsentProtocolSettings myclass={myclass} />
+
+        <DataCollectionMilestoneCard myclass={myclass} placement="settings" />
 
         {canConfigurePhysiologicalData && (
           <section className="settingsSection" id="settings-physiological">
@@ -1064,9 +1113,9 @@ export default function Settings({ myclass, user }) {
           </section>
         )}
 
-        <div id="settings-teaching-team">
-          <TeachingTeamSettings myclass={myclass} user={user} />
-        </div>
+        {isCreator ? (
+          <h2 className="settingsGroupTitle">{groupLabels.danger}</h2>
+        ) : null}
 
         {isCreator ? (
         <section

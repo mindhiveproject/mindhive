@@ -2783,6 +2783,24 @@ const StyledClass = styled.div`
     position: sticky;
     top: 24px;
 
+    .settingsSectionNavGroups {
+      display: grid;
+      gap: 16px;
+    }
+
+    .settingsSectionNavGroup {
+      display: grid;
+      gap: 6px;
+    }
+
+    .settingsSectionNavGroupLabel {
+      padding-left: 16px;
+      color: #8a8494;
+      font: var(--MH-Type-Label-Small, 600 11px/16px Inter, sans-serif);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
     ul {
       display: grid;
       gap: 2px;
@@ -2832,6 +2850,18 @@ const StyledClass = styled.div`
     /* Leave a little air above a section the rail jumps to. */
     > * {
       scroll-margin-top: 16px;
+    }
+
+    /* Theme heading opening each group of sections. */
+    > .settingsGroupTitle {
+      margin: 32px 0 0;
+      color: #171717;
+      font: var(--MH-Type-Headline-Small, 600 24px/32px Inter, sans-serif);
+      letter-spacing: 0;
+
+      &:first-child {
+        margin-top: 0;
+      }
     }
 
     /* Sections moved in from other tabs keep the Settings rhythm. */

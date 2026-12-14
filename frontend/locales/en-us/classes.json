@@ -2340,6 +2340,14 @@
 	},
 	"proposalCardsAssignableQuestion": "Should cards be assignable to students?",
 	"settingsSectionNavLabel": "Settings sections",
+	"settingsGroups": {
+		"profile": "Class profile",
+		"people": "People",
+		"projects": "Projects & collaboration",
+		"resources": "Student resources",
+		"research": "Research & data",
+		"danger": "Danger zone"
+	},
 	"resource": {
 		"action": "Action",
 		"actions": "Actions",
