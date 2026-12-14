@@ -231,6 +231,38 @@ function preamble(nonce) {
     };
   });
 
+  // A visual gets its data from the data sources, not from connections of its
+  // own, so point an author who tries one there. 
+  var warned = {};
+  function unavailable(what) {
+    var message =
+      what + " isn't available inside visuals. Use the dashboard instead: " +
+      "add your device or stream as a data source and read its values from yq.params.";
+    if (!warned[what]) console.warn(message);
+    warned[what] = true;
+    return message;
+  }
+
+  // Only a socket the Content Security Policy actually refused.
+  document.addEventListener("securitypolicyviolation", function (event) {
+    if (/^wss?(:|$)/.test(event.blockedURI)) unavailable("This WebSocket connection");
+  });
+
+  // Web Serial is stood in for, including in browsers without it, so libraries
+  // that subscribe to it on load don't crash the sketch.
+  function refuseSerial() {
+    return Promise.reject(new Error(unavailable("Web Serial")));
+  }
+  Object.defineProperty(navigator, "serial", {
+    configurable: true,
+    value: {
+      requestPort: refuseSerial,
+      getPorts: refuseSerial,
+      addEventListener: function () {},
+      removeEventListener: function () {},
+    },
+  });
+
   window.addEventListener("error", function (event) {
     post({
       type: "error",
