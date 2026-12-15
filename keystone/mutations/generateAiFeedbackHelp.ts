@@ -109,7 +109,8 @@ export default async function generateAiFeedbackHelp(
       status,
       request,
       result: { ...result, metadata },
-      error,
+      // A non-nullable text field: leave it at its "" default on success.
+      ...(error ? { error } : {}),
       profile: { connect: { id: session.itemId } },
       updatedAt: new Date().toISOString(),
     },
