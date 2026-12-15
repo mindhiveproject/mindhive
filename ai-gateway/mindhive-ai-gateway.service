@@ -1,0 +1,22 @@
+[Unit]
+Description=MindHive AI gateway (in front of Ollama)
+After=network-online.target ollama.service tailscaled.service
+Wants=network-online.target
+# Keep retrying: on boot the Tailscale address may not exist yet.
+StartLimitIntervalSec=0
+
+[Service]
+User=mindhive-ai
+Group=mindhive-ai
+EnvironmentFile=/etc/mindhive-ai-gateway.env
+ExecStart=/usr/bin/node /opt/mindhive-ai-gateway/server.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+
+[Install]
+WantedBy=multi-user.target
