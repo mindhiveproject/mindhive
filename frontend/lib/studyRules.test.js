@@ -320,3 +320,33 @@ test("a typed rule compares only its way", () => {
   // an unknown type is a rule without one
   assert.deepEqual(why(typed("colour", "equals", 5), "5.0"), [true, "matches", "guess"]);
 });
+
+test("a rule saved with a formatted variable name reads the plain one", () => {
+  const namedBranches = [
+    {
+      name: "high",
+      rule: {
+        source: "b1",
+        variable: "<strong> anxiety_rating </strong>",
+        valueType: "number",
+        operator: "greaterThan",
+        value: 53,
+      },
+    },
+    { name: "rest", isDefault: true },
+  ];
+  const answers = { b1: { anxiety_rating: 60 } };
+  const valueOf = (source, variable) => answers[source]?.[variable];
+  assert.equal(selectBranch({ branches: namedBranches, valueOf }).branchName, "high");
+  answers.b1.anxiety_rating = 40;
+  assert.equal(selectBranch({ branches: namedBranches, valueOf }).branchName, "rest");
+  const ruleFlow = [{ type: "rule", branches: namedBranches }];
+  assert.deepEqual(
+    routingValuesFor({
+      flow: ruleFlow,
+      blockId: "b1",
+      aggregated: { anxiety_rating: 60, other: 1 },
+    }),
+    { anxiety_rating: 60 }
+  );
+});

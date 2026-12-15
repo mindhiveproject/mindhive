@@ -31,7 +31,7 @@
 // list, empty entries included, so positions here are counted the same way.
 // Plain CommonJS for node:test.
 
-const { surveySlug } = require("./studyRules");
+const { surveySlug, plainVariableName } = require("./studyRules");
 const { DOCUMENTED_TYPES } = require("./studyGraph/constants");
 const { operatorsFor } = require("./studyGraph/rules");
 const { assetParameterDefinitions } = require("./runtime/runtimeAsset");
@@ -197,9 +197,10 @@ function documentedEntries(raw) {
   return (Array.isArray(list) ? list : [])
     .map((entry) =>
       typeof entry === "string"
-        ? { name: entry, description: "", type: null }
+        ? { name: plainVariableName(entry), description: "", type: null }
         : {
-            name: entry?.varName,
+            // the name as the task saves it: documentation may format it
+            name: plainVariableName(entry?.varName),
             description: entry?.varDesc || "",
             type: documentedVarType(entry?.varType),
           }

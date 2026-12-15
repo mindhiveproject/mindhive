@@ -26,6 +26,26 @@ const {
 } = require("./studyGraph/constants");
 const { walkFlow } = require("./studyFlow");
 
+/**
+ * A variable's name as the task saves it: task documentation may format a
+ * name (e.g. "<strong> anxiety_rating </strong>"), but the summary key is
+ * the plain text, trimmed. Rules saved with a formatted name are read with
+ * the plain one too.
+ */
+function plainVariableName(name) {
+  if (typeof name !== "string") return name;
+  return name
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function isMissing(value) {
   return (
     value === undefined ||
@@ -249,7 +269,8 @@ function explainBranches({ branches, valueOf }) {
       isDefault: !!branch?.isDefault,
     };
     if (branch?.isDefault || !branch?.rule) return entry;
-    const { source, variable } = branch.rule;
+    const { source } = branch.rule;
+    const variable = plainVariableName(branch.rule.variable);
     const tested = valueOf ? valueOf(source, variable) : undefined;
     const explanation = explainRule(branch.rule, tested);
     if (!chosen && explanation.holds) {
@@ -292,7 +313,8 @@ function routingVariables(flow) {
   walkFlow(flow, (stage) => {
     if (stage?.type !== LEGACY_TYPES.rule) return;
     (stage.branches || []).forEach((branch) => {
-      const { source, variable } = branch?.rule || {};
+      const { source } = branch?.rule || {};
+      const variable = plainVariableName(branch?.rule?.variable);
       if (branch?.isDefault || !source || isMissing(variable)) return;
       if (!variables.has(source)) variables.set(source, new Set());
       variables.get(source).add(variable);
@@ -342,6 +364,7 @@ function valueText(value) {
 }
 
 module.exports = {
+  plainVariableName,
   valueText,
   surveySlug,
   isMissing,
