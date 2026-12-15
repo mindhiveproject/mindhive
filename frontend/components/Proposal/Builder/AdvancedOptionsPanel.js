@@ -4,6 +4,7 @@ import useTranslation from "next-translate/useTranslation";
 import Chip from "../../DesignSystem/Chip";
 import Button from "../../DesignSystem/Button";
 import InfoPopover from "../../DesignSystem/InfoPopover";
+import { NavbarItem, SectionNavbar } from "../../DesignSystem/Navbar";
 
 const BODY_STYLE = {
   display: "flex",
@@ -13,12 +14,6 @@ const BODY_STYLE = {
   minHeight: 0,
   padding: "0 16px 16px",
   overflowY: "auto",
-};
-
-const TABS_STYLE = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: 8,
 };
 
 export default function AdvancedOptionsPanel({
@@ -45,42 +40,51 @@ export default function AdvancedOptionsPanel({
 
   return (
     <div className="advancedOptionsPanel" style={BODY_STYLE}>
-      <div style={TABS_STYLE}>
+      <SectionNavbar
+        variant="underline"
+        showRule
+        gapless
+        aria-label={t("proposal.advancedOptionsSections", {}, {
+          default: "Advanced options sections",
+        })}
+      >
         {boardSettings ? (
-          <Chip
-            label={tClasses("boardSettings", {}, {
-              default: "Board settings",
-            })}
+          <NavbarItem
             selected={section === "boardSettings"}
             onClick={() => onSectionChange("boardSettings")}
-          />
+          >
+            {tClasses("boardSettings", {}, { default: "Board settings" })}
+          </NavbarItem>
         ) : null}
-        <Chip
-          label={t("proposal.templateSectionAutoUpdate", {}, {
-            default: "Auto-update",
-          })}
+        <NavbarItem
           selected={section === "autoUpdate"}
           onClick={() => onSectionChange("autoUpdate")}
-        />
+        >
+          {t("proposal.templateSectionAutoUpdate", {}, {
+            default: "Auto-update",
+          })}
+        </NavbarItem>
         {proposalBuildMode && (
-          <Chip
-            label={t("proposal.templateSectionStudentSettings", {}, {
-              default: "Student settings",
-            })}
+          <NavbarItem
             selected={section === "studentSettings"}
             onClick={() => onSectionChange("studentSettings")}
-          />
+          >
+            {t("proposal.templateSectionStudentSettings", {}, {
+              default: "Student settings",
+            })}
+          </NavbarItem>
         )}
         {proposalBuildMode && isAdmin && (
-          <Chip
-            label={t("proposal.templateSectionAdminSettings", {}, {
-              default: "Admin settings",
-            })}
+          <NavbarItem
             selected={section === "adminSettings"}
             onClick={() => onSectionChange("adminSettings")}
-          />
+          >
+            {t("proposal.templateSectionAdminSettings", {}, {
+              default: "Admin settings",
+            })}
+          </NavbarItem>
         )}
-      </div>
+      </SectionNavbar>
 
       {section === "boardSettings" && boardSettings}
 

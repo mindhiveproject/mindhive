@@ -184,6 +184,11 @@ const nextConfig = {
       ...(config.ignoreWarnings || []),
       { module: /@vladmandic\/face-api/ },
     ];
+    // Without this, face-api fails to load in production builds.
+    config.module.rules.push({
+      test: /@vladmandic[\\/]face-api[\\/]dist[\\/]face-api\.esm\.js$/,
+      loader: path.resolve(__dirname, "lib/faceApiSwcFixLoader.js"),
+    });
     return config;
   },
   i18n: {

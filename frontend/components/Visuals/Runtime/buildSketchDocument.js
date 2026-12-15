@@ -62,8 +62,9 @@ export const PROTOCOL = "yq-visual/1";
 
 /**
  * Runs before any user code. Sets up the things the sketch talks to — the
- * `yq` namespace holding the live `params`, `sources`, `declareParameters` and
- * `sendEvent` — plus the log/error relay and the channel back to the app.
+ * `yq` namespace holding the live `params`, `sources`, `declareParameters`,
+ * `sendEvent` and `write` — plus the log/error relay and the channel back to the
+ * app.
  *
  * The channel is a private `MessagePort`. The frame is sandboxed *without*
  * `allow-same-origin`, so its origin is opaque: it can only reach the parent
@@ -136,6 +137,10 @@ function preamble(nonce) {
     params: window.params,
     declareParameters: window.declareParameters,
     sendEvent: window.sendEvent,
+    // Sends a number, or an array of them, to an actuator on a connected board.
+    write: function (actuator, values) {
+      post({ type: "write", actuator: String(actuator), values: values });
+    },
   };
   Object.defineProperty(window.yq, "sources", {
     enumerable: true,
@@ -224,6 +229,38 @@ function preamble(nonce) {
       });
       return original.apply(console, arguments);
     };
+  });
+
+  // A visual gets its data from the data sources, not from connections of its
+  // own, so point an author who tries one there. 
+  var warned = {};
+  function unavailable(what) {
+    var message =
+      what + " isn't available inside visuals. Use the dashboard instead: " +
+      "add your device or stream as a data source and read its values from yq.params.";
+    if (!warned[what]) console.warn(message);
+    warned[what] = true;
+    return message;
+  }
+
+  // Only a socket the Content Security Policy actually refused.
+  document.addEventListener("securitypolicyviolation", function (event) {
+    if (/^wss?(:|$)/.test(event.blockedURI)) unavailable("This WebSocket connection");
+  });
+
+  // Web Serial is stood in for, including in browsers without it, so libraries
+  // that subscribe to it on load don't crash the sketch.
+  function refuseSerial() {
+    return Promise.reject(new Error(unavailable("Web Serial")));
+  }
+  Object.defineProperty(navigator, "serial", {
+    configurable: true,
+    value: {
+      requestPort: refuseSerial,
+      getPorts: refuseSerial,
+      addEventListener: function () {},
+      removeEventListener: function () {},
+    },
   });
 
   window.addEventListener("error", function (event) {

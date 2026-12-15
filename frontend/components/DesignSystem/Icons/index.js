@@ -639,13 +639,21 @@ export const TerminalIcon = filledIcon(
   "M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10zm-2-1h-6v-2h6v2zM7.5 17l-1.41-1.41L8.67 13l-2.59-2.59L7.5 9l4 4-4 4z",
 );
 
-// A parent node feeding two children (Material Symbols "lan" in spirit): the
-// Study Builder's Tidy up, which lays the blocks out as that tree.
+// A parent node feeding two children (Material Symbols "lan" in spirit).
 export const NetworkIcon = filledIcon(
   "NetworkIcon",
   0,
   0,
   "M8 2h8v7h-3v2h5v4h3v7h-8v-7h3v-2H8v2h3v7H3v-7h3v-4h5V9H8V2z",
+);
+
+// Material Symbols "mop" (outlined, weight 400): the Study Builder's Tidy up,
+// which cleans the canvas up into a tree.
+export const MopIcon = filledIcon(
+  "MopIcon",
+  0,
+  0,
+  "M11,11h2V4q0-0.43-0.29-0.71T12,3T11.29,3.29T11,4v7ZM5,15H19V13H5v2ZM3.55,21H6V19q0-0.43 0.29-0.71T7,18t0.71,0.29T8,19v2h3V19q0-0.43 0.29-0.71T12,18t0.71,0.29T13,19v2h3V19q0-0.43 0.29-0.71T17,18t0.71,0.29T18,19v2h2.45l-1-4H4.55l-1,4Zm16.9,2H3.55q-0.98,0-1.58-0.77T1.63,20.5L3,15V13q0-0.83 0.59-1.41T5,11H9V4Q9,2.75 9.88,1.88T12,1t2.13,0.88T15,4v7h4q0.83,0 1.41,0.59Q21,12.18 21,13v2l1.38,5.5q0.33,0.95-0.29,1.73T20.45,23ZM19,13H5H19Zm-6-2H11q0,0 0.29,0T12,11t0.71,0T13,11Z",
 );
 
 export const ShareIcon = filledIcon(

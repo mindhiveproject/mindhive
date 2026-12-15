@@ -12,6 +12,7 @@ import useForm from "../../../lib/useForm";
 import ConsentForm from "./ConsentForm";
 import ConsentSettings from "./ConsentSettings";
 import useConsentSections from "./useConsentSections";
+import { consentEditBlock } from "./consentProtocolLevel";
 import {
   finalizeInfo,
   normalizeInfo,
@@ -75,6 +76,11 @@ export default function ConsentPage({ code, user, query }) {
     (consent?.author?.id === user?.id ||
       consent?.collaborators?.some((c) => c?.id === user?.id));
 
+  // the forms stay read-only when approved, or for a student's copy in a
+  // class that allows no edits; settings then open read-only
+  const editBlock = canEdit ? consentEditBlock(consent, user) : null;
+  const canEditForms = canEdit && !editBlock;
+
   if (action === "status" && canEdit) {
     // Status area: placeholder until the design is ready
     return <div className="consentStatus" />;
@@ -84,7 +90,7 @@ export default function ConsentPage({ code, user, query }) {
     return <ConsentSettings consent={consent} user={user} />;
   }
 
-  if (action === "edit" && canEdit) {
+  if (action === "edit" && canEditForms) {
     return (
       <EditConsent consent={consent} user={user} initialForm={query?.form} />
     );
@@ -95,6 +101,8 @@ export default function ConsentPage({ code, user, query }) {
       consent={consent}
       user={user}
       canEdit={canEdit}
+      canEditForms={canEditForms}
+      editBlock={editBlock}
       isReviewer={isReviewer}
     />
   );

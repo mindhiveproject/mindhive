@@ -786,6 +786,8 @@
 		"updateStudyStatus": "Update Study Status",
 		"updating": "Updating...",
 		"username": "Username",
+		"copyStudentEmail": "Copy email: {{email}}",
+		"studentEmailCopied": "Email copied",
 		"viewCreateOrAssignProjects": "View, create, or assign projects for the student",
 		"viewProjectBoard": "View Project Board",
 		"notSubmittedYet": "{{student}} hasn't submitted {{stage}} yet. Once they do, you can reopen it here for edits.",
@@ -2338,6 +2340,14 @@
 	},
 	"proposalCardsAssignableQuestion": "Should cards be assignable to students?",
 	"settingsSectionNavLabel": "Settings sections",
+	"settingsGroups": {
+		"profile": "Class profile",
+		"people": "People",
+		"projects": "Projects & collaboration",
+		"resources": "Student resources",
+		"research": "Research & data",
+		"danger": "Danger zone"
+	},
 	"resource": {
 		"action": "Action",
 		"actions": "Actions",
@@ -2681,28 +2691,73 @@
 		"visible": "Visible",
 		"visibleCount": "{{visible}} of {{total}} visible"
 	},
-	"studentCollaborators": {
-		"title": "Collaborators on student work",
-		"description": "Students can add and remove collaborators on their own project boards and studies.",
-		"enabledLabel": "Students can manage collaborators",
-		"disabledLabel": "Only teachers and mentors manage collaborators",
-		"hint": "Teachers and mentors can always manage collaborators. Turning this off does not remove collaborators already added.",
-		"updateError": "Failed to update the collaborators setting"
+	"studentPermissions": {
+		"objectColumn": "Student work",
+		"allowed": "Allowed",
+		"notAllowed": "Not allowed",
+		"notes": {
+			"notApplicable": "—"
+		},
+		"updateError": "Failed to update the student permission",
+		"sharing": {
+			"title": "Sharing",
+			"description": "Choose whether students may share their data journals and datasets with their project or study team, or must keep them private.",
+			"hint": "Teachers and mentors can always share. Turning sharing off does not make journals or datasets already shared private again.",
+			"columns": {
+				"shareWithTeam": "Share with their team"
+			},
+			"rows": {
+				"journals": "Data journals",
+				"datasets": "Datasets"
+			}
+		},
+		"collaborators": {
+			"title": "Collaborators",
+			"description": "Choose whether students may add and remove the collaborators on the boards, studies, data journals and consent protocols they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
+			"hint": "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
+			"columns": {
+				"collaborators": "Add & remove collaborators",
+				"multiplePerTemplate": "Make more than one per template"
+			},
+			"rows": {
+				"boards": "Project boards",
+				"studies": "Studies",
+				"journals": "Data journals",
+				"consents": "Consent protocols"
+			}
+		}
 	},
-	"taskSharing": {
-		"title": "Sharing between students",
-		"description": "Students can share a copy of their tasks, surveys and blocks with classmates and with this class’s teachers and mentors. Each person gets their own copy, so nobody can change someone else’s work.",
-		"enabledLabel": "Students can share with the class",
-		"disabledLabel": "Students cannot share with the class",
-		"hint": "Teachers and mentors can always share with the class. Turning this off does not remove copies students already added.",
-		"updateError": "Failed to update the sharing setting"
-	},
-	"journalSharing": {
-		"title": "Sharing data journals",
-		"description": "Students’ data journals start private: only they and the teaching team can see them. Turn this on to let students share their journals with their project or study team.",
-		"enabledLabel": "Students can share their journals",
-		"disabledLabel": "Students’ journals stay private",
-		"hint": "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
-		"updateError": "Failed to update the journal sharing setting"
+	"consentProtocols": {
+		"title": "Consent protocols",
+		"description": "Which consent protocols students can copy and attach to their studies. Protocols your teaching team links to this class are shared with its students.",
+		"hint": "A study in several classes follows the strictest of their settings. Protocols already attached to studies stay attached when you change this.",
+		"updateError": "Failed to update the consent protocol setting",
+		"own": {
+			"label": "Students may also write their own protocol",
+			"description": "Each student can write one protocol from scratch for this class. Like an edited copy, it needs teacher approval before it can be attached to a study.",
+			"unavailable": "Available when students may edit their copies, since a protocol a student writes needs your review."
+		},
+		"levels": {
+			"off": {
+				"label": "Off",
+				"description": "Students can't attach consent protocols to their studies."
+			},
+			"team-locked": {
+				"label": "Teaching team protocols, no edits",
+				"description": "Students copy protocols the teaching team shared with the class. Copies can't be edited and are approved at once."
+			},
+			"team-editable": {
+				"label": "Teaching team protocols, edits allowed",
+				"description": "Students copy protocols the teaching team shared and may edit them. Edited copies need teacher approval."
+			},
+			"team-public-locked": {
+				"label": "Teaching team and public protocols, no edits",
+				"description": "Students also copy public protocols. Copies can't be edited and are approved at once."
+			},
+			"team-public-editable": {
+				"label": "Teaching team and public protocols, edits allowed",
+				"description": "Students also copy public protocols and may edit them. Edited copies need teacher approval."
+			}
+		}
 	}
 }

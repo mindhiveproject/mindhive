@@ -447,6 +447,7 @@ export default function Dashboard({ myclass }) {
           id: student?.id,
           publicId: student?.publicId,
           username: student?.username,
+          email: student?.email,
           project,
           projects,
           projectId,

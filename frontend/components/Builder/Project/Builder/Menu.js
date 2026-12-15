@@ -23,29 +23,29 @@ const ICON_MASK = (src) => ({
   maskPosition: "center",
 });
 
-function MediumIcon({ src }) {
+export function MediumIcon({ src }) {
   return <span aria-hidden style={ICON_MASK(src)} />;
 }
 
-export default function Menu({
-  canvas,
-  user,
-  addFunctions,
-  study,
-  handleChange,
-  handleMultipleUpdate,
-  tab,
-  setTab,
-  isCanvasLocked = false,
-}) {
-  const { t } = useTranslation("builder");
-
-  const labels = {
+export function menuLabels(t) {
+  return {
     addBlock: t("menu.addBlock", {}, { default: "Add a block" }),
     flow: t("menu.studyFlow", {}, { default: "Study Flow" }),
     study: t("menu.settings", {}, { default: "Settings" }),
   };
+}
 
+export const MENU_TAB_ICONS = {
+  addBlock: "/assets/icons/builder/medium-add.svg",
+  flow: "/assets/icons/builder/medium-study-flow.svg",
+  study: "/assets/icons/builder/medium-settings.svg",
+};
+
+// The side panel's three tabs. Rendered in the side panel's header (beside
+// its collapse toggle), apart from the tab content below.
+export function MenuTabs({ tab, setTab }) {
+  const { t } = useTranslation("builder");
+  const labels = menuLabels(t);
   // Collapse from the navbar's own width, not the viewport. Window media
   // queries went icon-only while the side panel still had room for labels.
   const navRef = useRef(null);
@@ -74,52 +74,50 @@ export default function Menu({
   const isItemCollapsed = (key) =>
     navState === "icons" || (navState === "compact" && tab !== key);
 
+  const tabs = [
+    { key: "addBlock", id: "addBlock" },
+    { key: "flow", id: "flow" },
+    { key: "study", id: "studySettings" },
+  ];
+
+  return (
+    <div className="sidepanelNavbar" ref={navRef}>
+      <Navbar variant="underline">
+        {tabs.map(({ key, id }) => (
+          <NavbarItem
+            key={key}
+            selected={tab === key}
+            collapsed={isItemCollapsed(key)}
+            onClick={() => setTab(key)}
+            leadingIcon={
+              isItemCollapsed(key) ? (
+                <MediumIcon src={MENU_TAB_ICONS[key]} />
+              ) : undefined
+            }
+            tooltipContent={isItemCollapsed(key) ? labels[key] : undefined}
+            id={id}
+          >
+            {labels[key]}
+          </NavbarItem>
+        ))}
+      </Navbar>
+    </div>
+  );
+}
+
+export default function Menu({
+  canvas,
+  user,
+  addFunctions,
+  study,
+  handleChange,
+  handleMultipleUpdate,
+  tab,
+  setTab,
+  isCanvasLocked = false,
+}) {
   return (
     <>
-      <div className="sidepanelNavbar" ref={navRef}>
-        <Navbar variant="underline">
-          <NavbarItem
-            selected={tab === "addBlock"}
-            collapsed={isItemCollapsed("addBlock")}
-            onClick={() => setTab("addBlock")}
-            leadingIcon={
-              isItemCollapsed("addBlock") ? <MediumIcon src="/assets/icons/builder/medium-add.svg" /> : undefined
-         
-            }
-            tooltipContent={
-              isItemCollapsed("addBlock") ? labels.addBlock : undefined
-            }
-            id="addBlock"
-          >
-            {labels.addBlock}
-          </NavbarItem>
-          <NavbarItem
-            selected={tab === "flow"}
-            collapsed={isItemCollapsed("flow")}
-            onClick={() => setTab("flow")}
-            leadingIcon={
-              isItemCollapsed("flow") ? <MediumIcon src="/assets/icons/builder/medium-study-flow.svg" /> : undefined
-            }
-            tooltipContent={isItemCollapsed("flow") ? labels.flow : undefined}
-            id="flow"
-          >
-            {labels.flow}
-          </NavbarItem>
-          <NavbarItem
-            selected={tab === "study"}
-            collapsed={isItemCollapsed("study")}
-            onClick={() => setTab("study")}
-            leadingIcon={
-              isItemCollapsed("study") ? <MediumIcon src="/assets/icons/builder/medium-settings.svg" /> : undefined
-            }
-            tooltipContent={isItemCollapsed("study") ? labels.study : undefined}
-            id="studySettings"
-          >
-            {labels.study}
-          </NavbarItem>
-        </Navbar>
-      </div>
-
       {tab === "addBlock" && (
         <ComponentSelector
           canvas={canvas}

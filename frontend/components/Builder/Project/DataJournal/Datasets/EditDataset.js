@@ -14,6 +14,8 @@ import {
   canRenameDatasource,
   getDatasourceDeleteDisabledReason,
 } from "../../../../../lib/dataJournalDatasources";
+import useStudentPermission from "../../../../../lib/useStudentPermission";
+import { STUDENT_PERMISSION_KEYS } from "../../../../../lib/classStudentPermissions";
 
 export default function EditDataset({ dataset, user, onCancel, refetchDatasources }) {
   const { t } = useTranslation("builder");
@@ -28,6 +30,15 @@ export default function EditDataset({ dataset, user, onCancel, refetchDatasource
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  // A class can keep its students' datasets private: no collaborators then
+  // (lib/classStudentPermissions.js; enforced by the server too).
+  const { allowed: canShareWithTeam, loading: sharingRuleLoading } =
+    useStudentPermission({
+      key: STUDENT_PERMISSION_KEYS.datasetSharing,
+      studyIds: [dataset.study?.id],
+      projectIds: [dataset.project?.id],
+      user,
+    });
 
   const [updateDatasource] = useMutation(UPDATE_DATASOURCE, {
     onCompleted: () => {
@@ -214,20 +225,32 @@ export default function EditDataset({ dataset, user, onCancel, refetchDatasource
       </div>
 
       {/* Who else can see and edit it: people picked from its team */}
-      <div style={{ marginBottom: "20px" }}>
-        <CollaboratorPicker
-          datasourceId={dataset.id}
-          current={dataset.collaborators || []}
-          selected={collaboratorIds}
-          onChange={setCollaboratorIds}
-          disabled={renameDisabled}
-          linked={Boolean(
-            dataset.study?.id ||
-              dataset.project?.id ||
-              (dataset.journal || []).length,
-          )}
-        />
-      </div>
+      {!canShareWithTeam && !sharingRuleLoading ? (
+        <p
+          className="MH-Type-Body-Base"
+          style={{ marginBottom: "20px", color: "#6a6a6a" }}
+        >
+          {t("dataJournal.datasets.sharing.noCollaborators", {}, {
+            default:
+              "Your class keeps students’ datasets private, so you can’t add collaborators.",
+          })}
+        </p>
+      ) : (
+        <div style={{ marginBottom: "20px" }}>
+          <CollaboratorPicker
+            datasourceId={dataset.id}
+            current={dataset.collaborators || []}
+            selected={collaboratorIds}
+            onChange={setCollaboratorIds}
+            disabled={renameDisabled}
+            linked={Boolean(
+              dataset.study?.id ||
+                dataset.project?.id ||
+                (dataset.journal || []).length,
+            )}
+          />
+        </div>
+      )}
 
       {loading && (
         <p

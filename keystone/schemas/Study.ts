@@ -18,8 +18,32 @@ import {
   isAdmin,
 } from "../access";
 import { keepHiddenLinksOnSet } from "../lib/keepHiddenLinks";
+const { loadCollaboratorCheck } = require("../lib/studentCollaborators");
 
 const { isTrustedSession } = require("../lib/studyDataCollection");
+const {
+  isStudentSession,
+  checkStudentAttach,
+  relationInputIds,
+} = require("../lib/consentProtocols");
+
+// The classes a study will have after this write
+async function studyClassIdsAfter(context: any, operation: string, inputData: any, item: any) {
+  const input = inputData?.classes;
+  let ids: string[] = [];
+  if (operation === "update" && item?.id) {
+    const study = await context.sudo().query.Study.findOne({
+      where: { id: String(item.id) },
+      query: "classes { id }",
+    });
+    ids = (study?.classes || []).map((c: any) => String(c.id));
+  }
+  if (!input) return ids;
+  if (input.set) ids = relationInputIds({ set: input.set });
+  ids = [...ids, ...relationInputIds({ connect: input.connect })];
+  const removed = relationInputIds({ connect: input.disconnect });
+  return [...new Set(ids)].filter((id) => !removed.includes(id));
+}
 
 const LOCKED_DATA_COLLECTION = ["SUBMITTED", "FINISHED"];
 
@@ -123,6 +147,21 @@ export const Study = list({
             return inputData.collaborators;
           }
         },
+        // Students change a class study's team only when the class lets them
+        // (Class.settings.studentsManageStudyCollaborators, falling back to
+        // studentsManageCollaborators;
+        // lib/studentCollaborators.js).
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          const error = await loadCollaboratorCheck({
+            list: "Study",
+            operation,
+            inputData,
+            item,
+            context,
+            isAdmin: isAdmin({ session: context.session } as any),
+          });
+          if (error) addValidationError(error);
+        },
       },
     }),
     // tasks: relationship to tasks,
@@ -137,6 +176,48 @@ export const Study = list({
     consent: relationship({
       ref: "Consent.studies",
       many: true,
+      hooks: {
+        // Students attach only their own approved copies, as their study's
+        // classes allow (lib/consentProtocols.js). Protocols already attached
+        // stay, even if they no longer qualify.
+        async validateInput({ operation, inputData, item, context, addValidationError }) {
+          const input = (inputData as any)?.consent;
+          if (!input || !isStudentSession(context.session)) return;
+          let existing: string[] = [];
+          if (operation === "update" && item?.id) {
+            const study = await context.sudo().query.Study.findOne({
+              where: { id: String(item.id) },
+              query: "consent { id }",
+            });
+            existing = (study?.consent || []).map((c: any) => String(c.id));
+          }
+          const added = relationInputIds(input).filter(
+            (id: string) => !existing.includes(id)
+          );
+          if (added.length === 0) return;
+
+          const classIds = await studyClassIdsAfter(context, operation, inputData, item);
+          const classes = classIds.length
+            ? await context.sudo().query.Class.findMany({
+                where: { id: { in: classIds } },
+                query: "id title settings",
+              })
+            : [];
+          const consents = await context.sudo().query.Consent.findMany({
+            where: { id: { in: added } },
+            query:
+              "id title settings class { id } author { id } collaborators { id } copiedFrom { id }",
+          });
+          for (const consent of consents) {
+            const check = checkStudentAttach({
+              consent,
+              classes,
+              userId: context.session?.itemId,
+            });
+            if (!check.ok) addValidationError(check.reason);
+          }
+        },
+      },
     }),
     proposal: relationship({
       ref: "ProposalBoard.study",

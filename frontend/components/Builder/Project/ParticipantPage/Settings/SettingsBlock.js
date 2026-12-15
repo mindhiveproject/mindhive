@@ -1,4 +1,4 @@
-import ConsentSelector from "./ConsentSelector";
+import ConsentSettingRow from "./ConsentSelector";
 import useTranslation from "next-translate/useTranslation";
 
 import ToggleSwitch from "../../../../DesignSystem/ToggleSwitch";
@@ -36,6 +36,22 @@ export default function SettingBlock({
   const title = t(`settingsBlock.${key}`);
   const checked = isReverse ? !value : value;
 
+  if (name === "consentObtained") {
+    return (
+      <ConsentSettingRow
+        user={user}
+        study={study}
+        handleChange={handleChange}
+        title={title}
+        description={t(`settingsBlock.${key}Desc`)}
+        checked={!!checked}
+        onToggle={() => handleSettingsChange({ target: { name } })}
+        hasIRBAccess={hasIRBAccess}
+        isLocked={isLocked}
+      />
+    );
+  }
+
   return (
     <div className="settingsRow">
       <div className="settingsRowMain">
@@ -53,23 +69,6 @@ export default function SettingBlock({
           onChange={() => handleSettingsChange({ target: { name } })}
         />
       </div>
-
-      {name === "consentObtained" && value && (
-        <div className="consentArea">
-          {hasIRBAccess ? (
-            <ConsentSelector
-              user={user}
-              study={study}
-              handleChange={handleChange}
-              disabled={isLocked}
-            />
-          ) : (
-            <p className="settingsSectionNote">
-              {t("settingsBlock.onlyTeachersCanEditIRB")}
-            </p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

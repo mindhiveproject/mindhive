@@ -16,8 +16,8 @@ function getScrollParent(node) {
   return window;
 }
 
-// Minimal "on this page" rail for the Settings tab: lists the sections,
-// highlights the one in view and scrolls to a section on click.
+// Minimal "on this page" rail for the Settings tab: lists the sections under
+// their theme, highlights the one in view and scrolls to a section on click.
 export default function SettingsSectionNav({ sections, ariaLabel }) {
   const navRef = useRef(null);
   const [activeId, setActiveId] = useState(sections[0]?.id ?? null);
@@ -95,25 +95,51 @@ export default function SettingsSectionNav({ sections, ariaLabel }) {
     el.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
+  // Consecutive sections sharing a `group` render under that group's label.
+  const groups = [];
+  sections.forEach((section) => {
+    const last = groups[groups.length - 1];
+    if (last && last.key === section.group) {
+      last.sections.push(section);
+    } else {
+      groups.push({
+        key: section.group,
+        label: section.groupLabel,
+        sections: [section],
+      });
+    }
+  });
+
+  const renderLink = (section) => (
+    <li key={section.id}>
+      <a
+        href={`#${section.id}`}
+        className={section.id === activeId ? "active" : undefined}
+        aria-current={section.id === activeId ? "true" : undefined}
+        onClick={(event) => {
+          event.preventDefault();
+          goTo(section.id);
+        }}
+      >
+        {section.label}
+      </a>
+    </li>
+  );
+
   return (
     <nav ref={navRef} className="settingsSectionNav" aria-label={ariaLabel}>
-      <ul>
-        {sections.map((section) => (
-          <li key={section.id}>
-            <a
-              href={`#${section.id}`}
-              className={section.id === activeId ? "active" : undefined}
-              aria-current={section.id === activeId ? "true" : undefined}
-              onClick={(event) => {
-                event.preventDefault();
-                goTo(section.id);
-              }}
-            >
-              {section.label}
-            </a>
-          </li>
+      <div className="settingsSectionNavGroups">
+        {groups.map((group, index) => (
+          <div className="settingsSectionNavGroup" key={group.key ?? index}>
+            {group.label ? (
+              <span className="settingsSectionNavGroupLabel">
+                {group.label}
+              </span>
+            ) : null}
+            <ul>{group.sections.map(renderLink)}</ul>
+          </div>
         ))}
-      </ul>
+      </div>
     </nav>
   );
 }

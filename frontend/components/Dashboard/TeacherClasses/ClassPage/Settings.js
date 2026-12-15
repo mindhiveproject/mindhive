@@ -36,32 +36,16 @@ import ProjectsTemplatePanel from "./Projects/ProjectsTemplatePanel";
 import MessageCard from "../../../DesignSystem/MessageCard";
 import ClassMentors from "./Mentors";
 import SettingsSectionNav from "./SettingsSectionNav";
+import StudentPermissionsGrid, {
+  COLLABORATORS_GRID,
+  SHARING_GRID,
+} from "./StudentPermissionsGrid";
 import DataCollectionMilestoneCard from "./StudiesTab/DataCollectionMilestoneCard";
+import ConsentProtocolSettings from "./ConsentProtocolSettings";
 
 function getNotifyTeachersOfStudentPasswordReset(settings) {
   if (!settings || typeof settings !== "object") return true;
   return settings.notifyTeachersOfStudentPasswordReset !== false;
-}
-
-// Students may share their tasks, surveys and blocks with people in the class
-// only once a teacher turns it on; unset means off (keystone/lib/taskShare.js
-// reads the same key).
-function getStudentTaskSharing(settings) {
-  return settings?.allowStudentTaskSharing === true;
-}
-
-// Students may add and remove collaborators on their own project boards and
-// studies only once a teacher turns it on; unset means off
-// (frontend/lib/studyBoardLinks.js reads the same key).
-function getStudentsManageCollaborators(settings) {
-  return settings?.studentsManageCollaborators === true;
-}
-
-// Students may share their data journals with their team (make them not
-// private) only once a teacher turns it on; unset means off
-// (keystone/lib/journalAccess.js reads the same key).
-function getStudentJournalSharing(settings) {
-  return settings?.allowStudentJournalSharing === true;
 }
 
 function getPhysiologicalDataEnabled(settings) {
@@ -104,14 +88,6 @@ export default function Settings({ myclass, user }) {
   );
   const [notifyTeachersOfStudentPasswordReset, setNotifyTeachersOfStudentPasswordReset] =
     useState(() => getNotifyTeachersOfStudentPasswordReset(myclass?.settings));
-  const [studentTaskSharing, setStudentTaskSharing] = useState(() =>
-    getStudentTaskSharing(myclass?.settings)
-  );
-  const [studentJournalSharing, setStudentJournalSharing] = useState(() =>
-    getStudentJournalSharing(myclass?.settings)
-  );
-  const [studentsManageCollaborators, setStudentsManageCollaborators] =
-    useState(() => getStudentsManageCollaborators(myclass?.settings));
   const [physiologicalDataEnabled, setPhysiologicalDataEnabled] = useState(() =>
     getPhysiologicalDataEnabled(myclass?.settings)
   );
@@ -126,20 +102,6 @@ export default function Settings({ myclass, user }) {
       getNotifyTeachersOfStudentPasswordReset(myclass?.settings)
     );
   }, [myclass?.settings?.notifyTeachersOfStudentPasswordReset]);
-
-  useEffect(() => {
-    setStudentTaskSharing(getStudentTaskSharing(myclass?.settings));
-  }, [myclass?.settings?.allowStudentTaskSharing]);
-
-  useEffect(() => {
-    setStudentJournalSharing(getStudentJournalSharing(myclass?.settings));
-  }, [myclass?.settings?.allowStudentJournalSharing]);
-
-  useEffect(() => {
-    setStudentsManageCollaborators(
-      getStudentsManageCollaborators(myclass?.settings)
-    );
-  }, [myclass?.settings?.studentsManageCollaborators]);
 
   useEffect(() => {
     setPhysiologicalDataEnabled(
@@ -258,81 +220,6 @@ export default function Settings({ myclass, user }) {
         err?.message ||
           t("passwordResetEmailUpdateError", {}, {
             default: "Failed to update password reset email setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentsManageCollaborators = (enabled) => {
-    const previousValue = studentsManageCollaborators;
-    setStudentsManageCollaborators(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          studentsManageCollaborators: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentsManageCollaborators(previousValue);
-      alert(
-        err?.message ||
-          t("studentCollaborators.updateError", {}, {
-            default: "Failed to update the collaborators setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentTaskSharing = (enabled) => {
-    const previousValue = studentTaskSharing;
-    setStudentTaskSharing(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          allowStudentTaskSharing: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentTaskSharing(previousValue);
-      alert(
-        err?.message ||
-          t("taskSharing.updateError", {}, {
-            default: "Failed to update the sharing setting",
-          })
-      );
-    });
-  };
-
-  const updateStudentJournalSharing = (enabled) => {
-    const previousValue = studentJournalSharing;
-    setStudentJournalSharing(enabled);
-    const existingSettings =
-      myclass?.settings && typeof myclass.settings === "object"
-        ? myclass.settings
-        : {};
-    updateClassSettings({
-      variables: {
-        settings: {
-          ...existingSettings,
-          allowStudentJournalSharing: enabled,
-        },
-      },
-    }).catch((err) => {
-      setStudentJournalSharing(previousValue);
-      alert(
-        err?.message ||
-          t("journalSharing.updateError", {}, {
-            default: "Failed to update the journal sharing setting",
           })
       );
     });
@@ -607,155 +494,118 @@ export default function Settings({ myclass, user }) {
   );
 
   const isCreator = isClassCreator(myclass, user?.id);
-  // Order matches the page; labels reuse each section's own heading.
+  // Sections grouped by theme; order matches the page. Labels reuse each
+  // section's own heading, groups label the rail and the page.
+  const groupLabels = {
+    profile: t("settingsGroups.profile", {}, { default: "Class profile" }),
+    people: t("settingsGroups.people", {}, { default: "People" }),
+    projects: t("settingsGroups.projects", {}, {
+      default: "Projects & collaboration",
+    }),
+    research: t("settingsGroups.research", {}, {
+      default: "Research & data",
+    }),
+    resources: t("settingsGroups.resources", {}, {
+      default: "Student resources",
+    }),
+    danger: t("settingsGroups.danger", {}, { default: "Danger zone" }),
+  };
   const navSections = [
     {
-      id: "project-boards",
-      label: t("projects.templateManagement", {}, { default: "Class board" }),
-    },
-    {
-      id: "mentors",
-      label: t("navigation.mentors", {}, { default: "Mentors" }),
-    },
-    {
-      id: "settings-network",
-      label: t("classNetworkSettingsTitle", {}, { default: "Network settings" }),
-    },
-    {
+      group: "profile",
       id: "settings-description",
       label: t("classDescriptionSettingsTitle", {}, {
         default: "Class description",
       }),
     },
     {
+      group: "profile",
       id: "settings-curriculum",
       label: t("classCurriculum", {}, { default: "Class Curriculum" }),
     },
     {
-      id: "settings-tasks",
-      label: t("taskVisibility.title", {}, { default: "Tasks & surveys" }),
+      group: "profile",
+      id: "settings-network",
+      label: t("classNetworkSettingsTitle", {}, { default: "Network settings" }),
     },
     {
-      id: "settings-task-sharing",
-      label: t("taskSharing.title", {}, { default: "Sharing between students" }),
+      group: "people",
+      id: "settings-teaching-team",
+      label: t("teachingTeam.title", {}, { default: "Teaching team" }),
     },
     {
-      id: "settings-journal-sharing",
-      label: t("journalSharing.title", {}, { default: "Sharing data journals" }),
+      group: "people",
+      id: "mentors",
+      label: t("navigation.mentors", {}, { default: "Mentors" }),
     },
     {
-      id: "settings-student-collaborators",
-      label: t("studentCollaborators.title", {}, {
-        default: "Collaborators on student work",
-      }),
-    },
-    {
-      id: "settings-studies",
-      label: t("studyVisibility.title", {}, { default: "Featured studies" }),
-    },
-    {
-      id: "settings-data-collection",
-      label: t("studies.milestoneCard.title", {}, {
-        default: "Data collection milestone",
-      }),
-    },
-    {
+      group: "people",
       id: "settings-password-reset",
       label: t("passwordResetEmailSettingsTitle", {}, {
         default: "Student password reset emails",
       }),
     },
+    {
+      group: "projects",
+      id: "project-boards",
+      label: t("projects.templateManagement", {}, { default: "Class board" }),
+    },
+    {
+      group: "projects",
+      id: "settings-student-sharing",
+      label: t("studentPermissions.sharing.title", {}, {
+        default: "Sharing",
+      }),
+    },
+    {
+      group: "projects",
+      id: "settings-student-collaborators",
+      label: t("studentPermissions.collaborators.title", {}, {
+        default: "Collaborators",
+      }),
+    },
+    {
+      group: "resources",
+      id: "settings-tasks",
+      label: t("taskVisibility.title", {}, { default: "Tasks & surveys" }),
+    },
+    {
+      group: "resources",
+      id: "settings-studies",
+      label: t("studyVisibility.title", {}, { default: "Featured studies" }),
+    },
+    {
+      group: "research",
+      id: "settings-consent-protocols",
+      label: t("consentProtocols.title", {}, { default: "Consent protocols" }),
+    },
+    {
+      group: "research",
+      id: "settings-data-collection",
+      label: t("studies.milestoneCard.title", {}, {
+        default: "Data collection milestone",
+      }),
+    },
     canConfigurePhysiologicalData && {
+      group: "research",
       id: "settings-physiological",
       label: t("physiologicalDataSettingsTitle", {}, {
         default: "Physiological data",
       }),
     },
-    {
-      id: "settings-teaching-team",
-      label: t("teachingTeam.title", {}, { default: "Teaching team" }),
+    isCreator && {
+      group: "danger",
+      id: "settings-delete-class",
+      label: t("deleteYourClass"),
     },
-    isCreator && { id: "settings-delete-class", label: t("deleteYourClass") },
-  ].filter(Boolean);
+  ]
+    .filter(Boolean)
+    .map((section) => ({ ...section, groupLabel: groupLabels[section.group] }));
 
   return (
     <div className="settingsLayout">
       <div className="settings">
-        <div className="classTabPage" id="project-boards">
-          <ProjectsTemplatePanel myclass={myclass} user={user} />
-        </div>
-
-        <ClassMentors myclass={myclass} user={user} />
-
-        <section className="settingsSection" id="settings-network">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("classNetworkSettingsTitle", {}, {
-                default: "Network settings",
-              })}
-            </h3>
-            <p>
-              {t("classNetworksSettingsDescription", {}, {
-                default: "The networks this class belongs to.",
-              })}
-            </p>
-            {classNetworks.length > 0 && canAccessNetworkManagement ? (
-              <div className="networkSectionActions">
-                <DesignSystemButton
-                  variant="outline"
-                  type="button"
-                  onClick={handleOpenNetworkManagement}
-                >
-                  {t("classNetworkManageNetwork", {}, {
-                    default: "Manage network",
-                  })}
-                </DesignSystemButton>
-              </div>
-            ) : null}
-          </div>
-          {classNetworks.length > 0 ? (
-            networkCards
-          ) : (
-            <p className="networkEmptyState">
-              {t("classNetworkNoneYet", {}, {
-                default: "This class isn't part of a network yet.",
-              })}
-            </p>
-          )}
-          <MessageCard
-            variant="information"
-            message={t("classNetworkRequestAccess", {}, {
-              default:
-                "Want this class to join a network? Contact the MindHive team and we'll add it for you.",
-            })}
-            action={
-              <DesignSystemButton
-                variant="text"
-                type="button"
-                onClick={() =>
-                  window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
-                }
-              >
-                {t("classNetworkContactTeam", {}, {
-                  default: "Contact the MindHive team",
-                })}
-              </DesignSystemButton>
-            }
-          />
-          {isAdmin ? (
-            <div className="networkSectionActions">
-              <DesignSystemButton
-                variant="text"
-                type="button"
-                onClick={() => handleOpenAssociateNetwork(null)}
-              >
-                {t("classNetworkAssociateAdmin", {}, {
-                  default: "Associate network (admin)",
-                })}
-              </DesignSystemButton>
-            </div>
-          ) : null}
-        </section>
+        <h2 className="settingsGroupTitle">{groupLabels.profile}</h2>
 
         <section className="settingsSection" id="settings-description">
           <div className="settingsSectionHeader">
@@ -1012,6 +862,7 @@ export default function Settings({ myclass, user }) {
               <DesignSystemButton
                 variant="text"
                 type="button"
+                style={{ color: "var(--color-neutral-black, #171717)", background: "var(--color-neutral-white, #ffffff)" }}
                 onClick={() =>
                   window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
                 }
@@ -1024,144 +875,84 @@ export default function Settings({ myclass, user }) {
           />
         </section>
 
-        <div id="settings-tasks">
-          <TaskVisibilitySettings myclass={myclass} />
+        <section className="settingsSection" id="settings-network">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("classNetworkSettingsTitle", {}, {
+                default: "Network settings",
+              })}
+            </h3>
+            <p>
+              {t("classNetworksSettingsDescription", {}, {
+                default: "The networks this class belongs to.",
+              })}
+            </p>
+            {classNetworks.length > 0 && canAccessNetworkManagement ? (
+              <div className="networkSectionActions">
+                <DesignSystemButton
+                  variant="outline"
+                  type="button"
+                  onClick={handleOpenNetworkManagement}
+                >
+                  {t("classNetworkManageNetwork", {}, {
+                    default: "Manage network",
+                  })}
+                </DesignSystemButton>
+              </div>
+            ) : null}
+          </div>
+          {classNetworks.length > 0 ? (
+            networkCards
+          ) : (
+            <p className="networkEmptyState">
+              {t("classNetworkNoneYet", {}, {
+                default: "This class isn't part of a network yet.",
+              })}
+            </p>
+          )}
+          <MessageCard
+            variant="information"
+            message={t("classNetworkRequestAccess", {}, {
+              default:
+                "Want this class to join a network? Contact the MindHive team and we'll add it for you.",
+            })}
+            action={
+              <DesignSystemButton
+                variant="text"
+                type="button"
+                style={{ color: "var(--color-neutral-black, #171717)", background: "var(--color-neutral-white, #ffffff)" }}
+                onClick={() =>
+                  window.open(SUPPORT_TICKET_URL, "_blank", "noopener,noreferrer")
+                }
+              >
+                {t("classNetworkContactTeam", {}, {
+                  default: "Contact the MindHive team",
+                })}
+              </DesignSystemButton>
+            }
+          />
+          {isAdmin ? (
+            <div className="networkSectionActions">
+              <DesignSystemButton
+                variant="text"
+                type="button"
+                onClick={() => handleOpenAssociateNetwork(null)}
+              >
+                {t("classNetworkAssociateAdmin", {}, {
+                  default: "Associate network (admin)",
+                })}
+              </DesignSystemButton>
+            </div>
+          ) : null}
+        </section>
+
+        <h2 className="settingsGroupTitle">{groupLabels.people}</h2>
+
+        <div id="settings-teaching-team">
+          <TeachingTeamSettings myclass={myclass} user={user} />
         </div>
 
-        <section className="settingsSection" id="settings-task-sharing">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("taskSharing.title", {}, {
-                default: "Sharing between students",
-              })}
-            </h3>
-            <p>
-              {t("taskSharing.description", {}, {
-                default:
-                  "Students can share a copy of their tasks, surveys and blocks with classmates and with this class’s teachers and mentors. Each person gets their own copy, so nobody can change someone else’s work.",
-              })}
-            </p>
-          </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentTaskSharing}
-                loading={updatingSettings}
-                onChange={updateStudentTaskSharing}
-                label={
-                  studentTaskSharing
-                    ? t("taskSharing.enabledLabel", {}, {
-                        default: "Students can share with the class",
-                      })
-                    : t("taskSharing.disabledLabel", {}, {
-                        default: "Students cannot share with the class",
-                      })
-                }
-                aria-label={t("taskSharing.title", {}, {
-                  default: "Sharing between students",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("taskSharing.hint", {}, {
-                  default:
-                    "Teachers and mentors can always share with the class. Turning this off does not remove copies students already added.",
-                })}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="settingsSection" id="settings-journal-sharing">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("journalSharing.title", {}, {
-                default: "Sharing data journals",
-              })}
-            </h3>
-            <p>
-              {t("journalSharing.description", {}, {
-                default:
-                  "Students’ data journals start private: only they and the teaching team can see them. Turn this on to let students share their journals with their project or study team.",
-              })}
-            </p>
-          </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentJournalSharing}
-                loading={updatingSettings}
-                onChange={updateStudentJournalSharing}
-                label={
-                  studentJournalSharing
-                    ? t("journalSharing.enabledLabel", {}, {
-                        default: "Students can share their journals",
-                      })
-                    : t("journalSharing.disabledLabel", {}, {
-                        default: "Students’ journals stay private",
-                      })
-                }
-                aria-label={t("journalSharing.title", {}, {
-                  default: "Sharing data journals",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("journalSharing.hint", {}, {
-                  default:
-                    "Teachers and mentors can always share a student’s journal. Turning this off does not make journals already shared private again.",
-                })}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <section className="settingsSection" id="settings-student-collaborators">
-          <div className="settingsSectionHeader">
-            <h3>
-              {t("studentCollaborators.title", {}, {
-                default: "Collaborators on student work",
-              })}
-            </h3>
-            <p>
-              {t("studentCollaborators.description", {}, {
-                default:
-                  "Students can add and remove collaborators on their own project boards and studies.",
-              })}
-            </p>
-          </div>
-          <div className="informationBlock">
-            <div className="block curriculumTypeBlock">
-              <ToggleSwitch
-                checked={studentsManageCollaborators}
-                loading={updatingSettings}
-                onChange={updateStudentsManageCollaborators}
-                label={
-                  studentsManageCollaborators
-                    ? t("studentCollaborators.enabledLabel", {}, {
-                        default: "Students can manage collaborators",
-                      })
-                    : t("studentCollaborators.disabledLabel", {}, {
-                        default: "Only teachers and mentors manage collaborators",
-                      })
-                }
-                aria-label={t("studentCollaborators.title", {}, {
-                  default: "Collaborators on student work",
-                })}
-              />
-              <p className="classDescriptionSettingsHint">
-                {t("studentCollaborators.hint", {}, {
-                  default:
-                    "Teachers and mentors can always manage collaborators. Turning this off does not remove collaborators already added.",
-                })}
-              </p>
-            </div>
-          </div>
-        </section>
-
-        <div id="settings-studies">
-          <StudyVisibilitySettings myclass={myclass} />
-        </div>
-
-        <DataCollectionMilestoneCard myclass={myclass} placement="settings" />
+        <ClassMentors myclass={myclass} user={user} />
 
         <section className="settingsSection" id="settings-password-reset">
           <div className="settingsSectionHeader">
@@ -1214,6 +1005,80 @@ export default function Settings({ myclass, user }) {
           </div>
         </section>
 
+        <h2 className="settingsGroupTitle">{groupLabels.projects}</h2>
+
+        <div className="classTabPage" id="project-boards">
+          <ProjectsTemplatePanel myclass={myclass} user={user} />
+        </div>
+
+        <section className="settingsSection" id="settings-student-sharing">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("studentPermissions.sharing.title", {}, {
+                default: "Sharing",
+              })}
+            </h3>
+            <p>
+              {t("studentPermissions.sharing.description", {}, {
+                default:
+                  "Choose whether students may share their data journals and datasets with their project or study team, or must keep them private.",
+              })}
+            </p>
+          </div>
+          <StudentPermissionsGrid
+            grid={SHARING_GRID}
+            hint={t("studentPermissions.sharing.hint", {}, {
+              default:
+                "Teachers and mentors can always share. Turning sharing off does not make journals or datasets already shared private again.",
+            })}
+            myclass={myclass}
+            updateClassSettings={updateClassSettings}
+            updating={updatingSettings}
+          />
+        </section>
+
+        <section className="settingsSection" id="settings-student-collaborators">
+          <div className="settingsSectionHeader">
+            <h3>
+              {t("studentPermissions.collaborators.title", {}, {
+                default: "Collaborators",
+              })}
+            </h3>
+            <p>
+              {t("studentPermissions.collaborators.description", {}, {
+                default:
+                  "Choose whether students may add and remove the collaborators on the boards, studies, data journals and consent protocols they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
+              })}
+            </p>
+          </div>
+          <StudentPermissionsGrid
+            grid={COLLABORATORS_GRID}
+            hint={t("studentPermissions.collaborators.hint", {}, {
+              default:
+                "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
+            })}
+            myclass={myclass}
+            updateClassSettings={updateClassSettings}
+            updating={updatingSettings}
+          />
+        </section>
+
+        <h2 className="settingsGroupTitle">{groupLabels.resources}</h2>
+
+        <div id="settings-tasks">
+          <TaskVisibilitySettings myclass={myclass} />
+        </div>
+
+        <div id="settings-studies">
+          <StudyVisibilitySettings myclass={myclass} />
+        </div>
+
+        <h2 className="settingsGroupTitle">{groupLabels.research}</h2>
+
+        <ConsentProtocolSettings myclass={myclass} />
+
+        <DataCollectionMilestoneCard myclass={myclass} placement="settings" />
+
         {canConfigurePhysiologicalData && (
           <section className="settingsSection" id="settings-physiological">
             <div className="settingsSectionHeader">
@@ -1250,9 +1115,9 @@ export default function Settings({ myclass, user }) {
           </section>
         )}
 
-        <div id="settings-teaching-team">
-          <TeachingTeamSettings myclass={myclass} user={user} />
-        </div>
+        {isCreator ? (
+          <h2 className="settingsGroupTitle">{groupLabels.danger}</h2>
+        ) : null}
 
         {isCreator ? (
         <section

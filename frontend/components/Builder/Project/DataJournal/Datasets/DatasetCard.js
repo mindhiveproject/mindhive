@@ -115,11 +115,6 @@ export default function DatasetCard({
   const deleteDisabled = deleteReason != null;
 
   const renameDisabled = !canRenameDatasource(datasource, user?.id);
-  const renameTooltip = renameDisabled
-    ? t("dataJournal.datasets.renameDisabledNotOwner", {}, {
-        default: "Only the creator of this dataset can rename it.",
-      })
-    : "";
 
   const deleteTooltip =
     deleteReason === "publicTemplate"
@@ -305,30 +300,9 @@ export default function DatasetCard({
                 }}
               />
             ) : null}
-            {renameDisabled ? (
-              <Tooltip content={renameTooltip} side="top">
-                <span
-                  style={{ display: "inline-flex", cursor: "not-allowed" }}
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <CompactActionButton
-                    icon={
-                      <img
-                        src="/assets/icons/pencil.svg"
-                        alt=""
-                        aria-hidden
-                        width={20}
-                        height={20}
-                      />
-                    }
-                    ariaLabel={editLabel}
-                    title={editLabel}
-                    disabled
-                    style={{ pointerEvents: "none" }}
-                  />
-                </span>
-              </Tooltip>
-            ) : (
+            {/* Only those who manage the dataset (author, class staff,
+                admins) edit or delete it: others don't get the buttons. */}
+            {!renameDisabled && (
               <CompactActionButton
                 icon={
                   <img
@@ -347,7 +321,7 @@ export default function DatasetCard({
                 }}
               />
             )}
-            {deleteDisabled ? (
+            {deleteReason === "notOwner" ? null : deleteDisabled ? (
               <Tooltip content={deleteTooltip} side="top">
                 <span
                   style={{ display: "inline-flex", cursor: "not-allowed" }}
