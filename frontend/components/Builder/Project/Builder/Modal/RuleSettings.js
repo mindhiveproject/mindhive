@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/router";
 import { useQuery } from "@apollo/client";
+import ReactHtmlParser from "react-html-parser";
 import useTranslation from "next-translate/useTranslation";
 import uniqid from "uniqid";
 
 import Button from "../../../../DesignSystem/Button";
 import IconButton from "../../../../DesignSystem/IconButton";
+import InfoPopover from "../../../../DesignSystem/InfoPopover";
 import { RULE_SOURCE_TASK } from "../../../../Queries/Task";
 import { DEFAULT_BRANCH, VALUELESS_OPERATORS } from "../../../../../lib/studyGraph";
 import {
   taskRuleVariables,
   operatorsFor,
 } from "../../../../../lib/studyRuleSources";
+import { explainBranches, valueText } from "../../../../../lib/studyRules";
 import { operatorLabel } from "../Flow/ruleText";
 
 const ADD_ICON = {
@@ -212,6 +216,47 @@ function ValueInput({ t, rule, variable, onChange }) {
   );
 }
 
+/**
+ * The task of a source block and the variables a rule can test in it, with
+ * descriptions in the researcher's language. The query is cached, so the
+ * branch editors and the tester share one request per block.
+ */
+function useRuleVariables(source) {
+  const { locale } = useRouter();
+  const { data, loading } = useQuery(RULE_SOURCE_TASK, {
+    variables: { id: source?.componentID },
+    skip: !source?.componentID,
+  });
+  const task = data?.task;
+  const variables = useMemo(
+    () => taskRuleVariables(task, { locale }),
+    [task, locale]
+  );
+  return { task, variables, loading };
+}
+
+// HTML or text from the task's documentation, as block details show it
+const looksLikeHtml = (text) => /<[a-z][\s\S]*>/i.test(text);
+
+/** What the chosen variable means: short text inline, more in a popover. */
+function VariableDescription({ t, description }) {
+  if (!description) return null;
+  if (!looksLikeHtml(description) && description.length <= 160) {
+    return <p className="ruleDescription">{description}</p>;
+  }
+  return (
+    <div className="ruleDescription">
+      <InfoPopover
+        content={<div>{ReactHtmlParser(description)}</div>}
+        ariaLabel={t("ruleBlock.aboutAnswer", {}, { default: "About this answer" })}
+        width={320}
+      >
+        {t("ruleBlock.aboutAnswer", {}, { default: "About this answer" })}
+      </InfoPopover>
+    </div>
+  );
+}
+
 /** One branch with a rule: its label, the block, answer and comparison. */
 function BranchEditor({
   t,
@@ -226,12 +271,7 @@ function BranchEditor({
 }) {
   const rule = branch.rule || {};
   const source = sources.find((s) => s.id === rule.source);
-  const { data, loading } = useQuery(RULE_SOURCE_TASK, {
-    variables: { id: source?.componentID },
-    skip: !source?.componentID,
-  });
-  const task = data?.task;
-  const variables = useMemo(() => taskRuleVariables(task), [task]);
+  const { task, variables, loading } = useRuleVariables(source);
   const known = variables.find((v) => v.variable === rule.variable);
   const [typing, setTyping] = useState(false);
   // a variable typed in by hand: chosen so, not among the task's (once they
@@ -373,6 +413,8 @@ function BranchEditor({
         </label>
       )}
 
+      {known && <VariableDescription t={t} description={known.description} />}
+
       {source && !task?.isExternal && !loading && !variables.length && (
         <p className="ruleHint">
           {t("ruleBlock.noVariablesHint", {}, {
@@ -429,6 +471,195 @@ function BranchEditor({
         </ul>
       )}
     </div>
+  );
+}
+
+// The key of a (block, variable) pair in the tester's answers
+const answerKey = (source, variable) => `${source}\u0000${variable}`;
+
+/**
+ * One answer to try: shaped like the question (its options, selected or
+ * not) and giving the value a run would save, so the rule sees the same.
+ * An empty field is "not answered".
+ */
+function TesterInput({ t, pair, sources, value, onChange }) {
+  const source = sources.find((s) => s.id === pair.source);
+  const { variables } = useRuleVariables(source);
+  const known = variables.find((v) => v.variable === pair.variable);
+  const blockName = source?.subtitle
+    ? `${source.name} · ${source.subtitle}`
+    : source?.name || "";
+  const label = `${blockName} · ${known?.label || pair.variable}`;
+  const noAnswer = t("ruleBlock.tester.noAnswer", {}, { default: "No answer" });
+
+  let field;
+  if (known?.kind === "checkbox") {
+    let current = "";
+    if (value === true) current = "true";
+    if (value === false) current = "false";
+    field = (
+      <select
+        aria-label={label}
+        value={current}
+        onChange={({ target }) =>
+          onChange(target.value === "" ? undefined : target.value === "true")
+        }
+      >
+        <option value="">{noAnswer}</option>
+        <option value="true">
+          {t("ruleBlock.selected", {}, { default: "is selected" })}
+        </option>
+        <option value="false">
+          {t("ruleBlock.notSelected", {}, { default: "is not selected" })}
+        </option>
+      </select>
+    );
+  } else if (known?.answers?.length) {
+    field = (
+      <select
+        aria-label={label}
+        value={typeof value === "string" ? value : ""}
+        onChange={({ target }) => onChange(target.value || undefined)}
+      >
+        <option value="">{noAnswer}</option>
+        {known.answers.map((option) => (
+          <option key={option.answer} value={option.answer}>
+            {option.text}
+          </option>
+        ))}
+      </select>
+    );
+  } else {
+    // as typed: a survey saves numbers as text too
+    field = (
+      <input
+        type="text"
+        aria-label={label}
+        placeholder={noAnswer}
+        value={value === undefined ? "" : String(value)}
+        onChange={({ target }) => onChange(target.value === "" ? undefined : target.value)}
+      />
+    );
+  }
+
+  return (
+    <label className="ruleField">
+      <span>{label}</span>
+      {field}
+    </label>
+  );
+}
+
+/** Why a branch's rule held or not, in a few words. */
+function reasonText(t, entry) {
+  const { explanation, tested } = entry;
+  if (!explanation) {
+    return t("ruleBlock.tester.noRule", {}, { default: "No rule yet" });
+  }
+  const reasons = {
+    matches: t("ruleBlock.tester.matches", {}, { default: "The rule matches" }),
+    noMatch: t("ruleBlock.tester.noMatch", {}, {
+      default: "The rule does not match",
+    }),
+    missing: t("ruleBlock.tester.missing", {}, {
+      default: "No answer: only \"was not answered\" matches",
+    }),
+    notANumber: t("ruleBlock.tester.notANumber", { value: valueText(tested) }, {
+      default: "\"{{value}}\" is not a number",
+    }),
+    ruleNotANumber: t("ruleBlock.tester.ruleNotANumber", {}, {
+      default: "The rule's value is not a number",
+    }),
+    unknownOperator: t("ruleBlock.tester.unknownOperator", {}, {
+      default: "Choose a comparison",
+    }),
+  };
+  return reasons[explanation.reason] || explanation.reason;
+}
+
+/**
+ * "Try a value": answers typed in here are run through the branches as they
+ * are now (before Update), with the same code a participant's run uses, to
+ * show which branch would be followed and why. Nothing is saved.
+ */
+function RuleTester({ t, branches, sources }) {
+  const [answers, setAnswers] = useState({});
+  const pairs = [];
+  branches.forEach((branch) => {
+    const { source, variable } = branch.rule || {};
+    if (branch.isDefault || !source || !variable) return;
+    if (!pairs.some((p) => p.source === source && p.variable === variable)) {
+      pairs.push({ source, variable });
+    }
+  });
+  if (!pairs.length) return null;
+
+  const { chosen, branches: explained } = explainBranches({
+    branches,
+    valueOf: (source, variable) => answers[answerKey(source, variable)],
+  });
+  const branchName = (entry) => entry.branchLabel || entry.branchName;
+  const chosenEntry = explained.find((entry) => entry.branchName === chosen.branchName);
+
+  return (
+    <section className="ruleTester" aria-labelledby="ruleTesterTitle">
+      <h2 id="ruleTesterTitle">
+        {t("ruleBlock.tester.title", {}, { default: "Try a value" })}
+      </h2>
+      <p className="ruleHint">
+        {t("ruleBlock.tester.intro", {}, {
+          default:
+            "Enter answers to see which branch a participant who gave them would follow. Nothing is saved.",
+        })}
+      </p>
+      {pairs.map((pair) => {
+        const key = answerKey(pair.source, pair.variable);
+        return (
+          <TesterInput
+            key={key}
+            t={t}
+            pair={pair}
+            sources={sources}
+            value={answers[key]}
+            onChange={(value) =>
+              setAnswers((previous) => ({ ...previous, [key]: value }))
+            }
+          />
+        );
+      })}
+      <p className="ruleTesterChosen" aria-live="polite">
+        {t("ruleBlock.tester.wouldFollow", {}, { default: "Would follow:" })}{" "}
+        <strong>{chosenEntry ? branchName(chosenEntry) : "—"}</strong>
+      </p>
+      <ul className="ruleTesterBranches">
+        {explained.map((entry) => {
+          const isChosen = entry.branchName === chosen.branchName;
+          let reason;
+          if (entry.isDefault) {
+            reason = isChosen
+              ? t("ruleBlock.tester.noneMatched", {}, {
+                  default: "No rule above matches",
+                })
+              : t("ruleBlock.tester.notReached", {}, {
+                  default: "Not reached: a rule above matches",
+                });
+          } else {
+            reason = reasonText(t, entry);
+          }
+          const holds = entry.isDefault ? isChosen : entry.explanation?.holds;
+          return (
+            <li key={entry.branchName} className={isChosen ? "isChosen" : undefined}>
+              <span aria-hidden className={holds ? "ruleTesterYes" : "ruleTesterNo"}>
+                {holds ? "✓" : "✗"}
+              </span>
+              <span>
+                <strong>{branchName(entry)}</strong> · {reason}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -589,6 +820,8 @@ export default function RuleSettings({ node, canvas, close, markStudyChanged }) 
               })}
             </p>
           </div>
+
+          <RuleTester t={t} branches={branches} sources={sources} />
         </div>
       </div>
     </div>

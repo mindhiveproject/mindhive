@@ -1,17 +1,28 @@
 // What a conditional branching rule can test in a task block: the variables
 // its run saves in its summary (`aggregated`), for the rule editor to offer.
 //
-//   { variable, label, kind, options?, format?, stable }
+//   { variable, label, description, kind, options?, answers?, format?, stable }
 //
 // kind: "choice" (one of `options`), "checkbox" (true when selected),
 // "number", "text", or "declared" (named by the task, nothing else known).
+// `label` is what the variable list shows (the question, or the variable's
+// name); `description` says more where the task has it (the question's text,
+// or the description in the task's documentation, in the researcher's
+// language when there is one), "" otherwise; it may hold HTML.
+// `answers` lists, for a choice, what the survey saves when each option is
+// chosen ({ text, position, answer }), so the rule panel's tester can give a
+// rule the same value a run would.
 // `stable` is false when the variable's name comes from the question's place
 // in the survey (it changes if the question moves); give the question a
 // variable name in the survey to keep it.
 //
 // Variables come from the MindHive survey builder's pages (the `pages`
 // parameter, written as in templates/survey-builder-1/script.txt) and from
-// the variables a task declares in its settings (aggregateVariables).
+// the variables a task documents (aggregateVariables: in its language copies,
+// i18nContent[locale].settings, where the admin documentation page writes
+// them, and in its own settings).
+// The survey numbers options and Likert items by their place in the whole
+// list, empty entries included, so positions here are counted the same way.
 // Plain CommonJS for node:test.
 
 const { surveySlug } = require("./studyRules");
@@ -39,10 +50,24 @@ function surveyPages(task) {
   return Array.isArray(defaults) ? defaults : [];
 }
 
-const filled = (list) =>
-  (Array.isArray(list) ? list : []).filter(
-    (item) => typeof item === "string" && item.trim() !== ""
+const isFilled = (item) => typeof item === "string" && item.trim() !== "";
+const filled = (list) => (Array.isArray(list) ? list : []).filter(isFilled);
+
+// The entries of a list with their place in the whole list (1-based), empty
+// entries skipped: the survey numbers them before skipping nothing
+const numbered = (list) =>
+  (Array.isArray(list) ? list : [])
+    .map((text, index) => ({ text, position: index + 1 }))
+    .filter(({ text }) => isFilled(text));
+
+// More about a question than its header: its question or text field, when
+// it says something else
+function questionDescription(question, label) {
+  const more = [question?.question, question?.text].find(
+    (text) => isFilled(text) && text.trim() !== String(label).trim()
   );
+  return more ? more.trim() : "";
+}
 
 function surveyVariables(task) {
   const variables = [];
@@ -54,44 +79,60 @@ function surveyVariables(task) {
         question?.name ||
         `${pageIndex + 1}-${question?.id}-${surveySlug(question?.header || "")}`;
       const label = header || slug;
+      const description = questionDescription(question, label);
       switch (question?.type) {
         case "select":
           variables.push({
             variable: slug,
             label,
+            description,
             kind: "choice",
             options: filled(question.options),
+            // saved as "<page>-<question id>-<option number>-<option slug>"
+            answers: numbered(question.options).map(({ text, position }) => ({
+              text,
+              position,
+              answer: `${pageIndex + 1}-${question?.id}-${position}-${surveySlug(text)}`,
+            })),
             format: "surveyOption",
             stable,
           });
           break;
         case "checkbox":
-          filled(question.options).forEach((option, index) =>
+          numbered(question.options).forEach(({ text, position }) =>
             variables.push({
-              variable: `${slug}-${index + 1}-${surveySlug(option)}`,
-              label: `${label}: ${option}`,
+              variable: `${slug}-${position}-${surveySlug(text)}`,
+              label: `${label}: ${text}`,
+              description,
               kind: "checkbox",
               stable,
             })
           );
           break;
         case "likert":
-          filled(question.items).forEach((item, index) =>
+          numbered(question.items).forEach(({ text, position }) =>
             variables.push({
-              variable: `${slug}-${index + 1}-${surveySlug(item)}`,
-              label: `${label}: ${item}`,
+              variable: `${slug}-${position}-${surveySlug(text)}`,
+              label: `${label}: ${text}`,
+              description,
               kind: "choice",
               options: filled(question.options),
+              // saved as "<option number>-<option slug>"
+              answers: numbered(question.options).map((option) => ({
+                text: option.text,
+                position: option.position,
+                answer: `${option.position}-${surveySlug(option.text)}`,
+              })),
               format: "surveyOption",
               stable,
             })
           );
           break;
         case "vas":
-          variables.push({ variable: slug, label, kind: "number", stable });
+          variables.push({ variable: slug, label, description, kind: "number", stable });
           break;
         case "freeinput":
-          variables.push({ variable: slug, label, kind: "text", stable });
+          variables.push({ variable: slug, label, description, kind: "text", stable });
           break;
         default:
           // text and block items ask nothing
@@ -102,36 +143,64 @@ function surveyVariables(task) {
   return variables;
 }
 
-// Names a task declares for its summary: a JSON list of names, or of
+// The task's documented variables: a JSON list of names, or of
 // { varName, varDesc } (both formats are in use)
-function declaredVariables(task) {
-  const lists = [task?.settings?.aggregateVariables, task?.aggregateVariables];
-  const seen = new Set();
-  const variables = [];
-  lists.forEach((raw) => {
-    const list = parseJson(raw, []);
-    (Array.isArray(list) ? list : []).forEach((entry) => {
-      const name = typeof entry === "string" ? entry : entry?.varName;
-      if (typeof name !== "string" || !name.trim() || seen.has(name)) return;
-      seen.add(name);
-      variables.push({
-        variable: name,
-        label: entry?.varDesc ? `${name}: ${entry.varDesc}` : name,
-        kind: "declared",
-        stable: true,
-      });
-    });
-  });
-  return variables;
+function documentedEntries(raw) {
+  const list = parseJson(raw, []);
+  return (Array.isArray(list) ? list : [])
+    .map((entry) =>
+      typeof entry === "string"
+        ? { name: entry, description: "" }
+        : { name: entry?.varName, description: entry?.varDesc || "" }
+    )
+    .filter(({ name }) => isFilled(name));
 }
 
-/** The variables a rule can test in `task`'s answers; [] when none are known. */
-function taskRuleVariables(task) {
+// The task's documented variable lists, most fitting first: the copy in the
+// researcher's language, the English copy (the admin documentation page
+// writes only these), then the task's own settings and its older top-level
+// list.
+function documentedLists(task, locale) {
+  const i18n = parseJson(task?.i18nContent, {});
+  const copy = (language) =>
+    language ? parseJson(i18n?.[language]?.settings, {})?.aggregateVariables : undefined;
+  return [
+    copy(locale),
+    locale === "en-us" ? undefined : copy("en-us"),
+    task?.settings?.aggregateVariables,
+    task?.aggregateVariables,
+  ].map(documentedEntries);
+}
+
+// Names a task declares for its summary, each with the first description
+// found for it in that order
+function declaredVariables(task, locale) {
+  const byName = new Map();
+  documentedLists(task, locale).forEach((entries) =>
+    entries.forEach(({ name, description }) => {
+      const text = isFilled(description) ? description.trim() : "";
+      if (!byName.has(name) || (!byName.get(name) && text)) byName.set(name, text);
+    })
+  );
+  return [...byName].map(([name, description]) => ({
+    variable: name,
+    label: name,
+    description,
+    kind: "declared",
+    stable: true,
+  }));
+}
+
+/**
+ * The variables a rule can test in `task`'s answers; [] when none are known.
+ * `locale` picks the language of the descriptions (the base ones otherwise).
+ */
+function taskRuleVariables(task, { locale } = {}) {
   if (!task || task.isExternal) return [];
   const survey = surveyVariables(task);
   const names = new Set(survey.map((v) => v.variable));
   return survey.concat(
-    declaredVariables(task).filter((v) => !names.has(v.variable))
+    declaredVariables(task, locale).filter((v) => !names.has(v.variable))
   );
 }
 

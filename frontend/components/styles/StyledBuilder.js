@@ -1659,6 +1659,65 @@ export const StyledCanvasBuilder = styled.div`
       color: var(--MH-Theme-Error-Dark, #b3261e);
       font: var(--MH-Type-Body-Base);
     }
+
+    .ruleDescription {
+      color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+    }
+
+    /* "Try a value" */
+    .ruleTester {
+      display: grid;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+
+      h2 {
+        margin: 0;
+        font: var(--MH-Type-Label-Large);
+        letter-spacing: 0;
+        color: var(--MH-Theme-Neutrals-Black, #171717);
+      }
+    }
+
+    .ruleTesterChosen {
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+    }
+
+    .ruleTesterBranches {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+
+      li {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 8px;
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+        overflow-wrap: anywhere;
+      }
+
+      li.isChosen {
+        background: #efeaf7;
+        color: #5a3f8c;
+      }
+    }
+
+    .ruleTesterYes {
+      color: var(--MH-Theme-Success-Dark, #1e6b3a);
+      font-weight: 600;
+    }
+
+    .ruleTesterNo {
+      color: var(--MH-Theme-Neutrals-Dark, #a1a1a1);
+    }
   }
 
   .portsEditor {

@@ -74,51 +74,112 @@ function sameValue(a, b) {
 // The answers of a value: the items of a multiple choice answer, else itself
 const answersOf = (value) => (Array.isArray(value) ? value : [value]);
 
-function compareNumbers(value, ruleValue, compare) {
-  if (Array.isArray(value)) return false;
-  const a = asNumber(value);
-  const b = asNumber(ruleValue);
-  return Number.isFinite(a) && Number.isFinite(b) && compare(a, b);
-}
+const NUMERIC_OPERATORS = {
+  greaterThan: (a, b) => a > b,
+  greaterOrEqual: (a, b) => a >= b,
+  lessThan: (a, b) => a < b,
+  lessOrEqual: (a, b) => a <= b,
+};
 
 /**
- * Whether a rule holds for a value. A missing value (the block did not run,
- * or did not save the variable) only satisfies "notAnswered". For a multiple
- * choice answer (an array) "equals" means one of the choices is the value,
- * "oneOf" that a choice is in the list, "notEquals" that none is the value.
+ * Whether a rule holds for a value, and why: { holds, comparedAs, reason }.
+ * The participant's run and the rule panel's tester both use it, so the
+ * tester shows exactly what a run would do.
+ *
+ * A missing value (the block did not run, or did not save the variable) only
+ * satisfies "notAnswered". For a multiple choice answer (an array) "equals"
+ * means one of the choices is the value, "oneOf" that a choice is in the
+ * list, "notEquals" that none is the value.
+ *
+ * comparedAs: "choice" (a survey option, by its text), "number" (an ordering
+ *   operator), "guess" (text, or numbers when both sides look like numbers)
+ * reason: "matches", "noMatch", "missing" (no answer), "notANumber" (the
+ *   answer is not a number), "ruleNotANumber" (the rule's value is not),
+ *   "unknownOperator"
  */
-function evaluateRule(rule, value) {
+function explainRule(rule, value) {
   const operator = rule?.operator;
-  if (operator === "answered") return !isMissing(value);
-  if (operator === "notAnswered") return isMissing(value);
-  if (isMissing(value)) return false;
   const ruleValue = rule?.value;
+  let comparedAs = "guess";
+  if (rule?.format === "surveyOption") comparedAs = "choice";
+  if (NUMERIC_OPERATORS[operator]) comparedAs = "number";
+  const result = (holds, reason) => ({ holds, comparedAs, reason });
+  const outcome = (holds) => result(holds, holds ? "matches" : "noMatch");
+
+  if (operator === "answered") {
+    return isMissing(value) ? result(false, "missing") : outcome(true);
+  }
+  if (operator === "notAnswered") return outcome(isMissing(value));
+  if (isMissing(value)) return result(false, "missing");
+
+  if (NUMERIC_OPERATORS[operator]) {
+    const answer = Array.isArray(value) ? NaN : asNumber(value);
+    const limit = asNumber(ruleValue);
+    if (!Number.isFinite(answer)) return result(false, "notANumber");
+    if (!Number.isFinite(limit)) return result(false, "ruleNotANumber");
+    return outcome(NUMERIC_OPERATORS[operator](answer, limit));
+  }
+
   const same =
     rule?.format === "surveyOption"
       ? (answer, item) => isSurveyOption(answer, item) || sameValue(answer, item)
       : sameValue;
   switch (operator) {
     case "equals":
-      return answersOf(value).some((answer) => same(answer, ruleValue));
+      return outcome(answersOf(value).some((answer) => same(answer, ruleValue)));
     case "notEquals":
-      return !answersOf(value).some((answer) => same(answer, ruleValue));
+      return outcome(!answersOf(value).some((answer) => same(answer, ruleValue)));
     case "oneOf": {
       const list = Array.isArray(ruleValue) ? ruleValue : [ruleValue];
-      return answersOf(value).some((answer) =>
-        list.some((item) => same(answer, item))
+      return outcome(
+        answersOf(value).some((answer) => list.some((item) => same(answer, item)))
       );
     }
-    case "greaterThan":
-      return compareNumbers(value, ruleValue, (a, b) => a > b);
-    case "greaterOrEqual":
-      return compareNumbers(value, ruleValue, (a, b) => a >= b);
-    case "lessThan":
-      return compareNumbers(value, ruleValue, (a, b) => a < b);
-    case "lessOrEqual":
-      return compareNumbers(value, ruleValue, (a, b) => a <= b);
     default:
-      return false;
+      return result(false, "unknownOperator");
   }
+}
+
+/** Whether a rule holds for a value (see explainRule). */
+function evaluateRule(rule, value) {
+  return explainRule(rule, value).holds;
+}
+
+/**
+ * Every branch of a rule block checked against the answers, in order:
+ * { chosen, branches }. `chosen` is the branch a participant follows
+ * ({ branchName, branchLabel, routingValue? }, {} for a block without a
+ * default branch when no rule holds). `branches` lists each branch with
+ * { branchName, branchLabel, isDefault, tested, explanation }: `tested` is
+ * the value its rule read, `explanation` what explainRule said (none for the
+ * default branch, or a branch without a rule). Branches after the chosen one
+ * are explained too, for the rule panel's tester.
+ */
+function explainBranches({ branches, valueOf }) {
+  let chosen = null;
+  const explained = (branches || []).map((branch) => {
+    const entry = {
+      branchName: branch?.name,
+      branchLabel: branch?.label,
+      isDefault: !!branch?.isDefault,
+    };
+    if (branch?.isDefault || !branch?.rule) return entry;
+    const { source, variable } = branch.rule;
+    const tested = valueOf ? valueOf(source, variable) : undefined;
+    const explanation = explainRule(branch.rule, tested);
+    if (!chosen && explanation.holds) {
+      chosen = { branchName: branch.name, branchLabel: branch.label };
+      if (!isMissing(tested)) chosen.routingValue = tested;
+    }
+    return { ...entry, tested, explanation };
+  });
+  if (!chosen) {
+    const fallback = (branches || []).find((branch) => branch?.isDefault);
+    chosen = fallback
+      ? { branchName: fallback.name, branchLabel: fallback.label }
+      : {};
+  }
+  return { chosen, branches: explained };
 }
 
 /**
@@ -129,23 +190,7 @@ function evaluateRule(rule, value) {
  * rule holds.
  */
 function selectBranch({ branches, valueOf }) {
-  const list = branches || [];
-  let tested;
-  const matched = list.find((branch) => {
-    if (branch?.isDefault || !branch?.rule) return false;
-    const { source, variable } = branch.rule;
-    tested = valueOf ? valueOf(source, variable) : undefined;
-    return evaluateRule(branch.rule, tested);
-  });
-  if (matched) {
-    const chosen = { branchName: matched.name, branchLabel: matched.label };
-    if (!isMissing(tested)) chosen.routingValue = tested;
-    return chosen;
-  }
-  const fallback = list.find((branch) => branch?.isDefault);
-  return fallback
-    ? { branchName: fallback.name, branchLabel: fallback.label }
-    : {};
+  return explainBranches({ branches, valueOf }).chosen;
 }
 
 /**
@@ -215,7 +260,9 @@ module.exports = {
   valueText,
   surveySlug,
   isMissing,
+  explainRule,
   evaluateRule,
+  explainBranches,
   selectBranch,
   branchFlow,
   routingVariables,

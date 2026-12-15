@@ -354,6 +354,7 @@ export const RULE_SOURCE_TASK = gql`
       runtimeType
       parameters
       settings
+      i18nContent
       aggregateVariables
       template {
         id

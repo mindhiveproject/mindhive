@@ -4,7 +4,9 @@ const assert = require("node:assert/strict");
 
 const {
   valueText,
+  explainRule,
   evaluateRule,
+  explainBranches,
   selectBranch,
   branchFlow,
   routingVariables,
@@ -213,4 +215,61 @@ test("valueText shows tested values as text", () => {
   assert.equal(valueText(5), "5");
   assert.equal(valueText(undefined), "");
   assert.equal(valueText({ a: 1 }), '{"a":1}');
+});
+
+test("explainRule says why a rule holds or not", () => {
+  const why = (r, value) => {
+    const { holds, reason, comparedAs } = explainRule(r, value);
+    return [holds, reason, comparedAs];
+  };
+  assert.deepEqual(why(rule("equals", "Yes"), "yes"), [true, "matches", "guess"]);
+  assert.deepEqual(why(rule("equals", "Yes"), "No"), [false, "noMatch", "guess"]);
+  assert.deepEqual(why(rule("equals", "Yes"), undefined), [false, "missing", "guess"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), "17"), [false, "noMatch", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), "5 years"), [false, "notANumber", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), ["20"]), [false, "notANumber", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", "ten"), "20"), [false, "ruleNotANumber", "number"]);
+  assert.deepEqual(why(rule("answered"), ""), [false, "missing", "guess"]);
+  assert.deepEqual(why(rule("notAnswered"), ""), [true, "matches", "guess"]);
+  assert.deepEqual(why(rule("notAnswered"), "x"), [false, "noMatch", "guess"]);
+  assert.deepEqual(why(rule("contains", "x"), "x"), [false, "unknownOperator", "guess"]);
+  assert.deepEqual(
+    why({ ...rule("equals", "Yes"), format: "surveyOption" }, "1-3-1-yes"),
+    [true, "matches", "choice"]
+  );
+});
+
+test("explainBranches explains every branch and agrees with selectBranch", () => {
+  const ageBranches = [
+    { name: "adult", label: "Adults", rule: { source: "s", variable: "age", operator: "greaterOrEqual", value: 18 } },
+    { name: "teen", label: "Teens", rule: { source: "s", variable: "age", operator: "greaterOrEqual", value: 13 } },
+    { name: "none" },
+    { name: "otherwise", label: "Everyone else", isDefault: true },
+  ];
+  const answers = (age) => (source, variable) =>
+    source === "s" && variable === "age" ? age : undefined;
+
+  const teen = explainBranches({ branches: ageBranches, valueOf: answers("15") });
+  assert.deepEqual(teen.chosen, { branchName: "teen", branchLabel: "Teens", routingValue: "15" });
+  assert.deepEqual(
+    teen.branches.map((b) => [b.branchName, b.tested, b.explanation?.reason, b.isDefault]),
+    [
+      ["adult", "15", "noMatch", false],
+      ["teen", "15", "matches", false],
+      ["none", undefined, undefined, false],
+      ["otherwise", undefined, undefined, true],
+    ]
+  );
+
+  const text = explainBranches({ branches: ageBranches, valueOf: answers("fifteen") });
+  assert.deepEqual(text.chosen, { branchName: "otherwise", branchLabel: "Everyone else" });
+  assert.equal(text.branches[0].explanation.reason, "notANumber");
+
+  ["15", "30", "fifteen", undefined].forEach((age) =>
+    assert.deepEqual(
+      selectBranch({ branches: ageBranches, valueOf: answers(age) }),
+      explainBranches({ branches: ageBranches, valueOf: answers(age) }).chosen
+    )
+  );
+  assert.deepEqual(explainBranches({ branches: ageBranches.slice(0, 1), valueOf: answers("3") }).chosen, {});
 });
