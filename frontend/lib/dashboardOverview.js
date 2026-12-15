@@ -47,14 +47,16 @@ const ENGLISH = {
     data_collection: "data collection",
     project_report: "project report",
   },
-  stage: {
-    proposal: "Proposal",
-    proposalFeedback: "Proposal feedback",
-    build: "Build",
-    peerFeedback: "Peer feedback",
-    collect: "Collect data",
-    report: "Report",
+  // A project's steps are its own milestones; these name the platform ones.
+  // A template's own milestone shows the title its teacher gave it.
+  step: {
+    submitted_as_proposal: "Proposal",
+    peer_review: "Peer feedback",
+    data_collection: "Data collection",
+    project_report: "Report",
     done: "Done",
+  },
+  stage: {
     working: "Working",
     inReview: "In review",
     reviewed: "Reviewed",
@@ -73,8 +75,11 @@ const ENGLISH = {
     myProject: { title: "Where your project is", caption: "{{title}} · {{className}}" },
     classProjects: {
       title: "Where your class projects are",
-      caption_one: "1 active project in your classes",
-      caption_other: "{{count}} active projects in your classes",
+      caption_one: "{{template}} · {{place}} · 1 active project",
+      caption_other: "{{template}} · {{place}} · {{count}} active projects",
+      classes_one: "1 class",
+      classes_other: "{{count}} classes",
+      otherTemplate: "Other projects",
     },
     studies: {
       title: "Where your studies are",
@@ -90,9 +95,34 @@ const ENGLISH = {
       title: "Across MindHive",
       caption_one: "1 class project created or changed this year",
       caption_other: "{{count}} class projects created or changed this year",
+      other_one: "1 more is at a milestone its class added",
+      other_other: "{{count}} more are at milestones their classes added",
     },
   },
+  // A student's view follows one class and one project in it.
+  studentClass: {
+    label: "Your class: {{title}}",
+    change: "Change class",
+    cancel: "Cancel",
+  },
+  choice: {
+    failed: "That did not work. Try again.",
+    current: "Main project",
+  },
   needs: {
+    chooseClass: {
+      title: "Which class are you working in now?",
+      meta: "Your overview follows the class you choose. You can change it any time.",
+      reason: "you are in several classes",
+    },
+    chooseProject: {
+      titleNoMain: "Which project are you working on in {{title}}?",
+      metaNoMain: "It becomes your main project for this class, so your teacher sees it too.",
+      titleSeveralMain: "Choose one main project in {{title}}",
+      metaSeveralMain:
+        "Several of your projects are marked as main. The others stop being main projects, also for anyone you share them with.",
+      reason: "you have several projects in this class",
+    },
     peerFeedbackToGive: {
       title_one: "Give peer feedback on 1 project",
       title_other: "Give peer feedback on {{count}} projects",
@@ -343,6 +373,21 @@ function overviewHref(target) {
  * How pressing a need is: "urgent" (priority 0), "soon" (1) or "anytime".
  * A due date is shown in place of the label.
  */
+/**
+ * The steps of a strip. A project strip has the project's own milestones
+ * (keys, with a title for a template's own milestone) and then "done"; the
+ * other strips have a fixed list of stages.
+ */
+function pipelineSteps(pipeline) {
+  if (Array.isArray(pipeline?.steps)) {
+    return [
+      ...pipeline.steps.map(({ key, title }) => ({ key, title: title || null, milestone: true })),
+      { key: "done", title: null, milestone: true },
+    ];
+  }
+  return (pipeline?.stages || []).map((key) => ({ key, title: null, milestone: false }));
+}
+
 function needTone(need) {
   if (need?.priority === 0) return "urgent";
   if (need?.priority === 1) return "soon";
@@ -421,6 +466,7 @@ function isOverviewEnabled(query, setting = process.env.NEXT_PUBLIC_DASHBOARD_OV
 }
 
 module.exports = {
+  pipelineSteps,
   ENGLISH,
   englishText,
   reviewTab,

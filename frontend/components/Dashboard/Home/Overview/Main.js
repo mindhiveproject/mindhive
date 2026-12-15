@@ -11,11 +11,15 @@ import {
   roleLabelKey,
 } from "../../../../lib/dashboardOverview";
 import useOverviewText from "./useOverviewText";
+import Choice from "./Choice";
 import Pipeline from "./Pipeline";
 import StyledOverview from "./StyledOverview";
 
 // How many needs to list under the next step before "Needs you" gets long.
 const MAX_NEEDS = 6;
+// Questions the overview asks a student before it can follow one class and
+// one project; they take the next step's place.
+const CHOICES = new Set(["chooseClass", "chooseProject"]);
 // The role a person last viewed the overview as, kept per browser.
 const ROLE_STORAGE_KEY = "mindhive.dashboardOverview.role";
 
@@ -43,13 +47,15 @@ function storeRole(role) {
  */
 export default function Overview() {
   const text = useOverviewText();
-  const { data, loading, error } = useQuery(DASHBOARD_OVERVIEW, {
+  const { data, loading, error, refetch } = useQuery(DASHBOARD_OVERVIEW, {
     fetchPolicy: "cache-and-network",
   });
   const overview = data?.dashboardOverview;
   // Read after mount: the server render has no localStorage.
   const [roleChoice, setRoleChoice] = useState("all");
   useEffect(() => setRoleChoice(readStoredRole()), []);
+  // A student switching to another of their classes.
+  const [changingClass, setChangingClass] = useState(false);
 
   if (!overview) {
     if (loading) {
@@ -83,6 +89,29 @@ export default function Overview() {
   const needs = more.slice(0, MAX_NEEDS);
   const { waiting, activity, areas, pipelines } = view;
 
+  // A student's view follows one class; with several, they can switch.
+  const { student } = overview;
+  const showsStudent = role === "all" || role === "student";
+  const studentClass = student?.classes?.find((klass) => klass.id === student.classId);
+  const canChangeClass = showsStudent && !!studentClass && student.classes.length > 1;
+
+  let top = <NextStep need={first} text={text} />;
+  if (changingClass && canChangeClass) {
+    top = (
+      <Choice
+        need={{ kind: "chooseClass", options: student.classes }}
+        text={text}
+        onDone={async () => {
+          await refetch();
+          setChangingClass(false);
+        }}
+        onCancel={() => setChangingClass(false)}
+      />
+    );
+  } else if (first && CHOICES.has(first.kind)) {
+    top = <Choice need={first} text={text} onDone={() => refetch()} />;
+  }
+
   return (
     <StyledOverview aria-label={text.tx("title")}>
       {roles.length > 1 && (
@@ -106,7 +135,22 @@ export default function Overview() {
         </p>
       )}
 
-      <NextStep need={first} text={text} />
+      {canChangeClass && (
+        <p className="overviewStudentClass">
+          <span>{text.tx("studentClass.label", { title: studentClass.title })}</span>
+          {!changingClass && (
+            <button
+              type="button"
+              className="overviewLinkButton"
+              onClick={() => setChangingClass(true)}
+            >
+              {text.tx("studentClass.change")}
+            </button>
+          )}
+        </p>
+      )}
+
+      {top}
 
       {pipelines.map((pipeline, index) => (
         <Pipeline key={`${pipeline.kind}-${index}`} pipeline={pipeline} text={text} />

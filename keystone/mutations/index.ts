@@ -62,7 +62,7 @@ import cardAssignmentHomeworks from "./cardAssignmentHomeworks";
 import classDashboardProjects from "./classDashboardProjects";
 import classDashboardStudies from "./classDashboardStudies";
 import studiesParticipation from "./studiesParticipation";
-import dashboardOverview from "./dashboardOverview";
+import dashboardOverview, { setDashboardClass } from "./dashboardOverview";
 import classDeidentificationNotices from "./classDeidentificationNotices";
 import {
   canReadDatasourceFile,
@@ -315,6 +315,9 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         turnOffSelfManaged: Int!
       }
       type Mutation {
+        # The class a student works in now, for their dashboard Home overview.
+        # Must be one of the caller's classes. See lib/dashboardOverview.js.
+        setDashboardClass(classId: ID!): JSON!
         # The only way to submit, finish, reopen or resume a study's data
         # collection, open or close its participation, or set the label of a
         # self-managed study. Updates the study and every linked board's
@@ -1063,6 +1066,7 @@ export const extendGraphqlSchema = (schema: GraphQLSchema) =>
         searchConnectUsersCount,
       },
       Mutation: {
+        setDashboardClass,
         setStudyDataCollection,
         setClassDataCollection,
         startRun,

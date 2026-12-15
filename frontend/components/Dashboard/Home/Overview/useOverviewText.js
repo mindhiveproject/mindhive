@@ -43,15 +43,22 @@ export default function useOverviewText() {
       return relativeFormat.format(-Math.max(days, 0), "day");
     };
 
-    // A custom milestone has no translation: show its key as words.
-    const milestone = (key) =>
-      key ? tx(`milestone.${key}`) || String(key).replace(/_/g, " ") : "";
+    const words = (key) => String(key).replace(/_/g, " ");
+    // A template's own milestone comes with its title; a platform milestone
+    // is named here, in the reader's language.
+    const milestone = (key, title) =>
+      title || (key ? tx(`milestone.${key}`) || words(key) : "");
+    const step = (key, title) => {
+      if (title) return title;
+      const label = tx(`step.${key}`) || words(key);
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    };
 
     const needQuery = (need) => ({
       count: need.count,
       title: need.title || "",
       days: need.days,
-      milestone: milestone(need.milestone),
+      milestone: milestone(need.milestone, need.milestoneTitle),
     });
 
     function needMeta(need) {
@@ -71,6 +78,23 @@ export default function useOverviewText() {
     }
 
     function describeNeed(need) {
+      if (need.kind === "chooseProject") {
+        const variant = need.choice === "severalMain" ? "SeveralMain" : "NoMain";
+        return {
+          tone: "soon",
+          title: tx(`needs.chooseProject.title${variant}`, { title: need.title || "" }),
+          meta: tx(`needs.chooseProject.meta${variant}`),
+          reason: tx("why", { reason: tx("needs.chooseProject.reason") }),
+        };
+      }
+      if (need.kind === "chooseClass") {
+        return {
+          tone: "soon",
+          title: tx("needs.chooseClass.title"),
+          meta: tx("needs.chooseClass.meta"),
+          reason: tx("why", { reason: tx("needs.chooseClass.reason") }),
+        };
+      }
       const tone = needTone(need);
       const query = needQuery(need);
       return {
@@ -86,7 +110,7 @@ export default function useOverviewText() {
     const describeWaiting = (item) => ({
       text: tx(`waiting.${item.kind}`, {
         title: item.title || "",
-        milestone: milestone(item.milestone),
+        milestone: milestone(item.milestone, item.milestoneTitle),
       }),
       meta: item.since ? tx("waiting.since", { date: date(item.since) }) : "",
     });
@@ -100,22 +124,43 @@ export default function useOverviewText() {
           count: item.count,
           days: item.days,
           title: item.title || "",
-          milestone: milestone(item.milestone),
+          milestone: milestone(item.milestone, item.milestoneTitle),
         }),
         when: PERIOD_ACTIVITY.has(item.kind) ? "" : relative(item.at),
       };
     }
 
-    const describePipeline = (pipeline) => ({
-      title: tx(`pipeline.${pipeline.kind}.title`),
-      caption:
-        pipeline.kind === "myProject"
-          ? tx("pipeline.myProject.caption", {
-              title: pipeline.title || "",
-              className: pipeline.className || "",
-            })
-          : tx(`pipeline.${pipeline.kind}.caption`, { count: pipeline.total ?? 0 }),
-    });
+    function describePipeline(pipeline) {
+      const title = tx(`pipeline.${pipeline.kind}.title`);
+      if (pipeline.kind === "myProject") {
+        return {
+          title,
+          caption: tx("pipeline.myProject.caption", {
+            title: pipeline.title || "",
+            className: pipeline.className || "",
+          }),
+        };
+      }
+      if (pipeline.kind === "classProjects") {
+        return {
+          title,
+          caption: tx("pipeline.classProjects.caption", {
+            count: pipeline.total ?? 0,
+            template: pipeline.template || tx("pipeline.classProjects.otherTemplate"),
+            place:
+              pipeline.className ||
+              tx("pipeline.classProjects.classes", { count: pipeline.classCount ?? 0 }),
+          }),
+        };
+      }
+      return {
+        title,
+        caption: tx(`pipeline.${pipeline.kind}.caption`, { count: pipeline.total ?? 0 }),
+        note: pipeline.otherCount
+          ? tx(`pipeline.${pipeline.kind}.other`, { count: pipeline.otherCount })
+          : "",
+      };
+    }
 
     // The number each area's detail line counts, where it has one.
     const AREA_DETAIL_COUNT = {
@@ -138,6 +183,7 @@ export default function useOverviewText() {
     return {
       tx,
       milestone,
+      step,
       stage: (key) => tx(`stage.${key}`),
       describeNeed,
       describeWaiting,

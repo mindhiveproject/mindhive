@@ -157,6 +157,13 @@ export const Profile = list({
     studiesInfo: json({ access: participantDataRead }),
     consentsInfo: json({ access: ownerOnlyRead }),
     tasksInfo: json({ access: ownerOnlyRead }),
+    // The person's choices on the dashboard Home overview, e.g.
+    // { studentClassId } for the class a student works in now. Written only
+    // through setDashboardClass (mutations/dashboardOverview.ts).
+    dashboardSettings: json({
+      access: { ...ownerOnlyRead, create: () => false, update: () => false },
+      ui: { createView: { fieldMode: "hidden" }, itemView: { fieldMode: "read" } },
+    }),
     isPublic: checkbox({ isFilterable: true }),
     password: password({
       validation: { isRequired: true },

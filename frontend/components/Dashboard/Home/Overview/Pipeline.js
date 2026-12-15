@@ -1,21 +1,23 @@
 import Link from "next/link";
 
-import { overviewHref } from "../../../../lib/dashboardOverview";
+import { overviewHref, pipelineSteps } from "../../../../lib/dashboardOverview";
 
 /**
  * One row of the research cycle: a student's own project with "You are
- * here", or counts per step for a teacher's classes, a scientist's studies,
- * a sponsor's opportunities or the whole platform. Steps that need someone
+ * here", or counts per step for a project template in a teacher's classes,
+ * a scientist's studies, a sponsor's opportunities or the whole platform.
+ * Project steps are the project's own milestones. Steps that need someone
  * are marked.
  */
 export default function Pipeline({ pipeline, text }) {
-  const { title, caption } = text.describePipeline(pipeline);
+  const { title, caption, note: stripNote } = text.describePipeline(pipeline);
   const isProject = pipeline.kind === "myProject";
-  const currentIndex = isProject ? pipeline.stages.indexOf(pipeline.current) : -1;
+  const keys = pipelineSteps(pipeline);
+  const currentIndex = isProject ? keys.findIndex((step) => step.key === pipeline.current) : -1;
   const href = overviewHref(pipeline.target);
 
-  const steps = pipeline.stages.map((key, index) => {
-    const label = text.stage(key);
+  const steps = keys.map(({ key, title: stepTitle, milestone }, index) => {
+    const label = milestone ? text.step(key, stepTitle) : text.stage(key);
     if (isProject) {
       let position = "ahead";
       if (index < currentIndex) position = "done";
@@ -24,7 +26,7 @@ export default function Pipeline({ pipeline, text }) {
       if (position === "here") {
         note = pipeline.waitingFor
           ? text.tx("pipeline.waitingForFeedback", {
-              milestone: text.milestone(pipeline.waitingFor),
+              milestone: text.milestone(pipeline.waitingFor, pipeline.waitingTitle),
             })
           : text.tx("pipeline.youAreHere");
       }
@@ -78,6 +80,7 @@ export default function Pipeline({ pipeline, text }) {
           ))}
         </ol>
       </div>
+      {stripNote && <p className="overviewCaption overviewStripNote">{stripNote}</p>}
     </section>
   );
 }

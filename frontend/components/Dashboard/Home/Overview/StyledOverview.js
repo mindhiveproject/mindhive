@@ -142,6 +142,71 @@ const StyledOverview = styled.section`
     color: var(--MH-Theme-Neutrals-Black, #171717);
   }
 
+  /* A question for a student: which class, which main project */
+  .overviewChoiceOptions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-block-start: 16px;
+  }
+  .overviewChoiceOption {
+    min-height: 44px;
+    padding: 0 20px;
+    border: none;
+    border-radius: 22px;
+    background: var(--MH-Theme-Accent-Base, #f2be42);
+    color: var(--MH-Theme-Neutrals-Black, #171717);
+    font: var(--MH-Type-Label-Large);
+    cursor: pointer;
+  }
+  .overviewChoiceOption:hover:not(:disabled) {
+    background: var(--MH-Theme-Accent-Medium, #f9d978);
+  }
+  .overviewChoiceOption:disabled,
+  .overviewChoiceCancel:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  .overviewChoiceCancel {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid currentColor;
+    border-radius: 22px;
+    background: transparent;
+    color: inherit;
+    font: var(--MH-Type-Label-Large);
+    cursor: pointer;
+  }
+  .overviewChoiceProblem {
+    margin: 12px 0 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--MH-Theme-Neutrals-White, #ffffff);
+    color: var(--MH-Theme-Error-Dark, #9b1c1c);
+  }
+
+  .overviewStudentClass {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin: 0;
+    font: var(--MH-Type-Body-Base);
+    color: var(--MH-Theme-Neutrals-Grey-2, #5f6871);
+  }
+  .overviewLinkButton {
+    padding: 0;
+    border: none;
+    background: none;
+    color: var(--MH-Theme-Primary-Dark, #336f8a);
+    font: var(--MH-Type-Label-Base);
+    text-decoration: underline;
+    cursor: pointer;
+  }
+  .overviewStripNote {
+    margin: 12px 0 0;
+  }
+
   .overviewAllClear {
     background: var(--MH-Theme-Primary-Lighter, #f4f8f7);
     border-color: transparent;
