@@ -5,7 +5,7 @@
 
 import { normalizeVariableName } from "./normalizeVariableName";
 import { childFlows } from "./studyFlow";
-import { selectBranch } from "./studyRules";
+import { plainVariableName, selectBranch } from "./studyRules";
 
 /** @typedef {"normal" | "uniform" | "integer"} SimulationMode */
 
@@ -281,7 +281,10 @@ function pickBranch(branches, valueOf, random) {
   const list = branches || [];
   const simulated = list
     .filter((branch) => !branch?.isDefault && branch?.rule)
-    .every(({ rule }) => valueOf(rule.source, rule.variable) !== undefined);
+    .every(
+      ({ rule }) =>
+        valueOf(rule.source, plainVariableName(rule.variable)) !== undefined
+    );
   if (simulated) {
     const { branchName } = selectBranch({ branches: list, valueOf });
     const chosen = list.find((branch) => branch?.name === branchName);

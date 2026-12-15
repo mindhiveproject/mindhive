@@ -25,7 +25,11 @@ import {
   typeChoices,
   typedRule,
 } from "../../../../../lib/studyRuleEditing";
-import { explainBranches, valueText } from "../../../../../lib/studyRules";
+import {
+  explainBranches,
+  plainVariableName,
+  valueText,
+} from "../../../../../lib/studyRules";
 import { operatorLabel } from "../Flow/ruleText";
 
 const ADD_ICON = {
@@ -51,9 +55,18 @@ const DANGER_TONAL = {
 // The select value for "type in a variable name"
 const CUSTOM_VARIABLE = "__custom__";
 
-// The branches with exactly one default branch, last
+// The branches with exactly one default branch, last. A variable name saved
+// with the documentation's formatting ("<strong> score </strong>") becomes
+// the plain name the task saves, and is saved so on Update.
 function withDefaultLast(branches, defaultLabel) {
-  const list = (branches || []).map((branch) => ({ ...branch }));
+  const list = (branches || []).map((branch) =>
+    branch.rule?.variable
+      ? {
+          ...branch,
+          rule: { ...branch.rule, variable: plainVariableName(branch.rule.variable) },
+        }
+      : { ...branch }
+  );
   const ruled = list.filter((branch) => !branch.isDefault);
   const fallback = list.find((branch) => branch.isDefault) || {
     name: DEFAULT_BRANCH,
@@ -897,8 +910,9 @@ function RuleTester({ t, branches, sources, runPreview, onRetype, onUse }) {
       group = { source, pairs: [] };
       groups.push(group);
     }
-    if (rule.variable && !group.pairs.some((p) => p.variable === rule.variable)) {
-      group.pairs.push({ source: source.id, variable: rule.variable, rule });
+    const variable = plainVariableName(rule.variable);
+    if (variable && !group.pairs.some((p) => p.variable === variable)) {
+      group.pairs.push({ source: source.id, variable, rule });
     }
   });
   if (!groups.length) return null;

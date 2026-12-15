@@ -243,3 +243,21 @@ test("operators suit the type of value", () => {
   assert.ok(operatorsFor("scale").includes("greaterOrEqual"));
   assert.equal(operatorsFor(undefined).length, 9);
 });
+
+test("a documented name is read as the plain name the task saves", () => {
+  const task = {
+    settings: {
+      aggregateVariables: JSON.stringify([
+        { varName: "<strong> anxiety_rating </strong>", varDesc: "<p>0 to 100</p>" },
+        "<em>done</em>&nbsp;",
+      ]),
+    },
+  };
+  assert.deepEqual(
+    taskRuleVariables(task).map((v) => [v.variable, v.label, v.description]),
+    [
+      ["anxiety_rating", "anxiety_rating", "<p>0 to 100</p>"],
+      ["done", "done", ""],
+    ]
+  );
+});

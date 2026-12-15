@@ -2,7 +2,7 @@
 // panel: "games = Yes", "score ≥ 10", "kinds-2-video-games is selected",
 // "done = No".
 
-import { valueText } from "../../../../../lib/studyRules";
+import { plainVariableName, valueText } from "../../../../../lib/studyRules";
 
 // Symbols need no translation; the words do (see operatorLabel)
 const SYMBOLS = {
@@ -45,7 +45,8 @@ export function operatorLabel(t, operator) {
  */
 export function ruleSummary(t, rule) {
   if (!rule?.variable || !rule?.operator) return "";
-  const { variable, operator, value } = rule;
+  const { operator, value } = rule;
+  const variable = plainVariableName(rule.variable);
   if (operator === "answered" || operator === "notAnswered") {
     return `${variable} ${operatorLabel(t, operator)}`;
   }
