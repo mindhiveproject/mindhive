@@ -1,5 +1,8 @@
 import { useState, useEffect } from "react";
 import styled from "styled-components";
+import useTranslation from "next-translate/useTranslation";
+
+import { DOCUMENTED_TYPES } from "../../../../lib/studyGraph/constants";
 
 const StyledSurveyBuilderItemLine = styled.div`
   padding-top: 16px;
@@ -46,6 +49,11 @@ const StyledSurveyBuilderItemLine = styled.div`
   textarea {
     height: 120px;
   }
+  .typeField {
+    display: grid;
+    grid-gap: 4px;
+    margin-top: 10px;
+  }
   .optionRow {
     display: grid;
     grid-template-columns: 9fr 1fr;
@@ -75,7 +83,14 @@ export default function ObjectBuilder({ name, content, onChange, title }) {
     if (content) {
       try {
         const parsed = JSON.parse(content);
-        setItems(Array.isArray(parsed) ? parsed : []);
+        // a list of plain names is an older format: edit them as entries
+        setItems(
+          Array.isArray(parsed)
+            ? parsed.map((item) =>
+                typeof item === "string" ? { varName: item, varDesc: "" } : item
+              )
+            : []
+        );
       } catch (err) {
         console.error("Invalid JSON in ObjectBuilder:", err);
         setItems([]);
@@ -95,10 +110,14 @@ export default function ObjectBuilder({ name, content, onChange, title }) {
     onChange(packTheObject(items));
   };
 
+  // an empty value removes the field (a variable without a type)
   const handleChange = (index, field, value) => {
-    const updatedItems = items.map((item, i) =>
-      i === index ? { ...item, [field]: value } : item
-    );
+    const updatedItems = items.map((item, i) => {
+      if (i !== index) return item;
+      const next = { ...item, [field]: value };
+      if (field === "varType" && !value) delete next.varType;
+      return next;
+    });
     setItems(updatedItems);
     updateProps(updatedItems);
   };
@@ -137,7 +156,12 @@ export default function ObjectBuilder({ name, content, onChange, title }) {
   );
 }
 
+/**
+ * One documented variable: its name, description and, optionally, the type
+ * of its values, which conditional branching rules on it compare as.
+ */
 const Item = ({ id, item, title, handleChange, deleteItem }) => {
+  const { t } = useTranslation("builder");
   return (
     <StyledSurveyBuilderItemLine>
       <div className="input">
@@ -157,6 +181,24 @@ const Item = ({ id, item, title, handleChange, deleteItem }) => {
           onChange={(e) => handleChange(id, "varDesc", e.target.value)}
           className="element"
         />
+        <label className="typeField">
+          <span>{t("variableType.label", {}, { default: "Type of value" })}</span>
+          <select
+            value={DOCUMENTED_TYPES.includes(item.varType) ? item.varType : ""}
+            onChange={(e) => handleChange(id, "varType", e.target.value)}
+          >
+            <option value="">
+              {t("variableType.unset", {}, { default: "Not set" })}
+            </option>
+            {DOCUMENTED_TYPES.map((type) => (
+              <option key={type} value={type}>
+                {t(`variableType.${type}`, {}, {
+                  default: { number: "Number", text: "Text", yesno: "Yes/no" }[type],
+                })}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
       <div className="controlButtons">
         <div className="deleteDiv">

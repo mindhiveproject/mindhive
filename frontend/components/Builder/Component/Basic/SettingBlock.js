@@ -4,6 +4,7 @@ import InfoPopover from "../../../DesignSystem/InfoPopover";
 import useTranslation from "next-translate/useTranslation";
 
 import ArrayBuilder from "./ArrayBuilder";
+import ObjectBuilder from "./ObjectBuilder";
 
 const StyledSettingsBlock = styled.div`
   display: grid;
@@ -128,7 +129,7 @@ export default function SettingBlock({ name, value, handleChange, task }) {
       <StyledParameterBlock key={name} htmlFor={name}>
         <div className="input">
           <label>{t("aggregateVariables")}</label>
-          <ArrayBuilder
+          <ObjectBuilder
             name={name}
             content={value}
             onChange={onChange}

@@ -3623,7 +3623,9 @@
 			"noRule": "Choose the block and the answer this branch tests.",
 			"noValue": "Enter the value to compare the answer with.",
 			"noVariable": "Choose the answer to test.",
-			"notUpstream": "The chosen block no longer runs before this one. Choose another block."
+			"notUpstream": "The chosen block no longer runs before this one. Choose another block.",
+			"valueNotNumber": "Enter a number.",
+			"operatorNotForType": "Choose a comparison that suits this kind of answer."
 		},
 		"removeBranch": "Remove",
 		"saveWithProblems": "{{count}} conditional branching block(s) have incomplete rules. Participants they cannot place follow the default branch. Save anyway?",
@@ -3649,7 +3651,29 @@
 			"ruleNotANumber": "The rule's value is not a number",
 			"unknownOperator": "Choose a comparison",
 			"noneMatched": "No rule above matches",
-			"notReached": "Not reached: a rule above matches"
+			"notReached": "Not reached: a rule above matches",
+			"notYesNo": "\"{{value}}\" is not yes or no",
+			"ruleNotYesNo": "The rule's value is not yes or no",
+			"notAnOption": "\"{{value}}\" is not an answer on the scale",
+			"operatorNotForType": "The comparison does not suit this kind of answer"
+		},
+		"yes": "Yes",
+		"no": "No",
+		"compareAs": "Compare as",
+		"chooseType": "Choose a type",
+		"type": {
+			"number": "a number",
+			"text": "text",
+			"yesno": "yes or no",
+			"choice": "an answer option",
+			"scale": "a place on the scale"
 		}
+	},
+	"variableType": {
+		"label": "Type of value",
+		"unset": "Not set",
+		"number": "Number",
+		"text": "Text",
+		"yesno": "Yes/no"
 	}
 }

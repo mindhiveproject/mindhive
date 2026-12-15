@@ -1,5 +1,6 @@
 // A conditional branching rule as short text for the canvas and the rule
-// panel: "games = Yes", "score ≥ 10", "kinds-2-video-games is selected".
+// panel: "games = Yes", "score ≥ 10", "kinds-2-video-games is selected",
+// "done = No".
 
 import { valueText } from "../../../../../lib/studyRules";
 
@@ -37,24 +38,33 @@ export function operatorLabel(t, operator) {
   return labels[operator] || operator || "";
 }
 
-/** "games = Yes"; an empty string for a rule not set up yet. */
+/**
+ * "games = Yes", "agree-1-i-like-puzzles ≥ Agree" (a scale rule shows its
+ * option's text, not its place), "kinds-2-video-games is selected"; an empty
+ * string for a rule not set up yet.
+ */
 export function ruleSummary(t, rule) {
   if (!rule?.variable || !rule?.operator) return "";
   const { variable, operator, value } = rule;
   if (operator === "answered" || operator === "notAnswered") {
     return `${variable} ${operatorLabel(t, operator)}`;
   }
-  if (value === true || value === false) {
+  // a survey checkbox option (or a rule saved before types)
+  const selectedWords = rule.format === "checkbox" || !rule.valueType;
+  if ((value === true || value === false) && selectedWords) {
     return `${variable} ${
       value
         ? t("ruleBlock.selected", {}, { default: "is selected" })
         : t("ruleBlock.notSelected", {}, { default: "is not selected" })
     }`;
   }
+  let shown = rule.valueLabel ?? value;
+  if (value === true) shown = t("ruleBlock.yes", {}, { default: "Yes" });
+  if (value === false) shown = t("ruleBlock.no", {}, { default: "No" });
   if (operator === "oneOf") {
-    return `${variable} ${operatorLabel(t, operator)} ${valueText(value)}`;
+    return `${variable} ${operatorLabel(t, operator)} ${valueText(shown)}`;
   }
-  return `${variable} ${SYMBOLS[operator] || operatorLabel(t, operator)} ${valueText(value)}`;
+  return `${variable} ${SYMBOLS[operator] || operatorLabel(t, operator)} ${valueText(shown)}`;
 }
 
 /** "Gamers · games = Yes", or "Everyone else · otherwise" for the default. */

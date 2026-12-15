@@ -2,7 +2,12 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { taskRuleVariables, operatorsFor } = require("./studyRuleSources");
+const {
+  taskRuleVariables,
+  operatorsFor,
+  documentedVarType,
+  documentedTypes,
+} = require("./studyRuleSources");
 const { evaluateRule } = require("./studyRules");
 
 const pages = [
@@ -27,18 +32,22 @@ test("survey questions become the variables their answers are saved as", () => {
     parameters: [{ name: "pages", value: JSON.stringify(pages) }],
   });
   assert.deepEqual(
-    variables.map((v) => [v.variable, v.kind, v.stable]),
+    variables.map((v) => [v.variable, v.valueType, v.question, v.stable]),
     [
-      ["games", "choice", true],
-      ["kinds-1-board-games", "checkbox", true],
-      ["kinds-2-video-games", "checkbox", true],
-      ["agree-1-i-like-puzzles", "choice", true],
-      ["2-q4-how-much", "number", false],
-      ["who", "text", true],
+      ["games", "choice", "select", true],
+      ["kinds-1-board-games", "yesno", "checkbox", true],
+      ["kinds-2-video-games", "yesno", "checkbox", true],
+      ["agree-1-i-like-puzzles", "scale", "likert", true],
+      ["2-q4-how-much", "number", "vas", false],
+      ["who", "text", "freeinput", true],
     ]
   );
   assert.deepEqual(variables[0].options, ["Yes", "No"]);
   assert.equal(variables[0].format, "surveyOption");
+  assert.equal(variables[1].format, "checkbox");
+  assert.equal(variables[3].format, undefined);
+  assert.equal(variables[5].typeChangeable, true);
+  assert.equal(variables[0].typeChangeable, undefined);
   assert.equal(variables[0].label, "Do you play games?");
   assert.equal(variables[1].label, "Which ones: Board games");
   assert.deepEqual(variables[3].options, ["No", "Yes"]);
@@ -66,12 +75,52 @@ test("declared summary variables are offered too, in both formats", () => {
     aggregateVariables: JSON.stringify(["accuracy", "score"]),
   });
   assert.deepEqual(
-    variables.map((v) => [v.variable, v.kind, v.label, v.description]),
+    variables.map((v) => [v.variable, v.valueType, v.label, v.description]),
     [
-      ["score", "declared", "score", "Points"],
-      ["accuracy", "declared", "accuracy", ""],
+      ["score", null, "score", "Points"],
+      ["accuracy", null, "accuracy", ""],
     ]
   );
+});
+
+test("documented types are read from any copy of the documentation", () => {
+  const task = {
+    settings: {
+      aggregateVariables: JSON.stringify([
+        { varName: "meanRT", varDesc: "ms", varType: "number" },
+        { varName: "done", varType: "Yes/No" },
+        { varName: "mood", varType: "colour" },
+      ]),
+    },
+    i18nContent: {
+      "es-es": {
+        settings: {
+          aggregateVariables: JSON.stringify([{ varName: "meanRT", varDesc: "ms (es)" }]),
+        },
+      },
+      "en-us": {
+        settings: {
+          aggregateVariables: JSON.stringify([{ varName: "mood", varType: "text" }]),
+        },
+      },
+    },
+  };
+  assert.deepEqual(
+    taskRuleVariables(task, { locale: "es-es" }).map((v) => [v.variable, v.valueType, v.description]),
+    [
+      ["meanRT", "number", "ms (es)"],
+      ["mood", "text", ""],
+      ["done", "yesno", ""],
+    ]
+  );
+  assert.deepEqual(
+    [...documentedTypes(task, "es-es")],
+    [["meanRT", "number"], ["mood", "text"], ["done", "yesno"]]
+  );
+  assert.equal(documentedVarType(" Numeric "), "number");
+  assert.equal(documentedVarType("boolean"), "yesno");
+  assert.equal(documentedVarType("choice"), null);
+  assert.equal(documentedVarType(undefined), null);
 });
 
 test("descriptions come in the researcher's language when the task has them", () => {
@@ -185,9 +234,12 @@ test("external tasks, unreadable values and missing tasks give nothing", () => {
   assert.deepEqual(taskRuleVariables(undefined), []);
 });
 
-test("operators suit the kind of variable", () => {
-  assert.deepEqual(operatorsFor("checkbox"), ["equals"]);
+test("operators suit the type of value", () => {
+  assert.deepEqual(operatorsFor("yesno"), ["equals", "answered", "notAnswered"]);
   assert.ok(!operatorsFor("choice").includes("greaterThan"));
+  assert.ok(!operatorsFor("text").includes("lessThan"));
+  assert.ok(!operatorsFor("number").includes("oneOf"));
   assert.ok(operatorsFor("number").includes("lessOrEqual"));
-  assert.equal(operatorsFor("declared").length, 9);
+  assert.ok(operatorsFor("scale").includes("greaterOrEqual"));
+  assert.equal(operatorsFor(undefined).length, 9);
 });

@@ -1,10 +1,16 @@
 // What a conditional branching rule can test in a task block: the variables
 // its run saves in its summary (`aggregated`), for the rule editor to offer.
 //
-//   { variable, label, description, kind, options?, answers?, format?, stable }
+//   { variable, label, description, valueType, question?, options?, answers?,
+//     format?, typeChangeable?, stable }
 //
-// kind: "choice" (one of `options`), "checkbox" (true when selected),
-// "number", "text", or "declared" (named by the task, nothing else known).
+// valueType: how a rule compares it (see VALUE_TYPES in studyGraph/constants):
+// "choice" (one of `options`), "scale" (a Likert item), "yesno" (a checkbox
+// option: true when selected), "number", "text"; null when nothing says (a
+// documented variable without a type: the researcher chooses).
+// `typeChangeable`: the researcher may compare it another way (a free text
+// answer can hold a number, e.g. an age).
+// `question` is the survey question type it comes from, if any.
 // `label` is what the variable list shows (the question, or the variable's
 // name); `description` says more where the task has it (the question's text,
 // or the description in the task's documentation, in the researcher's
@@ -26,6 +32,8 @@
 // Plain CommonJS for node:test.
 
 const { surveySlug } = require("./studyRules");
+const { DOCUMENTED_TYPES } = require("./studyGraph/constants");
+const { operatorsFor } = require("./studyGraph/rules");
 const { assetParameterDefinitions } = require("./runtime/runtimeAsset");
 
 function parseJson(value, fallback) {
@@ -86,7 +94,8 @@ function surveyVariables(task) {
             variable: slug,
             label,
             description,
-            kind: "choice",
+            valueType: "choice",
+            question: "select",
             options: filled(question.options),
             // saved as "<page>-<question id>-<option number>-<option slug>"
             answers: numbered(question.options).map(({ text, position }) => ({
@@ -104,7 +113,9 @@ function surveyVariables(task) {
               variable: `${slug}-${position}-${surveySlug(text)}`,
               label: `${label}: ${text}`,
               description,
-              kind: "checkbox",
+              valueType: "yesno",
+              question: "checkbox",
+              format: "checkbox",
               stable,
             })
           );
@@ -115,24 +126,40 @@ function surveyVariables(task) {
               variable: `${slug}-${position}-${surveySlug(text)}`,
               label: `${label}: ${text}`,
               description,
-              kind: "choice",
+              valueType: "scale",
+              question: "likert",
               options: filled(question.options),
-              // saved as "<option number>-<option slug>"
+              // saved as "<option number>-<option slug>"; rules compare the
+              // number, so "at least Agree" works
               answers: numbered(question.options).map((option) => ({
                 text: option.text,
                 position: option.position,
                 answer: `${option.position}-${surveySlug(option.text)}`,
               })),
-              format: "surveyOption",
               stable,
             })
           );
           break;
         case "vas":
-          variables.push({ variable: slug, label, description, kind: "number", stable });
+          variables.push({
+            variable: slug,
+            label,
+            description,
+            valueType: "number",
+            question: "vas",
+            stable,
+          });
           break;
         case "freeinput":
-          variables.push({ variable: slug, label, description, kind: "text", stable });
+          variables.push({
+            variable: slug,
+            label,
+            description,
+            valueType: "text",
+            question: "freeinput",
+            typeChangeable: true,
+            stable,
+          });
           break;
         default:
           // text and block items ask nothing
@@ -145,13 +172,37 @@ function surveyVariables(task) {
 
 // The task's documented variables: a JSON list of names, or of
 // { varName, varDesc } (both formats are in use)
+/**
+ * A documented variable type ("number", "text" or "yesno") from what a task
+ * author or the documentation sheet wrote; null for anything else.
+ */
+function documentedVarType(raw) {
+  const text = typeof raw === "string" ? raw.trim().toLowerCase() : "";
+  const aliases = {
+    number: "number",
+    numeric: "number",
+    text: "text",
+    string: "text",
+    yesno: "yesno",
+    "yes/no": "yesno",
+    "yes-no": "yesno",
+    boolean: "yesno",
+  };
+  const type = aliases[text];
+  return DOCUMENTED_TYPES.includes(type) ? type : null;
+}
+
 function documentedEntries(raw) {
   const list = parseJson(raw, []);
   return (Array.isArray(list) ? list : [])
     .map((entry) =>
       typeof entry === "string"
-        ? { name: entry, description: "" }
-        : { name: entry?.varName, description: entry?.varDesc || "" }
+        ? { name: entry, description: "", type: null }
+        : {
+            name: entry?.varName,
+            description: entry?.varDesc || "",
+            type: documentedVarType(entry?.varType),
+          }
     )
     .filter(({ name }) => isFilled(name));
 }
@@ -173,22 +224,37 @@ function documentedLists(task, locale) {
 }
 
 // Names a task declares for its summary, each with the first description
-// found for it in that order
+// and the first type found for it in that order
 function declaredVariables(task, locale) {
   const byName = new Map();
   documentedLists(task, locale).forEach((entries) =>
-    entries.forEach(({ name, description }) => {
-      const text = isFilled(description) ? description.trim() : "";
-      if (!byName.has(name) || (!byName.get(name) && text)) byName.set(name, text);
+    entries.forEach(({ name, description, type }) => {
+      const known = byName.get(name) || { description: "", type: null };
+      byName.set(name, {
+        description: known.description || (isFilled(description) ? description.trim() : ""),
+        type: known.type || type,
+      });
     })
   );
-  return [...byName].map(([name, description]) => ({
+  return [...byName].map(([name, { description, type }]) => ({
     variable: name,
     label: name,
     description,
-    kind: "declared",
+    valueType: type,
     stable: true,
   }));
+}
+
+/**
+ * Documented variable name → its type ("number", "text", "yesno"), from
+ * whichever copy of the documentation gives one (see documentedLists).
+ */
+function documentedTypes(task, locale) {
+  const types = new Map();
+  declaredVariables(task, locale).forEach(({ variable, valueType }) => {
+    if (valueType) types.set(variable, valueType);
+  });
+  return types;
 }
 
 /**
@@ -204,42 +270,9 @@ function taskRuleVariables(task, { locale } = {}) {
   );
 }
 
-/**
- * Operators that suit a variable kind (all of them for a variable typed in
- * by hand). A checkbox is tested with equals true / false.
- */
-function operatorsFor(kind) {
-  switch (kind) {
-    case "choice":
-      return ["equals", "notEquals", "oneOf", "answered", "notAnswered"];
-    case "checkbox":
-      return ["equals"];
-    case "number":
-      return [
-        "equals",
-        "notEquals",
-        "greaterThan",
-        "greaterOrEqual",
-        "lessThan",
-        "lessOrEqual",
-        "answered",
-        "notAnswered",
-      ];
-    case "text":
-      return ["equals", "notEquals", "oneOf", "answered", "notAnswered"];
-    default:
-      return [
-        "equals",
-        "notEquals",
-        "oneOf",
-        "greaterThan",
-        "greaterOrEqual",
-        "lessThan",
-        "lessOrEqual",
-        "answered",
-        "notAnswered",
-      ];
-  }
-}
-
-module.exports = { taskRuleVariables, operatorsFor };
+module.exports = {
+  taskRuleVariables,
+  operatorsFor,
+  documentedVarType,
+  documentedTypes,
+};

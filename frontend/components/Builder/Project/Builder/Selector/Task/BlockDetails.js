@@ -12,6 +12,7 @@ import {
   ArrowDropDownIcon,
   AssignmentIcon,
 } from "../../../../../DesignSystem/Icons";
+import { documentedTypes } from "../../../../../../lib/studyRuleSources";
 
 // Two columns on a wide modal (the block's content, then its facts); one
 // column, in the same order, when the modal is narrow.
@@ -103,6 +104,10 @@ const StyledBlockDetails = styled.div`
     gap: 4px;
   }
 
+  .blockDetailsVariableType {
+    color: var(--MH-Theme-Neutrals-Dark, #5d5764);
+  }
+
   .blockDetailsDisclosure svg {
     transition: transform 0.2s;
   }
@@ -177,6 +182,13 @@ export default function BlockDetails({ task }) {
     task?.i18nContent?.[locale]?.settings ?? task?.settings ?? {};
   const resources = safeParse(settings?.resources);
   const aggregateVariables = safeParse(settings?.aggregateVariables);
+  // a type may be given in another copy of the documentation
+  const variableTypes = documentedTypes(task, locale);
+  const typeWords = {
+    number: t("variableType.number", {}, { default: "Number" }),
+    text: t("variableType.text", {}, { default: "Text" }),
+    yesno: t("variableType.yesno", {}, { default: "Yes/no" }),
+  };
 
   const allParameters =
     task?.i18nContent?.[locale]?.parameters ?? task?.parameters ?? [];
@@ -361,6 +373,11 @@ export default function BlockDetails({ task }) {
                 <li key={variable?.varName || idx}>
                   <span className="blockDetailsVariable">
                     {ReactHtmlParser(variable?.varName || "")}
+                    {variableTypes.has(variable?.varName) && (
+                      <span className="blockDetailsVariableType">
+                        · {typeWords[variableTypes.get(variable.varName)]}
+                      </span>
+                    )}
                     {variable?.varDesc && (
                       <InfoPopover
                         content={ReactHtmlParser(variable.varDesc)}

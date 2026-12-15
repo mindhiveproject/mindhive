@@ -14,6 +14,14 @@ import {
   taskRuleVariables,
   operatorsFor,
 } from "../../../../../lib/studyRuleSources";
+import {
+  editRule,
+  retypeRule,
+  ruleForVariable,
+  ruleWithOperator,
+  typeChoices,
+  typedRule,
+} from "../../../../../lib/studyRuleEditing";
 import { explainBranches, valueText } from "../../../../../lib/studyRules";
 import { operatorLabel } from "../Flow/ruleText";
 
@@ -52,15 +60,6 @@ function withDefaultLast(branches, defaultLabel) {
   return [...ruled, fallback];
 }
 
-// A rule without empty fields (they would be stored as such)
-function cleanRule(rule) {
-  const out = {};
-  Object.entries(rule || {}).forEach(([key, value]) => {
-    if (value !== undefined && value !== null && value !== "") out[key] = value;
-  });
-  return out;
-}
-
 function problemMessage(t, problem) {
   const messages = {
     noBranches: t("ruleBlock.problem.noBranches", {}, {
@@ -88,11 +87,16 @@ function problemMessage(t, problem) {
     noValue: t("ruleBlock.problem.noValue", {}, {
       default: "Enter the value to compare the answer with.",
     }),
+    valueNotNumber: t("ruleBlock.problem.valueNotNumber", {}, {
+      default: "Enter a number.",
+    }),
+    operatorNotForType: t("ruleBlock.problem.operatorNotForType", {}, {
+      default: "Choose a comparison that suits this kind of answer.",
+    }),
   };
   return messages[problem] || problem;
 }
 
-/** The value field of a rule, shaped by the variable's kind and the operator. */
 const splitValues = (text) =>
   text
     .split(",")
@@ -129,51 +133,125 @@ function OneOfInput({ label, placeholder, value, onChange }) {
   );
 }
 
+/** What a type is called in "Compare as". */
+function typeLabel(t, valueType) {
+  const labels = {
+    number: t("ruleBlock.type.number", {}, { default: "a number" }),
+    text: t("ruleBlock.type.text", {}, { default: "text" }),
+    yesno: t("ruleBlock.type.yesno", {}, { default: "yes or no" }),
+    choice: t("ruleBlock.type.choice", {}, { default: "an answer option" }),
+    scale: t("ruleBlock.type.scale", {}, { default: "a place on the scale" }),
+  };
+  return labels[valueType] || valueType;
+}
+
+/** The words for true and false: "is selected" for a checkbox, else Yes/No. */
+function yesNoLabels(t, format) {
+  if (format === "checkbox") {
+    return [
+      t("ruleBlock.selected", {}, { default: "is selected" }),
+      t("ruleBlock.notSelected", {}, { default: "is not selected" }),
+    ];
+  }
+  return [
+    t("ruleBlock.yes", {}, { default: "Yes" }),
+    t("ruleBlock.no", {}, { default: "No" }),
+  ];
+}
+
+/** Options to tick for "is one of": `items` of { key, text }. */
+function ChoiceList({ label, items, chosen, onChange }) {
+  return (
+    <fieldset className="ruleChoices">
+      <legend>{label}</legend>
+      {items.map((item) => (
+        <label key={item.key}>
+          <input
+            type="checkbox"
+            checked={chosen.includes(item.key)}
+            onChange={({ target }) =>
+              onChange(
+                target.checked
+                  ? items
+                      .map((other) => other.key)
+                      .filter((key) => key === item.key || chosen.includes(key))
+                  : chosen.filter((key) => key !== item.key)
+              )
+            }
+          />
+          {item.text}
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+/**
+ * The value field of a rule, shaped by its type and operator: yes or no, an
+ * option, a place on a scale (by its text), a number or text.
+ */
 function ValueInput({ t, rule, variable, onChange }) {
-  const { operator, value } = rule;
+  const { operator, value, valueType } = rule;
   const label = t("ruleBlock.value", {}, { default: "Value" });
   if (!operator || VALUELESS_OPERATORS.includes(operator)) return null;
+  const chooseText = t("ruleBlock.chooseValue", {}, { default: "Choose an answer" });
 
-  if (variable?.kind === "checkbox") {
+  if (valueType === "yesno") {
+    const [yes, no] = yesNoLabels(t, rule.format);
     return (
       <select
         aria-label={label}
         value={value === false ? "false" : "true"}
         onChange={({ target }) => onChange(target.value === "true")}
       >
-        <option value="true">
-          {t("ruleBlock.selected", {}, { default: "is selected" })}
-        </option>
-        <option value="false">
-          {t("ruleBlock.notSelected", {}, { default: "is not selected" })}
-        </option>
+        <option value="true">{yes}</option>
+        <option value="false">{no}</option>
       </select>
     );
   }
 
-  const options = variable?.options || [];
-  if (options.length && operator === "oneOf") {
-    const chosen = Array.isArray(value) ? value : [];
+  if (valueType === "scale" && variable?.answers?.length) {
+    const items = variable.answers.map((answer) => ({
+      key: answer.position,
+      text: answer.text,
+    }));
+    if (operator === "oneOf") {
+      return (
+        <ChoiceList
+          label={label}
+          items={items}
+          chosen={Array.isArray(value) ? value : []}
+          onChange={onChange}
+        />
+      );
+    }
     return (
-      <fieldset className="ruleChoices">
-        <legend>{label}</legend>
-        {options.map((option) => (
-          <label key={option}>
-            <input
-              type="checkbox"
-              checked={chosen.includes(option)}
-              onChange={({ target }) =>
-                onChange(
-                  target.checked
-                    ? [...chosen, option]
-                    : chosen.filter((item) => item !== option)
-                )
-              }
-            />
-            {option}
-          </label>
+      <select
+        aria-label={label}
+        value={typeof value === "number" ? String(value) : ""}
+        onChange={({ target }) => onChange(Number(target.value))}
+      >
+        <option value="" disabled>
+          {chooseText}
+        </option>
+        {items.map((item) => (
+          <option key={item.key} value={String(item.key)}>
+            {item.text}
+          </option>
         ))}
-      </fieldset>
+      </select>
+    );
+  }
+
+  const options = valueType === "choice" ? variable?.options || [] : [];
+  if (options.length && operator === "oneOf") {
+    return (
+      <ChoiceList
+        label={label}
+        items={options.map((option) => ({ key: option, text: option }))}
+        chosen={Array.isArray(value) ? value : []}
+        onChange={onChange}
+      />
     );
   }
   if (options.length) {
@@ -184,7 +262,7 @@ function ValueInput({ t, rule, variable, onChange }) {
         onChange={({ target }) => onChange(target.value)}
       >
         <option value="" disabled>
-          {t("ruleBlock.chooseValue", {}, { default: "Choose an answer" })}
+          {chooseText}
         </option>
         {options.map((option) => (
           <option key={option} value={option}>
@@ -206,9 +284,22 @@ function ValueInput({ t, rule, variable, onChange }) {
       />
     );
   }
+  if (valueType === "number" || valueType === "scale") {
+    return (
+      <input
+        type="number"
+        step="any"
+        aria-label={label}
+        value={typeof value === "number" ? String(value) : ""}
+        onChange={({ target }) =>
+          onChange(target.value === "" ? undefined : Number(target.value))
+        }
+      />
+    );
+  }
   return (
     <input
-      type={variable?.kind === "number" ? "number" : "text"}
+      type="text"
       aria-label={label}
       value={value === undefined || value === null ? "" : String(value)}
       onChange={({ target }) => onChange(target.value)}
@@ -269,52 +360,50 @@ function BranchEditor({
   onMove,
   onRemove,
 }) {
-  const rule = branch.rule || {};
-  const source = sources.find((s) => s.id === rule.source);
+  const saved = branch.rule || {};
+  const source = sources.find((s) => s.id === saved.source);
   const { task, variables, loading } = useRuleVariables(source);
-  const known = variables.find((v) => v.variable === rule.variable);
+  const listed = variables.find((v) => v.variable === saved.variable);
   const [typing, setTyping] = useState(false);
   // a variable typed in by hand: chosen so, not among the task's (once they
   // are known), or the task lists none
   const isCustom =
     !loading &&
-    (typing || (!!rule.variable && !known) || !variables.length);
-  const allowed = operatorsFor(isCustom ? "custom" : known?.kind);
+    (typing || (!!saved.variable && !listed) || !variables.length);
+  const known = isCustom ? null : listed;
+  // the rule as it is compared: a rule saved before types gets its type
+  // here, and keeps it once the branch is edited
+  const rule = loading ? saved : typedRule(saved, known);
+  const allowed = operatorsFor(rule.valueType);
+  const choices = rule.variable ? typeChoices(known) : [];
+  const isCheckbox = known?.format === "checkbox";
 
-  const setRule = (patch) => onChange({ rule: cleanRule({ ...rule, ...patch }) });
+  const setRule = (patch) => onChange({ rule: editRule(rule, patch, known) });
 
   const chooseSource = (id) =>
     // another block: its answers are other variables
-    onChange({ rule: cleanRule({ source: id }) });
+    onChange({ rule: { source: id } });
 
   const chooseVariable = (name) => {
     if (name === CUSTOM_VARIABLE) {
       setTyping(true);
-      setRule({ variable: undefined, format: undefined, value: undefined });
+      onChange({
+        rule: rule.operator
+          ? { source: rule.source, operator: rule.operator }
+          : { source: rule.source },
+      });
       return;
     }
     setTyping(false);
     const next = variables.find((v) => v.variable === name);
-    const operators = operatorsFor(next?.kind);
-    const operator = operators.includes(rule.operator) ? rule.operator : operators[0];
-    setRule({
-      variable: name,
-      format: next?.format,
-      operator,
-      value: next?.kind === "checkbox" ? true : undefined,
-    });
+    onChange({ rule: ruleForVariable(rule, name, next) });
   };
 
-  // keeps the value where it still fits: a list for "one of", else one value
-  const chooseOperator = (operator) => {
-    let value;
-    if (operator === "oneOf") {
-      value = Array.isArray(rule.value) ? rule.value : undefined;
-    } else if (!VALUELESS_OPERATORS.includes(operator)) {
-      value = Array.isArray(rule.value) ? rule.value[0] : rule.value;
-    }
-    setRule({ operator, value });
-  };
+  const chooseOperator = (operator) =>
+    onChange({ rule: ruleWithOperator(rule, operator, known) });
+
+  const chooseType = (valueType) =>
+    onChange({ rule: retypeRule(rule, valueType, known) });
 
   return (
     <div className="ruleBranch">
@@ -433,7 +522,26 @@ function BranchEditor({
         </p>
       )}
 
-      {source && !task?.isExternal && rule.variable && known?.kind !== "checkbox" && (
+      {source && !task?.isExternal && choices.length > 0 && (
+        <label className="ruleField">
+          <span>{t("ruleBlock.compareAs", {}, { default: "Compare as" })}</span>
+          <select
+            value={choices.includes(rule.valueType) ? rule.valueType : ""}
+            onChange={({ target }) => chooseType(target.value)}
+          >
+            <option value="" disabled>
+              {t("ruleBlock.chooseType", {}, { default: "Choose a type" })}
+            </option>
+            {choices.map((valueType) => (
+              <option key={valueType} value={valueType}>
+                {typeLabel(t, valueType)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
+      {source && !task?.isExternal && rule.variable && !isCheckbox && (
         <label className="ruleField">
           <span>{t("ruleBlock.comparison", {}, { default: "Comparison" })}</span>
           <select
@@ -456,8 +564,8 @@ function BranchEditor({
         <div className="ruleField">
           <ValueInput
             t={t}
-            rule={known?.kind === "checkbox" ? { ...rule, operator: "equals" } : rule}
-            variable={isCustom ? null : known}
+            rule={isCheckbox ? { ...rule, operator: "equals" } : rule}
+            variable={known}
             onChange={(value) => setRule({ value })}
           />
         </div>
@@ -492,8 +600,10 @@ function TesterInput({ t, pair, sources, value, onChange }) {
   const label = `${blockName} · ${known?.label || pair.variable}`;
   const noAnswer = t("ruleBlock.tester.noAnswer", {}, { default: "No answer" });
 
+  const valueType = known?.valueType || pair.valueType;
   let field;
-  if (known?.kind === "checkbox") {
+  if (valueType === "yesno") {
+    const [yes, no] = yesNoLabels(t, known?.format || pair.format);
     let current = "";
     if (value === true) current = "true";
     if (value === false) current = "false";
@@ -506,12 +616,8 @@ function TesterInput({ t, pair, sources, value, onChange }) {
         }
       >
         <option value="">{noAnswer}</option>
-        <option value="true">
-          {t("ruleBlock.selected", {}, { default: "is selected" })}
-        </option>
-        <option value="false">
-          {t("ruleBlock.notSelected", {}, { default: "is not selected" })}
-        </option>
+        <option value="true">{yes}</option>
+        <option value="false">{no}</option>
       </select>
     );
   } else if (known?.answers?.length) {
@@ -570,6 +676,18 @@ function reasonText(t, entry) {
     ruleNotANumber: t("ruleBlock.tester.ruleNotANumber", {}, {
       default: "The rule's value is not a number",
     }),
+    notYesNo: t("ruleBlock.tester.notYesNo", { value: valueText(tested) }, {
+      default: "\"{{value}}\" is not yes or no",
+    }),
+    ruleNotYesNo: t("ruleBlock.tester.ruleNotYesNo", {}, {
+      default: "The rule's value is not yes or no",
+    }),
+    notAnOption: t("ruleBlock.tester.notAnOption", { value: valueText(tested) }, {
+      default: "\"{{value}}\" is not an answer on the scale",
+    }),
+    operatorNotForType: t("ruleBlock.tester.operatorNotForType", {}, {
+      default: "The comparison does not suit this kind of answer",
+    }),
     unknownOperator: t("ruleBlock.tester.unknownOperator", {}, {
       default: "Choose a comparison",
     }),
@@ -586,10 +704,10 @@ function RuleTester({ t, branches, sources }) {
   const [answers, setAnswers] = useState({});
   const pairs = [];
   branches.forEach((branch) => {
-    const { source, variable } = branch.rule || {};
+    const { source, variable, valueType, format } = branch.rule || {};
     if (branch.isDefault || !source || !variable) return;
     if (!pairs.some((p) => p.source === source && p.variable === variable)) {
-      pairs.push({ source, variable });
+      pairs.push({ source, variable, valueType, format });
     }
   });
   if (!pairs.length) return null;
