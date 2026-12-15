@@ -249,7 +249,10 @@
 			"attention_other": "{{count}} need attention",
 			"myProject": {
 				"title": "Where your project is",
-				"caption": "{{title}} · {{className}}"
+				"caption": "{{title}} · {{className}}",
+				"none": "You have no project in {{className}} yet",
+				"noProjectNote": "Start or join one from your projects.",
+				"noMilestones": "This project has no milestones yet, so there are no steps to show."
 			},
 			"classProjects": {
 				"title": "Where your class projects are",

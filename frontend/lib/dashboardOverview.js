@@ -72,7 +72,13 @@ const ENGLISH = {
     waitingForFeedback: "Waiting for {{milestone}}",
     attention_one: "1 needs attention",
     attention_other: "{{count}} need attention",
-    myProject: { title: "Where your project is", caption: "{{title}} · {{className}}" },
+    myProject: {
+      title: "Where your project is",
+      caption: "{{title}} · {{className}}",
+      none: "You have no project in {{className}} yet",
+      noProjectNote: "Start or join one from your projects.",
+      noMilestones: "This project has no milestones yet, so there are no steps to show.",
+    },
     classProjects: {
       title: "Where your class projects are",
       caption_one: "{{template}} · {{place}} · 1 active project",

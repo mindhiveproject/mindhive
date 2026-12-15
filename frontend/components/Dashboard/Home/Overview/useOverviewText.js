@@ -133,12 +133,18 @@ export default function useOverviewText() {
     function describePipeline(pipeline) {
       const title = tx(`pipeline.${pipeline.kind}.title`);
       if (pipeline.kind === "myProject") {
+        const className = pipeline.className || "";
+        if (!pipeline.title) {
+          return {
+            title,
+            caption: tx("pipeline.myProject.none", { className }),
+            note: tx("pipeline.myProject.noProjectNote"),
+          };
+        }
         return {
           title,
-          caption: tx("pipeline.myProject.caption", {
-            title: pipeline.title || "",
-            className: pipeline.className || "",
-          }),
+          caption: tx("pipeline.myProject.caption", { title: pipeline.title, className }),
+          note: pipeline.steps?.length ? "" : tx("pipeline.myProject.noMilestones"),
         };
       }
       if (pipeline.kind === "classProjects") {
