@@ -288,9 +288,13 @@ async function studentSection(ctx) {
   const boardIds = focus.map((board) => board.id);
   const submittedAt = await lastSubmissions(prisma, boardIds, loaded.events);
 
-  const milestones = project ? boardMilestones(loaded, project.id) : [];
-  if (project && milestones.length) {
-    const progress = boardProgress(project, milestones, jsonAsText);
+  // The project and its class are always shown: with its milestones as
+  // steps, or without steps when its board has no milestone cards.
+  if (project) {
+    const milestones = boardMilestones(loaded, project.id);
+    const progress = milestones.length
+      ? boardProgress(project, milestones, jsonAsText)
+      : { current: null, waitingFor: null, submittedAt: null };
     const target = { type: "board", id: project.id };
     out.pipelines.push({
       kind: "myProject",
@@ -312,6 +316,18 @@ async function studentSection(ctx) {
         target,
       });
     }
+  } else if (!boards.length) {
+    // No project in the class yet: say so, and point to their projects.
+    out.pipelines.push({
+      kind: "myProject",
+      steps: [],
+      current: null,
+      waitingFor: null,
+      waitingTitle: null,
+      title: null,
+      className: klass.title,
+      target: { type: "develop", page: "projects" },
+    });
   }
 
   // Classmates' boards open for peer feedback that the student has not given.

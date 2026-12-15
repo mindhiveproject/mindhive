@@ -404,3 +404,40 @@ test("a teacher gets one strip per project template", async () => {
   assert.equal(submitted.count, 1);
   assert.equal(submitted.priority, 0);
 });
+
+test("a project without milestone cards is still shown, with its class", async () => {
+  const viewer = { ...STUDENT, studentIn: [STUDENT.studentIn[1]] };
+  // Made from no project board, and without action cards of its own.
+  const main = projectBoard("p1", { isMain: true, clonedFromId: null });
+  const overview = await loadDashboardOverview(
+    fakeContext({
+      viewer,
+      models: {
+        ...boardModels({ own: [main, projectBoard("p2")] }),
+        proposalSection: { findMany: [] },
+        proposalCard: { findMany: [] },
+      },
+    }),
+    { now: NOW }
+  );
+  assert.deepEqual(
+    overview.pipelines.map((p) => [p.kind, p.title, p.className, p.steps, p.current]),
+    [["myProject", "p1", "Psychology", [], null]]
+  );
+  assert.deepEqual(overview.pipelines[0].target, { type: "board", id: "p1" });
+  assert.deepEqual(overview.waiting, []);
+});
+
+test("a student with no project in the class is told so", async () => {
+  const viewer = { ...STUDENT, studentIn: [STUDENT.studentIn[1]] };
+  const overview = await loadDashboardOverview(
+    fakeContext({ viewer, models: boardModels({ own: [] }) }),
+    { now: NOW }
+  );
+  const [pipeline] = overview.pipelines;
+  assert.equal(pipeline.kind, "myProject");
+  assert.equal(pipeline.title, null);
+  assert.equal(pipeline.className, "Psychology");
+  assert.deepEqual(pipeline.target, { type: "develop", page: "projects" });
+  assert.equal(overview.student.classId, "c2");
+});

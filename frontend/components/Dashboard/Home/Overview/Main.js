@@ -93,7 +93,8 @@ export default function Overview() {
   const { student } = overview;
   const showsStudent = role === "all" || role === "student";
   const studentClass = student?.classes?.find((klass) => klass.id === student.classId);
-  const canChangeClass = showsStudent && !!studentClass && student.classes.length > 1;
+  const showsClass = showsStudent && !!studentClass;
+  const canChangeClass = showsClass && student.classes.length > 1;
 
   let top = <NextStep need={first} text={text} />;
   if (changingClass && canChangeClass) {
@@ -135,10 +136,10 @@ export default function Overview() {
         </p>
       )}
 
-      {canChangeClass && (
+      {showsClass && (
         <p className="overviewStudentClass">
           <span>{text.tx("studentClass.label", { title: studentClass.title })}</span>
-          {!changingClass && (
+          {canChangeClass && !changingClass && (
             <button
               type="button"
               className="overviewLinkButton"
