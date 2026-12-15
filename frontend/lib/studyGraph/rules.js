@@ -8,7 +8,22 @@ const {
   MAX_LINKS_PER_OUTPUT,
   RULE_OPERATORS,
   VALUELESS_OPERATORS,
+  ORDER_OPERATORS,
+  OPERATORS_BY_TYPE,
 } = require("./constants");
+
+/**
+ * The operators a rule may use on a value type (see VALUE_TYPES); all of
+ * them for a rule without a type.
+ */
+function operatorsFor(valueType) {
+  return OPERATORS_BY_TYPE[valueType] || RULE_OPERATORS;
+}
+
+// A number, or a text that is one
+const isNumberLike = (value) =>
+  (typeof value === "number" && Number.isFinite(value)) ||
+  (typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value)));
 
 /**
  * Output handles a node has: "out", one per design condition, or one per
@@ -145,6 +160,10 @@ const isEmptyValue = (value) =>
  *   "noVariable"    the rule names no variable
  *   "noOperator"    the rule's operator is missing or unknown
  *   "noValue"       the operator needs a value and has none
+ *   "operatorNotForType" the operator does not suit the rule's valueType
+ *   "valueNotNumber" a number rule (or an ordered scale rule) compares
+ *                   with something that is not a number
+ * Rules saved without a valueType are checked as before.
  */
 function ruleProblems(graph) {
   const nodes = graph?.nodes || [];
@@ -182,13 +201,20 @@ function ruleProblems(graph) {
           add("notUpstream", branch?.name);
         }
         if (isEmptyValue(rule.variable)) add("noVariable", branch?.name);
+        const needsNumber =
+          rule.valueType === "number" ||
+          (rule.valueType === "scale" && ORDER_OPERATORS.includes(rule.operator));
+        const values = Array.isArray(rule.value) ? rule.value : [rule.value];
         if (!RULE_OPERATORS.includes(rule.operator)) {
           add("noOperator", branch?.name);
-        } else if (
-          !VALUELESS_OPERATORS.includes(rule.operator) &&
-          isEmptyValue(rule.value)
-        ) {
+        } else if (!operatorsFor(rule.valueType).includes(rule.operator)) {
+          add("operatorNotForType", branch?.name);
+        } else if (VALUELESS_OPERATORS.includes(rule.operator)) {
+          // nothing to compare with
+        } else if (isEmptyValue(rule.value)) {
           add("noValue", branch?.name);
+        } else if (needsNumber && !values.every(isNumberLike)) {
+          add("valueNotNumber", branch?.name);
         }
       });
     });
@@ -202,4 +228,5 @@ module.exports = {
   checkConnection,
   upstreamTaskBlocks,
   ruleProblems,
+  operatorsFor,
 };

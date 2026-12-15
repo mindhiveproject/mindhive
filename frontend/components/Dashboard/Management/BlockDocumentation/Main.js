@@ -5,6 +5,7 @@ import { Icon } from "semantic-ui-react";
 import StyledBlockDocumentation from "./StyledBlockDocumentation";
 import { ALL_PUBLIC_TASKS } from "../../../Queries/Task";
 import { UPDATE_TASK_I18N } from "../../../Mutations/Task";
+import { documentedVarType } from "../../../../lib/studyRuleSources";
 
 // Get API configuration from environment variables
 const API_KEY =
@@ -119,7 +120,8 @@ const setNestedValue = (obj, path, value) => {
  * VERIFIED FORMAT FOR MUTATION:
  * - Returns: { [languageCode]: { ...translatedFields } }
  * - settings.resources: JSON STRING of array (e.g., "['link1', 'link2']")
- * - settings.aggregateVariables: JSON STRING of array of objects (e.g., "[{varName:'x',varDesc:'y'}]")
+ * - settings.aggregateVariables: JSON STRING of array of objects (e.g., "[{varName:'x',varDesc:'y',varType:'number'}]");
+ *   varType (settings.aggregateVariables.type{n}: number, text or yes/no) is optional
  * - descriptionForParticipants: HTML string (preserved as-is)
  * - All nested fields use dot notation in the sheet (e.g., settings.addInfo)
  * 
@@ -148,8 +150,8 @@ const generateTranslationJson = (dataRows, selectedLanguage, languages) => {
     // Skip rows with no key
     if (!key) return;
     
-    // For aggregateVariables.var fields, allow undefined values (we'll fall back to en-us)
-    const isAggVarField = key.match(/^settings\.aggregateVariables\.var\d+$/);
+    // For aggregateVariables.var and .type fields, allow undefined values (we'll fall back to en-us)
+    const isAggVarField = key.match(/^settings\.aggregateVariables\.(var|type)\d+$/);
     if (!isAggVarField && value === undefined) return;
 
     // Handle resources fields (resources1, resources2, etc.)
@@ -162,7 +164,7 @@ const generateTranslationJson = (dataRows, selectedLanguage, languages) => {
 
     // Handle aggregateVariables fields
     const aggVarMatch = key.match(
-      /^settings\.aggregateVariables\.(var|desc)(\d+)$/
+      /^settings\.aggregateVariables\.(var|desc|type)(\d+)$/
     );
     if (aggVarMatch) {
       const [, type, index] = aggVarMatch;
@@ -195,6 +197,15 @@ const generateTranslationJson = (dataRows, selectedLanguage, languages) => {
         }
         
         aggregateVariablesArray[idx].varName = varValue;
+      } else if (type === "type") {
+        // The type of the variable's values (number, text, yes/no), for
+        // conditional branching rules: the same in every language, so the
+        // en-us column is used when this one has none
+        let varType = documentedVarType(value);
+        if (!varType && enUsColumnIndex !== undefined) {
+          varType = documentedVarType(row[enUsColumnIndex]);
+        }
+        if (varType) aggregateVariablesArray[idx].varType = varType;
       } else {
         aggregateVariablesArray[idx].varDesc = value || "";
       }

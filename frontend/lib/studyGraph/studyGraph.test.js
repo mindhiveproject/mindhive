@@ -527,6 +527,35 @@ test("a rule block's branches survive the shared document", () => {
   assert.deepEqual(readGraph(doc), withoutViewport(graph));
 });
 
+test("ruleProblems checks a typed rule's operator and value", () => {
+  const otherwise = { name: "otherwise", label: "Everyone else", isDefault: true };
+  const problems = (rule) =>
+    ruleProblems(ruleGraph({ branches: [{ name: "b", rule }, otherwise] })).map(
+      (p) => p.problem
+    );
+  const typed = (valueType, operator, value) => ({
+    source: "survey",
+    variable: "age",
+    valueType,
+    operator,
+    value,
+  });
+  assert.deepEqual(problems(typed("number", "greaterOrEqual", 18)), []);
+  assert.deepEqual(problems(typed("number", "greaterOrEqual", "18")), []);
+  assert.deepEqual(problems(typed("number", "greaterOrEqual", "eighteen")), ["valueNotNumber"]);
+  assert.deepEqual(problems(typed("number", "equals", "")), ["noValue"]);
+  assert.deepEqual(problems(typed("text", "greaterThan", "b")), ["operatorNotForType"]);
+  assert.deepEqual(problems(typed("text", "equals", "eighteen")), []);
+  assert.deepEqual(problems(typed("yesno", "notEquals", true)), ["operatorNotForType"]);
+  assert.deepEqual(problems(typed("yesno", "equals", false)), []);
+  assert.deepEqual(problems(typed("scale", "greaterOrEqual", 4)), []);
+  assert.deepEqual(problems(typed("scale", "greaterOrEqual", "Agree")), ["valueNotNumber"]);
+  assert.deepEqual(problems(typed("scale", "oneOf", [1, 2])), []);
+  assert.deepEqual(problems(typed("number", "answered")), []);
+  // rules saved before types are checked as before
+  assert.deepEqual(problems({ ...typed(undefined, "greaterThan", "ten") }), []);
+});
+
 test("hasRuleBlocks tells which saved diagrams only the React Flow canvas can open", () => {
   const { hasRuleBlocks } = require("./index");
   assert.equal(hasRuleBlocks(JSON.stringify(toStormDiagram(ruleGraph()))), true);

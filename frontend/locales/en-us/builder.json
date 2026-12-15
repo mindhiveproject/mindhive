@@ -3623,7 +3623,9 @@
 			"noRule": "Choose the block and the answer this branch tests.",
 			"noValue": "Enter the value to compare the answer with.",
 			"noVariable": "Choose the answer to test.",
-			"notUpstream": "The chosen block no longer runs before this one. Choose another block."
+			"notUpstream": "The chosen block no longer runs before this one. Choose another block.",
+			"valueNotNumber": "Enter a number.",
+			"operatorNotForType": "Choose a comparison that suits this kind of answer."
 		},
 		"removeBranch": "Remove",
 		"saveWithProblems": "{{count}} conditional branching block(s) have incomplete rules. Participants they cannot place follow the default branch. Save anyway?",
@@ -3634,6 +3636,56 @@
 		"title": "Conditional branching",
 		"unstableHint": "Give this question a variable name in the survey, so the rule keeps working if the question moves.",
 		"value": "Value",
-		"variableName": "Variable name"
+		"variableName": "Variable name",
+		"aboutAnswer": "About this answer",
+		"tester": {
+			"title": "Try a value",
+			"intro": "Enter answers to see which branch a participant who gave them would follow. Nothing is saved.",
+			"noAnswer": "No answer",
+			"wouldFollow": "Would follow:",
+			"noRule": "No rule yet",
+			"matches": "The rule matches",
+			"noMatch": "The rule does not match",
+			"missing": "No answer: only \"was not answered\" matches",
+			"notANumber": "\"{{value}}\" is not a number",
+			"ruleNotANumber": "The rule's value is not a number",
+			"unknownOperator": "Choose a comparison",
+			"noneMatched": "No rule above matches",
+			"notReached": "Not reached: a rule above matches",
+			"notYesNo": "\"{{value}}\" is not yes or no",
+			"ruleNotYesNo": "The rule's value is not yes or no",
+			"notAnOption": "\"{{value}}\" is not an answer on the scale",
+			"operatorNotForType": "The comparison does not suit this kind of answer",
+			"runPreview": "Run a preview",
+			"runAgain": "Run the preview again",
+			"previewHint": "Take the task as a participant would: the answers it reports fill in below. Nothing is saved.",
+			"nothingReported": "The preview reported no values.",
+			"notReported": "The preview did not report this answer.",
+			"reportedAs": "The preview reported {{value}} ({{kind}}).",
+			"typeHint": "This answer came as {{kind}}, but the rule compares it as {{type}}.",
+			"compareAs": "Compare as {{type}}",
+			"otherValues": "Other values this block reported ({{count}})",
+			"useInBranch": "Test in a new branch"
+		},
+		"yes": "Yes",
+		"no": "No",
+		"compareAs": "Compare as",
+		"chooseType": "Choose a type",
+		"type": {
+			"number": "a number",
+			"text": "text",
+			"yesno": "yes or no",
+			"choice": "an answer option",
+			"scale": "a place on the scale",
+			"list": "a list",
+			"other": "something else"
+		}
+	},
+	"variableType": {
+		"label": "Type of value",
+		"unset": "Not set",
+		"number": "Number",
+		"text": "Text",
+		"yesno": "Yes/no"
 	}
 }

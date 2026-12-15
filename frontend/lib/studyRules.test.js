@@ -4,7 +4,9 @@ const assert = require("node:assert/strict");
 
 const {
   valueText,
+  explainRule,
   evaluateRule,
+  explainBranches,
   selectBranch,
   branchFlow,
   routingVariables,
@@ -213,4 +215,108 @@ test("valueText shows tested values as text", () => {
   assert.equal(valueText(5), "5");
   assert.equal(valueText(undefined), "");
   assert.equal(valueText({ a: 1 }), '{"a":1}');
+});
+
+test("explainRule says why a rule holds or not", () => {
+  const why = (r, value) => {
+    const { holds, reason, comparedAs } = explainRule(r, value);
+    return [holds, reason, comparedAs];
+  };
+  assert.deepEqual(why(rule("equals", "Yes"), "yes"), [true, "matches", "guess"]);
+  assert.deepEqual(why(rule("equals", "Yes"), "No"), [false, "noMatch", "guess"]);
+  assert.deepEqual(why(rule("equals", "Yes"), undefined), [false, "missing", "guess"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), "17"), [false, "noMatch", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), "5 years"), [false, "notANumber", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", 18), ["20"]), [false, "notANumber", "number"]);
+  assert.deepEqual(why(rule("greaterOrEqual", "ten"), "20"), [false, "ruleNotANumber", "number"]);
+  assert.deepEqual(why(rule("answered"), ""), [false, "missing", "guess"]);
+  assert.deepEqual(why(rule("notAnswered"), ""), [true, "matches", "guess"]);
+  assert.deepEqual(why(rule("notAnswered"), "x"), [false, "noMatch", "guess"]);
+  assert.deepEqual(why(rule("contains", "x"), "x"), [false, "unknownOperator", "guess"]);
+  assert.deepEqual(
+    why({ ...rule("equals", "Yes"), format: "surveyOption" }, "1-3-1-yes"),
+    [true, "matches", "choice"]
+  );
+});
+
+test("explainBranches explains every branch and agrees with selectBranch", () => {
+  const ageBranches = [
+    { name: "adult", label: "Adults", rule: { source: "s", variable: "age", operator: "greaterOrEqual", value: 18 } },
+    { name: "teen", label: "Teens", rule: { source: "s", variable: "age", operator: "greaterOrEqual", value: 13 } },
+    { name: "none" },
+    { name: "otherwise", label: "Everyone else", isDefault: true },
+  ];
+  const answers = (age) => (source, variable) =>
+    source === "s" && variable === "age" ? age : undefined;
+
+  const teen = explainBranches({ branches: ageBranches, valueOf: answers("15") });
+  assert.deepEqual(teen.chosen, { branchName: "teen", branchLabel: "Teens", routingValue: "15" });
+  assert.deepEqual(
+    teen.branches.map((b) => [b.branchName, b.tested, b.explanation?.reason, b.isDefault]),
+    [
+      ["adult", "15", "noMatch", false],
+      ["teen", "15", "matches", false],
+      ["none", undefined, undefined, false],
+      ["otherwise", undefined, undefined, true],
+    ]
+  );
+
+  const text = explainBranches({ branches: ageBranches, valueOf: answers("fifteen") });
+  assert.deepEqual(text.chosen, { branchName: "otherwise", branchLabel: "Everyone else" });
+  assert.equal(text.branches[0].explanation.reason, "notANumber");
+
+  ["15", "30", "fifteen", undefined].forEach((age) =>
+    assert.deepEqual(
+      selectBranch({ branches: ageBranches, valueOf: answers(age) }),
+      explainBranches({ branches: ageBranches, valueOf: answers(age) }).chosen
+    )
+  );
+  assert.deepEqual(explainBranches({ branches: ageBranches.slice(0, 1), valueOf: answers("3") }).chosen, {});
+});
+
+test("a typed rule compares only its way", () => {
+  const typed = (valueType, operator, value) => ({ ...rule(operator, value), valueType });
+  const why = (r, value) => {
+    const { holds, reason, comparedAs } = explainRule(r, value);
+    return [holds, reason, comparedAs];
+  };
+  // number: text that is a number counts, anything else does not
+  assert.deepEqual(why(typed("number", "greaterOrEqual", 18), "18"), [true, "matches", "number"]);
+  assert.deepEqual(why(typed("number", "equals", 10), "10.0"), [true, "matches", "number"]);
+  assert.deepEqual(why(typed("number", "notEquals", 10), "5 years"), [false, "notANumber", "number"]);
+  assert.deepEqual(why(typed("number", "equals", "ten"), 10), [false, "ruleNotANumber", "number"]);
+  assert.deepEqual(why(typed("number", "equals", 1), ["1"]), [false, "notANumber", "number"]);
+  assert.deepEqual(why(typed("number", "oneOf", [1, 2]), 1), [false, "operatorNotForType", "number"]);
+  // text: no number guessing
+  assert.deepEqual(why(typed("text", "equals", "10"), "10.0"), [false, "noMatch", "text"]);
+  assert.deepEqual(why(typed("text", "equals", "Yes"), " yes "), [true, "matches", "text"]);
+  assert.deepEqual(why(typed("text", "oneOf", ["a", "b"]), ["c", "B"]), [true, "matches", "text"]);
+  assert.deepEqual(why(typed("text", "notEquals", "a"), ["b", "a"]), [false, "noMatch", "text"]);
+  assert.deepEqual(why(typed("text", "greaterThan", "a"), "b"), [false, "operatorNotForType", "text"]);
+  // yes / no, in the ways tasks save it
+  [true, "true", "Yes", 1, "1"].forEach((answer) =>
+    assert.equal(evaluateRule(typed("yesno", "equals", true), answer), true)
+  );
+  [false, "false", "no", 0, "0"].forEach((answer) =>
+    assert.equal(evaluateRule(typed("yesno", "equals", false), answer), true)
+  );
+  assert.deepEqual(why(typed("yesno", "equals", true), "maybe"), [false, "notYesNo", "yesno"]);
+  assert.deepEqual(why(typed("yesno", "equals", "perhaps"), true), [false, "ruleNotYesNo", "yesno"]);
+  // scale: the position of a Likert answer
+  assert.deepEqual(why(typed("scale", "greaterOrEqual", 4), "4-agree"), [true, "matches", "scale"]);
+  assert.deepEqual(why(typed("scale", "greaterOrEqual", 4), "3-neutral"), [false, "noMatch", "scale"]);
+  assert.deepEqual(why(typed("scale", "oneOf", [1, 5]), "5-strongly-agree"), [true, "matches", "scale"]);
+  assert.deepEqual(why(typed("scale", "lessThan", 3), 2), [true, "matches", "scale"]);
+  assert.deepEqual(why(typed("scale", "equals", 2), "agree"), [false, "notAnOption", "scale"]);
+  // choice: the survey option, as before
+  const choice = { ...typed("choice", "equals", "Dog"), format: "surveyOption" };
+  assert.deepEqual(why(choice, "1-3-3-dog"), [true, "matches", "choice"]);
+  assert.deepEqual(why(typed("choice", "greaterThan", 1), "2"), [false, "operatorNotForType", "choice"]);
+  // every type: no answer only matches "was not answered"
+  ["number", "text", "yesno", "choice", "scale"].forEach((valueType) => {
+    assert.equal(evaluateRule(typed(valueType, "notAnswered"), undefined), true);
+    assert.equal(evaluateRule(typed(valueType, "answered"), ""), false);
+  });
+  // an unknown type is a rule without one
+  assert.deepEqual(why(typed("colour", "equals", 5), "5.0"), [true, "matches", "guess"]);
 });

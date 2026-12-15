@@ -1610,9 +1610,16 @@ export const StyledCanvasBuilder = styled.div`
       gap: 4px;
       min-width: 0;
 
-      > span {
+      > span,
+      > label > span {
         font: var(--MH-Type-Label-Base);
         color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+      }
+
+      > label {
+        display: grid;
+        gap: 4px;
+        min-width: 0;
       }
     }
 
@@ -1658,6 +1665,115 @@ export const StyledCanvasBuilder = styled.div`
       padding-left: 20px;
       color: var(--MH-Theme-Error-Dark, #b3261e);
       font: var(--MH-Type-Body-Base);
+    }
+
+    .ruleDescription {
+      color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+    }
+
+    /* "Try a value" */
+    .ruleTester {
+      display: grid;
+      gap: 8px;
+      padding-top: 12px;
+      border-top: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+
+      h2 {
+        margin: 0;
+        font: var(--MH-Type-Label-Large);
+        letter-spacing: 0;
+        color: var(--MH-Theme-Neutrals-Black, #171717);
+      }
+    }
+
+    .ruleTesterChosen {
+      color: var(--MH-Theme-Neutrals-Black, #171717);
+    }
+
+    .ruleTesterBlock {
+      display: grid;
+      gap: 8px;
+      padding: 12px;
+      border: 1px solid var(--MH-Theme-Neutrals-Light, #e6e6e6);
+      border-radius: 8px;
+    }
+
+    .ruleTesterBlockHeader {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .ruleTesterReported {
+      margin: 4px 0 0;
+      font: var(--MH-Type-Body-Small, var(--MH-Type-Body-Base));
+      letter-spacing: 0;
+      color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+    }
+
+    .ruleTesterOther {
+      summary {
+        cursor: pointer;
+        color: #5a3f8c;
+      }
+
+      ul {
+        display: grid;
+        gap: 4px;
+        margin: 8px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      code {
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .ruleTesterBranches {
+      display: grid;
+      gap: 4px;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      font: var(--MH-Type-Body-Base);
+      letter-spacing: 0;
+
+      li {
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr);
+        gap: 4px;
+        padding: 4px 8px;
+        border-radius: 8px;
+        color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+        overflow-wrap: anywhere;
+      }
+
+      li.isChosen {
+        background: #efeaf7;
+        color: #5a3f8c;
+      }
+    }
+
+    .ruleTesterYes {
+      color: var(--MH-Theme-Success-Dark, #1e6b3a);
+      font-weight: 600;
+    }
+
+    .ruleTesterNo {
+      color: var(--MH-Theme-Neutrals-Dark, #a1a1a1);
     }
   }
 

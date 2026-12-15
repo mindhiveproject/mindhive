@@ -86,6 +86,32 @@ const RULE_OPERATORS = [
 // Operators that need no value
 const VALUELESS_OPERATORS = ["answered", "notAnswered"];
 
+// Operators that order values (numbers, or positions on a scale)
+const ORDER_OPERATORS = ["greaterThan", "greaterOrEqual", "lessThan", "lessOrEqual"];
+
+// What a rule compares (rule.valueType; see lib/studyRules.js explainRule):
+//   number  numbers (a survey saves them as text, a task script may not)
+//   text    text, trimmed and case-insensitive
+//   yesno   true / false ("yes", "no", 1, 0 count too)
+//   choice  an option of a survey question, by its text
+//   scale   an option of a Likert item, by its position (so "at least Agree")
+// A rule saved without one compares as before: text, or numbers when both
+// sides look like numbers.
+const VALUE_TYPES = ["number", "text", "yesno", "choice", "scale"];
+
+// The types a task's documentation can give a variable (the others need the
+// survey's options)
+const DOCUMENTED_TYPES = ["number", "text", "yesno"];
+
+// The operators each type of value allows
+const OPERATORS_BY_TYPE = {
+  number: ["equals", "notEquals", ...ORDER_OPERATORS, ...VALUELESS_OPERATORS],
+  text: ["equals", "notEquals", "oneOf", ...VALUELESS_OPERATORS],
+  yesno: ["equals", ...VALUELESS_OPERATORS],
+  choice: ["equals", "notEquals", "oneOf", ...VALUELESS_OPERATORS],
+  scale: ["equals", "notEquals", "oneOf", ...ORDER_OPERATORS, ...VALUELESS_OPERATORS],
+};
+
 module.exports = {
   NODE_TYPES,
   LEGACY_TYPES,
@@ -99,4 +125,8 @@ module.exports = {
   DEFAULT_BRANCH,
   RULE_OPERATORS,
   VALUELESS_OPERATORS,
+  ORDER_OPERATORS,
+  VALUE_TYPES,
+  DOCUMENTED_TYPES,
+  OPERATORS_BY_TYPE,
 };
