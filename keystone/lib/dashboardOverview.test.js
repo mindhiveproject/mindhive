@@ -1,90 +1,36 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
-  BOARD_STAGES,
-  milestoneState,
-  boardStage,
   countStages,
+  currentStudentClass,
   loadDashboardOverview,
 } = require("./dashboardOverview");
 
-const board = (milestoneStatus, extra = {}) => ({
-  milestoneStatus,
-  submitProposalStatus: "NOT_STARTED",
-  submitProposalOpenForComments: false,
-  peerFeedbackStatus: "NOT_STARTED",
-  peerFeedbackOpenForComments: false,
-  projectReportStatus: "NOT_STARTED",
-  projectReportOpenForComments: false,
-  study: null,
-  ...extra,
-});
-
-test("milestoneState reads milestoneStatus, then the legacy columns", () => {
-  const stored = board({ peer_review: { status: "SUBMITTED", openForComments: true } });
-  assert.deepEqual(milestoneState(stored, "peer_review"), { status: "SUBMITTED", open: true });
-
-  const legacy = board(null, { projectReportStatus: "IN_PROGRESS", projectReportOpenForComments: true });
-  assert.deepEqual(milestoneState(legacy, "project_report"), { status: "IN_PROGRESS", open: true });
-
-  assert.deepEqual(milestoneState(board(null), "custom_step"), { status: "NOT_STARTED", open: false });
-});
-
-test("milestoneState parses milestoneStatus stored as text (SQLite)", () => {
-  const text = board('{"submitted_as_proposal":{"status":"FINISHED"}}');
-  assert.equal(milestoneState(text, "submitted_as_proposal", true).status, "FINISHED");
-});
-
-test("milestoneState takes data collection from the study", () => {
-  const collecting = board(
-    { data_collection: { status: "FINISHED" } },
-    { study: { dataCollectionStatus: "SUBMITTED", dataCollectionOpenForParticipation: true } }
-  );
-  assert.deepEqual(milestoneState(collecting, "data_collection"), { status: "SUBMITTED", open: true });
-  // Designing is not yet a step taken.
-  const designing = board(null, { study: { dataCollectionStatus: "IN_PROGRESS" } });
-  assert.equal(milestoneState(designing, "data_collection").status, "NOT_STARTED");
-});
-
-test("boardStage walks the research cycle", () => {
-  const at = (statuses, study = null) => boardStage(board(statuses, { study }));
-  assert.deepEqual(at({}), { stage: "proposal", waitingFor: null });
-  assert.deepEqual(at({ submitted_as_proposal: { status: "IN_PROGRESS" } }), {
-    stage: "proposal",
-    waitingFor: null,
-  });
-  assert.deepEqual(at({ submitted_as_proposal: { status: "SUBMITTED" } }), {
-    stage: "proposalFeedback",
-    waitingFor: "submitted_as_proposal",
-  });
-  const proposalDone = { submitted_as_proposal: { status: "FINISHED" } };
-  assert.deepEqual(at(proposalDone), { stage: "build", waitingFor: null });
-  assert.deepEqual(at({ ...proposalDone, peer_review: { status: "SUBMITTED" } }), {
-    stage: "peerFeedback",
-    waitingFor: "peer_review",
-  });
-  const peerDone = { ...proposalDone, peer_review: { status: "FINISHED" } };
-  assert.equal(at(peerDone, { dataCollectionStatus: "SUBMITTED" }).stage, "collect");
-  const collected = { dataCollectionStatus: "FINISHED" };
-  assert.deepEqual(at(peerDone, collected), { stage: "report", waitingFor: null });
-  assert.deepEqual(at({ ...peerDone, project_report: { status: "SUBMITTED" } }, collected), {
-    stage: "report",
-    waitingFor: "project_report",
-  });
-  assert.equal(at({ ...peerDone, project_report: { status: "FINISHED" } }, collected).stage, "done");
-});
-
 test("countStages counts every stage, unknown ones left out", () => {
+  const keys = ["proposal", "build", "done"];
   const counts = countStages(
-    BOARD_STAGES,
+    keys,
     [{ s: "build", hot: true }, { s: "build" }, { s: "done" }, { s: "nowhere" }],
     (item) => item.s,
     (item) => !!item.hot
   );
-  assert.equal(Object.keys(counts).length, BOARD_STAGES.length);
+  assert.deepEqual(Object.keys(counts), keys);
   assert.deepEqual(counts.build, { count: 2, attention: 1 });
   assert.deepEqual(counts.done, { count: 1, attention: 0 });
   assert.deepEqual(counts.proposal, { count: 0, attention: 0 });
+});
+
+test("currentStudentClass: the only class, else the chosen one", () => {
+  const one = { studentIn: [{ id: "c1" }] };
+  assert.equal(currentStudentClass(one).id, "c1");
+  const two = { studentIn: [{ id: "c1" }, { id: "c2" }], dashboardSettings: null };
+  assert.equal(currentStudentClass(two), null);
+  assert.equal(
+    currentStudentClass({ ...two, dashboardSettings: '{"studentClassId":"c2"}' }, true).id,
+    "c2"
+  );
+  // A class they left is not chosen any more.
+  assert.equal(currentStudentClass({ ...two, dashboardSettings: { studentClassId: "c9" } }), null);
 });
 
 // A Prisma stand-in: `viewer` is the caller's profile; every other model
@@ -242,4 +188,219 @@ test("scientist studies: stages, needs and hidden studies", async () => {
     overview.activity.map((a) => [a.kind, a.count]),
     [["participants", 2]]
   );
+});
+
+// ------------------------------------------------- boards and milestones
+
+const NOW = new Date("2026-12-08");
+const projectBoard = (id, extra = {}) => ({
+  id,
+  title: id,
+  isMain: false,
+  authorId: "me",
+  usedInClassId: "c2",
+  clonedFromId: "tA",
+  _count: { templateMilestones: 0 },
+  createdAt: new Date("2026-11-01"),
+  updatedAt: new Date("2026-12-01"),
+  milestoneStatus: null,
+  collaborators: [],
+  study: null,
+  ...extra,
+});
+
+// Template A: proposal, then its own "pilot test". Template B: proposal, peer
+// feedback, project report.
+const TEMPLATE_MODELS = {
+  proposalSection: {
+    findMany: [
+      { id: "sA", boardId: "tA", position: 0 },
+      { id: "sB", boardId: "tB", position: 0 },
+    ],
+  },
+  proposalCard: {
+    findMany: [
+      { id: "a1", sectionId: "sA", position: 0, type: "ACTION_SUBMIT", milestoneId: null },
+      { id: "a2", sectionId: "sA", position: 1, type: "ACTION", milestoneId: "m-pilot" },
+      { id: "b1", sectionId: "sB", position: 0, type: "ACTION_SUBMIT", milestoneId: null },
+      { id: "b2", sectionId: "sB", position: 1, type: "ACTION_PEER_FEEDBACK", milestoneId: null },
+      { id: "b3", sectionId: "sB", position: 2, type: "ACTION_PROJECT_REPORT", milestoneId: null },
+    ],
+  },
+  milestone: {
+    findMany: ({ where }) =>
+      where.scope === "template"
+        ? [
+            {
+              id: "m-pilot",
+              key: "pilot_test",
+              title: "Pilot test",
+              scope: "template",
+              templateBoardId: "tA",
+              statusTarget: "board",
+              logEventName: "MILESTONE_SUBMITTED_PILOT_TEST",
+              isActive: true,
+              canReview: [],
+            },
+          ]
+        : [],
+  },
+};
+
+// The student's own boards, classmates' boards, or the template boards
+// milestonesForBoards looks up, depending on the query.
+function boardModels({ own = [], classmates = [], all = [] }) {
+  return {
+    ...TEMPLATE_MODELS,
+    proposalBoard: {
+      findMany: ({ where }) => {
+        if (where.id) {
+          return [
+            { id: "tA", title: "Template A" },
+            { id: "tB", title: "Template B" },
+          ];
+        }
+        const text = JSON.stringify(where);
+        if (text.includes('"NOT":{"OR"')) return classmates;
+        if (text.includes('"authorId":"me"')) return own;
+        return all;
+      },
+    },
+  };
+}
+
+const STUDENT = {
+  ...VIEWER,
+  permissions: [],
+  studentIn: [
+    { id: "c1", code: "C1", title: "Biology" },
+    { id: "c2", code: "C2", title: "Psychology" },
+  ],
+  dashboardSettings: null,
+};
+
+test("a student in several classes is asked which class first", async () => {
+  const overview = await loadDashboardOverview(
+    fakeContext({ viewer: STUDENT, models: boardModels({ own: [projectBoard("p1")] }) }),
+    { now: NOW }
+  );
+  assert.equal(overview.needs[0].kind, "chooseClass");
+  assert.deepEqual(overview.needs[0].options.map((o) => o.id), ["c1", "c2"]);
+  assert.deepEqual(overview.pipelines, []);
+  assert.deepEqual(overview.student, { classId: null, classes: STUDENT.studentIn });
+});
+
+test("with no main project in the class, the student is asked which one", async () => {
+  const viewer = { ...STUDENT, dashboardSettings: { studentClassId: "c2" } };
+  const overview = await loadDashboardOverview(
+    fakeContext({
+      viewer,
+      models: boardModels({ own: [projectBoard("p1"), projectBoard("p2")] }),
+    }),
+    { now: NOW }
+  );
+  const [choose] = overview.needs;
+  assert.equal(choose.kind, "chooseProject");
+  assert.equal(choose.choice, "noMain");
+  assert.equal(choose.title, "Psychology");
+  assert.deepEqual(choose.options.map((o) => o.id), ["p1", "p2"]);
+  assert.deepEqual(overview.pipelines, []);
+  assert.equal(overview.student.classId, "c2");
+});
+
+test("several main projects in one class: the student keeps one", async () => {
+  const viewer = { ...STUDENT, dashboardSettings: { studentClassId: "c2" } };
+  const overview = await loadDashboardOverview(
+    fakeContext({
+      viewer,
+      models: boardModels({
+        own: [
+          projectBoard("p1", { isMain: true }),
+          projectBoard("p2", { isMain: true }),
+          projectBoard("p3"),
+        ],
+      }),
+    }),
+    { now: NOW }
+  );
+  const [choose] = overview.needs;
+  assert.equal(choose.choice, "severalMain");
+  assert.deepEqual(choose.options.map((o) => o.id), ["p1", "p2"]);
+});
+
+test("the main project's strip has its template's own milestones", async () => {
+  const viewer = { ...STUDENT, studentIn: [STUDENT.studentIn[1]] };
+  const main = projectBoard("p1", {
+    isMain: true,
+    milestoneStatus: {
+      submitted_as_proposal: { status: "FINISHED" },
+      pilot_test: { status: "SUBMITTED", submittedAt: "2026-12-05T10:00:00.000Z" },
+    },
+  });
+  const overview = await loadDashboardOverview(
+    fakeContext({
+      viewer,
+      models: boardModels({ own: [main, projectBoard("p2")] }),
+    }),
+    { now: NOW }
+  );
+  const [pipeline] = overview.pipelines;
+  assert.equal(pipeline.kind, "myProject");
+  assert.deepEqual(pipeline.steps, [
+    { key: "submitted_as_proposal", title: null },
+    { key: "pilot_test", title: "Pilot test" },
+  ]);
+  assert.equal(pipeline.current, "pilot_test");
+  assert.equal(pipeline.waitingFor, "pilot_test");
+  assert.equal(pipeline.waitingTitle, "Pilot test");
+  assert.deepEqual(
+    overview.waiting.map((w) => [w.kind, w.milestone, w.milestoneTitle, w.since]),
+    [["boardSubmitted", "pilot_test", "Pilot test", "2026-12-05T10:00:00.000Z"]]
+  );
+  assert.ok(!overview.needs.some((n) => n.kind === "chooseProject"));
+});
+
+test("a teacher gets one strip per project template", async () => {
+  const viewer = {
+    ...VIEWER,
+    permissions: [{ name: "TEACHER", canManageUsers: false }],
+    teacherIn: [{ id: "c2", code: "C2", title: "Psychology" }],
+  };
+  const boards = [
+    projectBoard("a1", { authorId: "s1" }),
+    projectBoard("a2", {
+      authorId: "s2",
+      milestoneStatus: { submitted_as_proposal: { status: "SUBMITTED", submittedAt: "2026-12-01" } },
+    }),
+    projectBoard("b1", { authorId: "s3", clonedFromId: "tB" }),
+    // Made from template B too. B is not one of this class's project
+    // boards (moved in from another class): both count as other projects.
+    projectBoard("x1", { authorId: "s4", clonedFromId: "tB" }),
+  ];
+  const overview = await loadDashboardOverview(
+    fakeContext({
+      viewer,
+      models: {
+        ...boardModels({ all: boards }),
+        class: {
+          findMany: [{ templateProposalId: "tA", classTemplateBoards: [] }],
+        },
+      },
+    }),
+    { now: NOW }
+  );
+  const strips = overview.pipelines.filter((p) => p.kind === "classProjects");
+  assert.deepEqual(
+    strips.map((p) => [p.template, p.total, p.steps.map((s) => s.key)]),
+    [
+      ["Template A", 2, ["submitted_as_proposal", "pilot_test"]],
+      [null, 2, ["submitted_as_proposal", "peer_review", "project_report"]],
+    ]
+  );
+  assert.deepEqual(strips[0].counts.submitted_as_proposal, { count: 2, attention: 1 });
+  assert.equal(strips[0].className, "Psychology");
+  const submitted = overview.needs.find((n) => n.kind === "boardsSubmitted");
+  assert.equal(submitted.milestone, "submitted_as_proposal");
+  assert.equal(submitted.count, 1);
+  assert.equal(submitted.priority, 0);
 });

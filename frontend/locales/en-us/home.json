@@ -224,14 +224,14 @@
 			"data_collection": "data collection",
 			"project_report": "project report"
 		},
+		"step": {
+			"submitted_as_proposal": "Proposal",
+			"peer_review": "Peer feedback",
+			"data_collection": "Data collection",
+			"project_report": "Report",
+			"done": "Done"
+		},
 		"stage": {
-			"proposal": "Proposal",
-			"proposalFeedback": "Proposal feedback",
-			"build": "Build",
-			"peerFeedback": "Peer feedback",
-			"collect": "Collect data",
-			"report": "Report",
-			"done": "Done",
 			"working": "Working",
 			"inReview": "In review",
 			"reviewed": "Reviewed",
@@ -253,8 +253,11 @@
 			},
 			"classProjects": {
 				"title": "Where your class projects are",
-				"caption_one": "1 active project in your classes",
-				"caption_other": "{{count}} active projects in your classes"
+				"caption_one": "{{template}} · {{place}} · 1 active project",
+				"caption_other": "{{template}} · {{place}} · {{count}} active projects",
+				"classes_one": "1 class",
+				"classes_other": "{{count}} classes",
+				"otherTemplate": "Other projects"
 			},
 			"studies": {
 				"title": "Where your studies are",
@@ -269,10 +272,33 @@
 			"platform": {
 				"title": "Across MindHive",
 				"caption_one": "1 class project created or changed this year",
-				"caption_other": "{{count}} class projects created or changed this year"
+				"caption_other": "{{count}} class projects created or changed this year",
+				"other_one": "1 more is at a milestone its class added",
+				"other_other": "{{count}} more are at milestones their classes added"
 			}
 		},
+		"studentClass": {
+			"label": "Your class: {{title}}",
+			"change": "Change class",
+			"cancel": "Cancel"
+		},
+		"choice": {
+			"failed": "That did not work. Try again.",
+			"current": "Main project"
+		},
 		"needs": {
+			"chooseClass": {
+				"title": "Which class are you working in now?",
+				"meta": "Your overview follows the class you choose. You can change it any time.",
+				"reason": "you are in several classes"
+			},
+			"chooseProject": {
+				"titleNoMain": "Which project are you working on in {{title}}?",
+				"metaNoMain": "It becomes your main project for this class, so your teacher sees it too.",
+				"titleSeveralMain": "Choose one main project in {{title}}",
+				"metaSeveralMain": "Several of your projects are marked as main. The others stop being main projects, also for anyone you share them with.",
+				"reason": "you have several projects in this class"
+			},
 			"peerFeedbackToGive": {
 				"title_one": "Give peer feedback on 1 project",
 				"title_other": "Give peer feedback on {{count}} projects",

@@ -14,6 +14,16 @@
 // (components/Dashboard/Home/Overview) so the page can be translated.
 
 const { readJson } = require("./classDashboard");
+const {
+  BOARD_MILESTONE_SELECT,
+  boardMilestones,
+  boardProgress,
+  globalMilestones,
+  milestoneState,
+  milestonesForBoards,
+  stepOf,
+  submissionEvents,
+} = require("./boardMilestones");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // A board counts as active when it was created or changed within this window.
@@ -29,18 +39,6 @@ const PARTICIPATION_DAYS = 7;
 // A review request older than this is urgent.
 const URGENT_WAIT_DAYS = 3;
 const MAX_ACTIVITY = 8;
-
-// The research cycle of a class project, in order. A board is at the first
-// step it has not finished (see boardStage).
-const BOARD_STAGES = [
-  "proposal",
-  "proposalFeedback",
-  "build",
-  "peerFeedback",
-  "collect",
-  "report",
-  "done",
-];
 
 // A study's life, from Study.status.
 const STUDY_STAGES = ["working", "inReview", "reviewed", "collecting", "completed"];
@@ -66,22 +64,6 @@ const OPPORTUNITY_STAGE_BY_STATUS = {
   closed: "closed",
 };
 
-// The global milestones a board moves through, with the board columns that
-// held their status before ProposalBoard.milestoneStatus existed.
-const LEGACY_MILESTONE_FIELDS = {
-  submitted_as_proposal: ["submitProposalStatus", "submitProposalOpenForComments"],
-  peer_review: ["peerFeedbackStatus", "peerFeedbackOpenForComments"],
-  project_report: ["projectReportStatus", "projectReportOpenForComments"],
-};
-
-// Log events written when a milestone is submitted (milestoneSeed.ts).
-const SUBMIT_EVENTS = {
-  PROPOSAL_SUBMITTED_FOR_REVIEW: "submitted_as_proposal",
-  PROPOSAL_SUBMITTED_FOR_PEER_REVIEW: "peer_review",
-  STUDY_SUBMITTED_FOR_DATA_COLLECTION: "data_collection",
-  PROJECT_SUBMITTED_FOR_REPORT: "project_report",
-};
-
 const PROFILE_REF = { select: { id: true, username: true } };
 
 const BOARD_SELECT = {
@@ -99,6 +81,7 @@ const BOARD_SELECT = {
   peerFeedbackOpenForComments: true,
   projectReportStatus: true,
   projectReportOpenForComments: true,
+  ...BOARD_MILESTONE_SELECT,
   collaborators: { select: { id: true } },
   study: {
     select: {
@@ -114,74 +97,30 @@ const iso = (date) => (date ? new Date(date).toISOString() : null);
 const olderThan = (date, now, days) =>
   !!date && now.getTime() - new Date(date).getTime() > days * DAY_MS;
 
-// Student boards only: class templates and the copies teachers keep as
-// templates are not anyone's project.
-// `extra` conditions are ANDed on, so none of them can replace this one's OR.
-const studentBoardWhere = (now, ...extra) => ({
+// Student boards only: class templates, the copies teachers keep as
+// templates and hidden boards are not anyone's project.
+// `extra` conditions are ANDed on, so none of them can replace another's OR.
+const projectBoardWhere = (...extra) => ({
   AND: [
     { isTemplate: false },
+    { isHidden: false },
     { templateForClasses: { none: {} } },
     { templatesForClass: { none: {} } },
+    ...extra,
+  ],
+});
+
+// ...that were created or changed within ACTIVE_DAYS.
+const studentBoardWhere = (now, ...extra) =>
+  projectBoardWhere(
     {
       OR: [
         { updatedAt: { gte: daysAgo(now, ACTIVE_DAYS) } },
         { createdAt: { gte: daysAgo(now, ACTIVE_DAYS) } },
       ],
     },
-    ...extra,
-  ],
-});
-
-/** A milestone's { status, open } on a board, as the teacher dashboard reads it. */
-function milestoneState(board, key, jsonAsText) {
-  if (key === "data_collection") {
-    const status = board.study?.dataCollectionStatus;
-    return {
-      status: status === "SUBMITTED" || status === "FINISHED" ? status : "NOT_STARTED",
-      open: !!board.study?.dataCollectionOpenForParticipation,
-    };
-  }
-  const map = readJson(board.milestoneStatus, jsonAsText) || {};
-  const entry = map && typeof map === "object" ? map[key] : null;
-  if (entry?.status) {
-    return { status: entry.status, open: !!entry.openForComments };
-  }
-  const legacy = LEGACY_MILESTONE_FIELDS[key];
-  if (legacy) {
-    return { status: board[legacy[0]] || "NOT_STARTED", open: !!board[legacy[1]] };
-  }
-  return { status: "NOT_STARTED", open: false };
-}
-
-/**
- * Where a class project is in the research cycle, and which milestone it
- * waits on (submitted, not yet reviewed), if any. A step is passed once its
- * review is finished; data collection once the study has finished collecting.
- */
-function boardStage(board, jsonAsText) {
-  const state = (key) => milestoneState(board, key, jsonAsText).status;
-  const proposal = state("submitted_as_proposal");
-  if (proposal !== "FINISHED") {
-    return proposal === "SUBMITTED"
-      ? { stage: "proposalFeedback", waitingFor: "submitted_as_proposal" }
-      : { stage: "proposal", waitingFor: null };
-  }
-  const peer = state("peer_review");
-  if (peer !== "FINISHED") {
-    return peer === "SUBMITTED"
-      ? { stage: "peerFeedback", waitingFor: "peer_review" }
-      : { stage: "build", waitingFor: null };
-  }
-  if (state("data_collection") !== "FINISHED") {
-    return { stage: "collect", waitingFor: null };
-  }
-  const report = state("project_report");
-  if (report === "FINISHED") return { stage: "done", waitingFor: null };
-  return {
-    stage: "report",
-    waitingFor: report === "SUBMITTED" ? "project_report" : null,
-  };
-}
+    ...extra
+  );
 
 function emptyStages(keys) {
   return Object.fromEntries(keys.map((key) => [key, { count: 0, attention: 0 }]));
@@ -210,29 +149,37 @@ function emptySection() {
   return { pipelines: [], needs: [], waiting: [], activity: [], areas: [] };
 }
 
-/** When each board last submitted each milestone, from the Log. */
-async function lastSubmissions(prisma, boardIds) {
-  if (!boardIds.length) return new Map();
+/**
+ * When each board last submitted each milestone, from the Log, keyed
+ * `${boardId}:${milestoneKey}`. `events` maps a log event to its milestone
+ * (milestonesForBoards); a template's own milestones log their own events.
+ */
+async function lastSubmissions(prisma, boardIds, events) {
+  if (!boardIds.length || !events.size) return new Map();
   const logs = await prisma.log.findMany({
-    where: { proposalId: { in: boardIds }, event: { in: Object.keys(SUBMIT_EVENTS) } },
+    where: { proposalId: { in: boardIds }, event: { in: [...events.keys()] } },
     select: { proposalId: true, event: true, createdAt: true },
     orderBy: { createdAt: "desc" },
   });
   const result = new Map();
   for (const log of logs) {
-    const key = `${log.proposalId}:${SUBMIT_EVENTS[log.event]}`;
+    const key = `${log.proposalId}:${events.get(log.event).key}`;
     if (!result.has(key)) result.set(key, log.createdAt);
   }
   return result;
 }
 
+/** When a board's waiting milestone was submitted: its status entry, else the Log. */
+const submittedWhen = (progress, boardId, logged) =>
+  progress.submittedAt || logged.get(`${boardId}:${progress.waitingFor?.key}`) || null;
+
 /** Milestone submissions on these boards since `since`, newest first. */
-async function recentSubmissions(prisma, boardIds, since, excludeUserId) {
-  if (!boardIds.length) return [];
+async function recentSubmissions(prisma, boardIds, since, excludeUserId, events) {
+  if (!boardIds.length || !events.size) return [];
   return prisma.log.findMany({
     where: {
       proposalId: { in: boardIds },
-      event: { in: Object.keys(SUBMIT_EVENTS) },
+      event: { in: [...events.keys()] },
       createdAt: { gte: since },
       ...(excludeUserId ? { NOT: { userId: excludeUserId } } : {}),
     },
@@ -247,11 +194,13 @@ async function recentSubmissions(prisma, boardIds, since, excludeUserId) {
   });
 }
 
-function submissionActivity(log) {
+function submissionActivity(log, events) {
+  const milestone = events.get(log.event) || {};
   return {
     kind: "submitted",
     actor: log.user?.username || null,
-    milestone: SUBMIT_EVENTS[log.event],
+    milestone: milestone.key || null,
+    milestoneTitle: milestone.title || null,
     title: log.proposal?.title || "",
     at: iso(log.createdAt),
     target: { type: "board", id: log.proposal?.id },
@@ -260,73 +209,126 @@ function submissionActivity(log) {
 
 // ---------------------------------------------------------------- student
 
+/**
+ * The class a student works in now: their only class, or the one they chose
+ * (Profile.dashboardSettings.studentClassId, set with setDashboardClass).
+ * Null when they are in several and have not chosen.
+ */
+function currentStudentClass(viewer, jsonAsText) {
+  const classes = viewer.studentIn || [];
+  if (classes.length === 1) return classes[0];
+  const chosen = readJson(viewer.dashboardSettings, jsonAsText)?.studentClassId;
+  return classes.find((klass) => klass.id === chosen) || null;
+}
+
+/**
+ * A student's view covers one class and one project in it. With several
+ * classes and none chosen, it asks which class first. In the class, the
+ * project is the main project (ProposalBoard.isMain, one per student per
+ * class), or the only project; otherwise it asks which project is the main
+ * one: none is marked, or older data marks several.
+ */
 async function studentSection(ctx) {
-  const { prisma, me, now, jsonAsText, classes } = ctx;
+  const { prisma, me, now, jsonAsText, viewer } = ctx;
   const out = emptySection();
-  const classIds = classes.map((c) => c.id);
-  const classById = new Map(classes.map((c) => [c.id, c]));
+  const classOptions = viewer.studentIn.map(({ id, title, code }) => ({ id, title, code }));
+  const klass = currentStudentClass(viewer, jsonAsText);
+  out.student = { classId: klass?.id || null, classes: classOptions };
+  const classesArea = {
+    kind: "studentClasses",
+    count: classOptions.length,
+    target: { type: "studentClasses" },
+  };
+
+  if (!klass) {
+    out.needs.push({ kind: "chooseClass", priority: -1, options: classOptions });
+    out.areas.push(classesArea);
+    return out;
+  }
+  const classIds = [klass.id];
+  const mine = { OR: [{ authorId: me }, { collaborators: { some: { id: me } } }] };
 
   const [boards, classBoards] = await Promise.all([
+    // All of the student's boards in the class, however old: the main
+    // project may not have changed for a while.
     prisma.proposalBoard.findMany({
-      where: studentBoardWhere(
-        now,
-        { usedInClassId: { in: classIds } },
-        { OR: [{ authorId: me }, { collaborators: { some: { id: me } } }] }
-      ),
+      where: projectBoardWhere({ usedInClassId: klass.id }, mine),
       select: BOARD_SELECT,
       orderBy: { updatedAt: "desc" },
     }),
     // Classmates' boards, for peer feedback the student can give.
     prisma.proposalBoard.findMany({
-      where: studentBoardWhere(
-        now,
-        { usedInClassId: { in: classIds } },
-        { NOT: { OR: [{ authorId: me }, { collaborators: { some: { id: me } } }] } }
-      ),
+      where: studentBoardWhere(now, { usedInClassId: klass.id }, { NOT: mine }),
       select: BOARD_SELECT,
     }),
   ]);
+  const loaded = await milestonesForBoards(prisma, [...boards, ...classBoards]);
 
-  const boardIds = boards.map((b) => b.id);
-  const submittedAt = await lastSubmissions(prisma, boardIds);
+  const mains = boards.filter((board) => board.isMain);
+  let project = null;
+  if (mains.length === 1) [project] = mains;
+  else if (!mains.length && boards.length === 1) [project] = boards;
+  else if (boards.length) {
+    const several = mains.length > 1;
+    out.needs.push({
+      kind: "chooseProject",
+      priority: -1,
+      choice: several ? "severalMain" : "noMain",
+      title: klass.title,
+      options: (several ? mains : boards).map((board) => ({
+        id: board.id,
+        title: board.title,
+        isMain: !!board.isMain,
+        changedAt: iso(board.updatedAt || board.createdAt),
+      })),
+    });
+  }
+  // Until a project is chosen, feedback and activity cover all of them.
+  const focus = project ? [project] : boards;
+  const boardIds = focus.map((board) => board.id);
+  const submittedAt = await lastSubmissions(prisma, boardIds, loaded.events);
 
-  // Where each of the student's projects is; main projects first.
-  const shown = [...boards].sort((a, b) => Number(b.isMain) - Number(a.isMain));
-  const mainBoards = shown.filter((b) => b.isMain);
-  for (const board of (mainBoards.length ? mainBoards : shown).slice(0, 3)) {
-    const { stage, waitingFor } = boardStage(board, jsonAsText);
-    const klass = classById.get(board.usedInClassId);
+  const milestones = project ? boardMilestones(loaded, project.id) : [];
+  if (project && milestones.length) {
+    const progress = boardProgress(project, milestones, jsonAsText);
+    const target = { type: "board", id: project.id };
     out.pipelines.push({
       kind: "myProject",
-      stages: BOARD_STAGES,
-      current: stage,
-      waitingFor,
-      title: board.title,
-      className: klass?.title || "",
-      target: { type: "board", id: board.id },
+      steps: milestones.map(stepOf),
+      current: progress.current,
+      waitingFor: progress.waitingFor?.key || null,
+      waitingTitle: progress.waitingFor?.title || null,
+      title: project.title,
+      className: klass.title,
+      target,
     });
-    if (waitingFor) {
+    if (progress.waitingFor) {
       out.waiting.push({
         kind: "boardSubmitted",
-        milestone: waitingFor,
-        title: board.title,
-        since: iso(submittedAt.get(`${board.id}:${waitingFor}`)),
-        target: { type: "board", id: board.id },
+        milestone: progress.waitingFor.key,
+        milestoneTitle: progress.waitingFor.title,
+        title: project.title,
+        since: iso(submittedWhen(progress, project.id, submittedAt)),
+        target,
       });
     }
   }
 
-  // Peer feedback open on classmates' boards that the student has not given.
-  const openForPeers = classBoards.filter(
-    (board) => milestoneState(board, "peer_review", jsonAsText).open
-  );
+  // Classmates' boards open for peer feedback that the student has not given.
+  const openForPeers = [];
+  for (const board of classBoards) {
+    const milestone = boardMilestones(loaded, board.id).find(
+      (m) => m.peer && milestoneState(board, m, jsonAsText).open
+    );
+    if (milestone) openForPeers.push({ board, milestone });
+  }
   if (openForPeers.length) {
     const reviewed = await prisma.review.findMany({
-      where: { authorId: me, proposalId: { in: openForPeers.map((b) => b.id) } },
+      where: { authorId: me, proposalId: { in: openForPeers.map((o) => o.board.id) } },
       select: { proposalId: true },
     });
     const done = new Set(reviewed.map((r) => r.proposalId));
-    const toReview = openForPeers.filter((b) => !done.has(b.id));
+    const toReview = openForPeers.filter((o) => !done.has(o.board.id));
     if (toReview.length) {
       out.needs.push({
         kind: "peerFeedbackToGive",
@@ -334,8 +336,8 @@ async function studentSection(ctx) {
         count: toReview.length,
         target: {
           type: "reviewList",
-          milestone: "peer_review",
-          classId: toReview[0].usedInClassId,
+          milestone: toReview[0].milestone.key,
+          classId: klass.id,
         },
       });
     }
@@ -359,7 +361,7 @@ async function studentSection(ctx) {
     if (!entry.at || review.createdAt > entry.at) entry.at = review.createdAt;
     feedbackByBoard.set(review.proposalId, entry);
   }
-  for (const board of boards) {
+  for (const board of focus) {
     const feedback = feedbackByBoard.get(board.id);
     if (!feedback) continue;
     out.needs.push({
@@ -449,18 +451,22 @@ async function studentSection(ctx) {
   }
 
   // Teammates' submissions.
-  const logs = await recentSubmissions(prisma, boardIds, daysAgo(now, RECENT_DAYS), me);
-  out.activity.push(...logs.map(submissionActivity));
+  const logs = await recentSubmissions(
+    prisma,
+    boardIds,
+    daysAgo(now, RECENT_DAYS),
+    me,
+    loaded.events
+  );
+  out.activity.push(...logs.map((log) => submissionActivity(log, loaded.events)));
 
   out.areas.push(
-    { kind: "studentClasses", count: classes.length, target: { type: "studentClasses" } },
+    classesArea,
     { kind: "myProjects", count: boards.length, target: { type: "develop", page: "projects" } },
     {
       kind: "assignments",
       count: openAssignments.length,
-      target: classes.length === 1
-        ? { type: "studentClass", code: classes[0].code, page: "assignments" }
-        : { type: "studentClasses" },
+      target: { type: "studentClass", code: klass.code, page: "assignments" },
     }
   );
   return out;
@@ -505,48 +511,98 @@ async function staffSection(ctx) {
     }
   }
 
-  const submittedAt = await lastSubmissions(prisma, boardIds);
+  // The classes' project boards (templates), as the class dashboard lists
+  // them; their milestones are loaded even when no project lists them.
+  const classTemplates = await prisma.class.findMany({
+    where: { id: { in: classIds } },
+    select: { templateProposalId: true, classTemplateBoards: { select: { id: true } } },
+  });
+  const templateIds = new Set(
+    classTemplates
+      .flatMap((c) => [c.templateProposalId, ...c.classTemplateBoards.map((b) => b.id)])
+      .filter(Boolean)
+  );
+  const loaded = await milestonesForBoards(prisma, [
+    ...boards,
+    ...[...templateIds].map((id) => ({ id, clonedFromId: null, _count: { templateMilestones: 1 } })),
+  ]);
+  const submittedAt = await lastSubmissions(prisma, boardIds, loaded.events);
   const staged = boards.map((board) => {
-    const { stage, waitingFor } = boardStage(board, jsonAsText);
+    const milestones = boardMilestones(loaded, board.id);
+    const progress = boardProgress(board, milestones, jsonAsText);
+    const waitingFor = progress.waitingFor?.key || null;
     const inactive =
-      !waitingFor && stage !== "done" && olderThan(lastChange.get(board.id), now, INACTIVE_DAYS);
-    return { board, stage, waitingFor, inactive };
+      !waitingFor &&
+      progress.current !== "done" &&
+      olderThan(lastChange.get(board.id), now, INACTIVE_DAYS);
+    // A project made from one of the classes' project boards counts under
+    // that board. Others (older, or moved in from another class) count
+    // together when they have the same milestones.
+    const group = templateIds.has(board.clonedFromId)
+      ? `template:${board.clonedFromId}`
+      : `steps:${milestones.map((m) => m.key).join(">")}`;
+    return { board, progress, waitingFor, inactive, group, milestones };
   });
 
-  out.pipelines.push({
-    kind: "classProjects",
-    stages: BOARD_STAGES,
-    total: boards.length,
-    classCount: classes.length,
-    counts: countStages(
-      BOARD_STAGES,
-      staged,
-      (s) => s.stage,
-      (s) => !!s.waitingFor || s.inactive
-    ),
-  });
+  // One strip per project board: each has its own milestones.
+  const byGroup = new Map();
+  for (const item of staged) {
+    const list = byGroup.get(item.group) || [];
+    list.push(item);
+    byGroup.set(item.group, list);
+  }
+  const strips = [];
+  for (const [group, list] of byGroup) {
+    const template = group.startsWith("template:")
+      ? loaded.sources.get(group.slice("template:".length))
+      : null;
+    const milestones = template ? template.milestones : list[0].milestones;
+    if (!milestones.length) continue;
+    const keys = [...milestones.map((m) => m.key), "done"];
+    const classIdsHere = [...new Set(list.map((item) => item.board.usedInClassId))];
+    const only = classIdsHere.length === 1 ? classById.get(classIdsHere[0]) : null;
+    strips.push({
+      kind: "classProjects",
+      steps: milestones.map(stepOf),
+      // Null for projects not made from a project board of their class.
+      template: template ? template.title : null,
+      total: list.length,
+      className: only?.title || "",
+      classCount: classIdsHere.length,
+      counts: countStages(
+        keys,
+        list,
+        (item) => item.progress.current,
+        (item) => !!item.waitingFor || item.inactive
+      ),
+      target: only ? { type: "staffClass", code: only.code, page: "dashboard" } : null,
+    });
+  }
+  out.pipelines.push(...strips.sort((a, b) => b.total - a.total));
 
   // Submissions waiting for the teaching team, one item per milestone.
   const waitingByMilestone = new Map();
-  for (const s of staged) {
-    if (!s.waitingFor) continue;
-    const list = waitingByMilestone.get(s.waitingFor) || [];
-    list.push(s);
-    waitingByMilestone.set(s.waitingFor, list);
+  for (const item of staged) {
+    if (!item.waitingFor) continue;
+    const list = waitingByMilestone.get(item.waitingFor) || [];
+    list.push(item);
+    waitingByMilestone.set(item.waitingFor, list);
   }
   for (const [milestone, list] of waitingByMilestone) {
     const times = list
-      .map((s) => submittedAt.get(`${s.board.id}:${milestone}`))
+      .map((item) => submittedWhen(item.progress, item.board.id, submittedAt))
       .filter(Boolean)
+      .map((at) => new Date(at))
       .sort((a, b) => a - b);
     const oldest = times[0] || null;
-    const classIdsHere = [...new Set(list.map((s) => s.board.usedInClassId))];
+    const classIdsHere = [...new Set(list.map((item) => item.board.usedInClassId))];
     const only = classIdsHere.length === 1 ? classById.get(classIdsHere[0]) : null;
     out.needs.push({
       kind: "boardsSubmitted",
       priority: oldest && olderThan(oldest, now, URGENT_WAIT_DAYS) ? 0 : 1,
       count: list.length,
       milestone,
+      milestoneTitle: list[0].progress.waitingFor.title,
       classCount: classIdsHere.length,
       title: only?.title || "",
       since: iso(oldest),
@@ -593,8 +649,14 @@ async function staffSection(ctx) {
     }
   }
 
-  const logs = await recentSubmissions(prisma, boardIds, daysAgo(now, RECENT_DAYS), me);
-  out.activity.push(...logs.map(submissionActivity));
+  const logs = await recentSubmissions(
+    prisma,
+    boardIds,
+    daysAgo(now, RECENT_DAYS),
+    me,
+    loaded.events
+  );
+  out.activity.push(...logs.map((log) => submissionActivity(log, loaded.events)));
 
   const students = await prisma.profile.count({
     where: { studentIn: { some: { id: { in: classIds } } } },
@@ -807,12 +869,23 @@ async function adminSection(ctx) {
     where: studentBoardWhere(now, { usedInClassId: { not: null } }),
     select: BOARD_SELECT,
   });
-  const staged = boards.map((board) => boardStage(board, jsonAsText));
+  // Across MindHive, the platform milestones: every template has its own
+  // list, so a board at one of a template's own milestones is counted apart.
+  const [loaded, platform, events] = await Promise.all([
+    milestonesForBoards(prisma, boards),
+    globalMilestones(prisma),
+    submissionEvents(prisma),
+  ]);
+  const keys = [...platform.map((m) => m.key), "done"];
+  const progress = boards.map((board) =>
+    boardProgress(board, boardMilestones(loaded, board.id), jsonAsText)
+  );
   out.pipelines.push({
     kind: "platform",
-    stages: BOARD_STAGES,
+    steps: platform.map(stepOf),
     total: boards.length,
-    counts: countStages(BOARD_STAGES, staged, (s) => s.stage, (s) => !!s.waitingFor),
+    otherCount: progress.filter((p) => !keys.includes(p.current)).length,
+    counts: countStages(keys, progress, (p) => p.current, (p) => !!p.waitingFor),
   });
 
   const [pending, ticketsOpen, ticketsNew, ticketsHigh, newAccounts, submissions] =
@@ -830,7 +903,7 @@ async function adminSection(ctx) {
       prisma.profile.count({ where: { dateCreated: { gte: daysAgo(now, PARTICIPATION_DAYS) } } }),
       prisma.log.count({
         where: {
-          event: { in: Object.keys(SUBMIT_EVENTS) },
+          event: { in: events },
           createdAt: { gte: daysAgo(now, PARTICIPATION_DAYS) },
         },
       }),
@@ -909,6 +982,7 @@ async function loadDashboardOverview(context, { jsonAsText = false, now = new Da
       id: true,
       username: true,
       studiesInfo: true,
+      dashboardSettings: true,
       permissions: { select: { name: true, canManageUsers: true } },
       studentIn: { select: { id: true, code: true, title: true } },
       teacherIn: { select: { id: true, code: true, title: true } },
@@ -942,7 +1016,7 @@ async function loadDashboardOverview(context, { jsonAsText = false, now = new Da
   // [role, section]: every item a section returns is tagged with its role so
   // the page can show one role at a time; "everyone" items show in each.
   const jobs = [["everyone", () => sharedTasksSection(base)]];
-  if (roles.student) jobs.push(["student", () => studentSection({ ...base, classes: viewer.studentIn })]);
+  if (roles.student) jobs.push(["student", () => studentSection(base)]);
   if (roles.staff) jobs.push(["staff", () => staffSection({ ...base, classes: [...staffClasses.values()] })]);
   if (roles.scientist) jobs.push(["scientist", () => scientistSection(base)]);
   if (roles.sponsor) jobs.push(["sponsor", () => sponsorSection(base)]);
@@ -956,6 +1030,8 @@ async function loadDashboardOverview(context, { jsonAsText = false, now = new Da
     // Permission names, so the page can point a teacher without a class or
     // a scientist without a study to where they start.
     permissions: names,
+    // A student's class and the classes they can switch to.
+    student: null,
     unavailable: [],
     generatedAt: iso(now),
   };
@@ -969,6 +1045,7 @@ async function loadDashboardOverview(context, { jsonAsText = false, now = new Da
     for (const key of ["pipelines", "needs", "waiting", "activity", "areas"]) {
       overview[key].push(...result.value[key].map((item) => ({ ...item, role: name })));
     }
+    if (result.value.student) overview.student = result.value.student;
   });
   overview.needs.sort(byPriority);
   overview.waiting.sort(byPriority);
@@ -978,11 +1055,9 @@ async function loadDashboardOverview(context, { jsonAsText = false, now = new Da
 }
 
 module.exports = {
-  BOARD_STAGES,
   STUDY_STAGES,
   OPPORTUNITY_STAGES,
-  milestoneState,
-  boardStage,
   countStages,
+  currentStudentClass,
   loadDashboardOverview,
 };

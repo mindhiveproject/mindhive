@@ -14,6 +14,7 @@ const {
   availableRoles,
   roleLabelKey,
   overviewForRole,
+  pipelineSteps,
 } = require("./dashboardOverview");
 
 test("en-us/home.json carries the overview text unchanged", () => {
@@ -58,11 +59,19 @@ test("every kind the server sends has words", () => {
     assert.ok(englishText(`activity.${kind}`, { count: 2 }), kind);
   }
   const stages = [
-    "proposal", "proposalFeedback", "build", "peerFeedback", "collect", "report", "done",
     "working", "inReview", "reviewed", "collecting", "completed",
     "draft", "accepted", "published", "closed",
   ];
   for (const stage of stages) assert.ok(englishText(`stage.${stage}`), stage);
+  for (const step of ["submitted_as_proposal", "peer_review", "data_collection", "project_report", "done"]) {
+    assert.ok(englishText(`step.${step}`), step);
+  }
+  for (const part of ["title", "meta", "reason"]) {
+    assert.ok(englishText(`needs.chooseClass.${part}`), `chooseClass.${part}`);
+  }
+  for (const part of ["titleNoMain", "metaNoMain", "titleSeveralMain", "metaSeveralMain", "reason"]) {
+    assert.ok(englishText(`needs.chooseProject.${part}`), `chooseProject.${part}`);
+  }
   for (const kind of ["myProject", "classProjects", "studies", "opportunities", "platform"]) {
     assert.ok(englishText(`pipeline.${kind}.title`), kind);
   }
@@ -198,4 +207,25 @@ test("overviewForRole keeps the role's items and everyone's", () => {
   assert.equal(all.needs.length, 3);
   assert.equal(all.activity.length, 8);
   assert.deepEqual(all.areas.map((a) => a.kind), ["staffClasses", "startLearning"]);
+});
+
+test("pipelineSteps: a project's milestones then done, or fixed stages", () => {
+  assert.deepEqual(
+    pipelineSteps({
+      kind: "myProject",
+      steps: [
+        { key: "submitted_as_proposal", title: null },
+        { key: "pilot_test", title: "Pilot test" },
+      ],
+    }),
+    [
+      { key: "submitted_as_proposal", title: null, milestone: true },
+      { key: "pilot_test", title: "Pilot test", milestone: true },
+      { key: "done", title: null, milestone: true },
+    ]
+  );
+  assert.deepEqual(pipelineSteps({ kind: "studies", stages: ["working", "completed"] }), [
+    { key: "working", title: null, milestone: false },
+    { key: "completed", title: null, milestone: false },
+  ]);
 });
