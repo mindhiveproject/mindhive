@@ -84,6 +84,9 @@ export default function Builder({
   const [isInfoOpen, setIsInfoOpen] = useState(false);
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [isStudyPreviewOpen, setStudyPreviewOpen] = useState(false);
+  // a task preview opened from the rule panel's "Try a value": its values
+  // go back to the panel ({ taskId, onComplete }), apart from the block preview
+  const [ruleTestPreview, setRuleTestPreview] = useState(null);
   const [dataSourceSettingsId, setDataSourceSettingsId] = useState(null);
 
   // Physiological data is opt-in per class; a study gets the data sources
@@ -594,6 +597,9 @@ export default function Builder({
                   canvas={canvas}
                   close={() => closeDesignSettings()}
                   markStudyChanged={markStudyChanged}
+                  runPreview={(taskId, onComplete) =>
+                    setRuleTestPreview({ taskId, onComplete })
+                  }
                 />
               )}
               {sidepanelMode === "dataSource" && dataSourceSettingsId && (
@@ -674,6 +680,15 @@ export default function Builder({
               closeComponentModal();
             }
           }}
+        />
+      )}
+      {ruleTestPreview && (
+        <TaskPreview
+          user={user}
+          study={study}
+          id={ruleTestPreview.taskId}
+          onComplete={ruleTestPreview.onComplete}
+          close={() => setRuleTestPreview(null)}
         />
       )}
     </StyledCanvasBuilder>

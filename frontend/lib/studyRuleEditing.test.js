@@ -11,6 +11,9 @@ const {
   editRule,
   ruleForVariable,
   ruleWithOperator,
+  describeReportedValues,
+  suggestedType,
+  ruleForReported,
 } = require("./studyRuleEditing");
 const { explainRule } = require("./studyRules");
 
@@ -135,5 +138,52 @@ test("edits keep the rule typed and the scale's labels in step", () => {
     operator: "greaterThan",
     value: 10,
     valueType: "number",
+  });
+});
+
+test("a preview's values are listed with their kind as they arrived", () => {
+  assert.deepEqual(
+    describeReportedValues({ age: "14", score: 14, done: true, picks: ["a"], meta: null }),
+    [
+      { variable: "age", value: "14", type: "text" },
+      { variable: "score", value: 14, type: "number" },
+      { variable: "done", value: true, type: "yesno" },
+      { variable: "picks", value: ["a"], type: "list" },
+      { variable: "meta", value: null, type: "other" },
+    ]
+  );
+  assert.deepEqual(describeReportedValues(undefined), []);
+  assert.deepEqual(describeReportedValues([1, 2]), []);
+});
+
+test("a reported value that does not fit the rule's type suggests another", () => {
+  const text = { variable: "age", valueType: "text", operator: "equals" };
+  assert.equal(suggestedType({ ...text, value: "18" }, "14"), "number");
+  assert.equal(suggestedType(text, 14), "number");
+  assert.equal(suggestedType({ ...text, value: "adult" }, "14"), null);
+  assert.equal(suggestedType({ ...text, operator: "oneOf" }, "14"), null);
+  assert.equal(suggestedType({ valueType: "number", value: 18 }, "14 years"), "text");
+  assert.equal(suggestedType({ valueType: "number", value: 18 }, " 14 "), null);
+  assert.equal(suggestedType({ valueType: "number" }, true), "yesno");
+  assert.equal(suggestedType({ valueType: "yesno", value: true }, "maybe"), "text");
+  assert.equal(suggestedType({ valueType: "yesno", value: true }, "yes"), null);
+  assert.equal(suggestedType({ valueType: "scale", value: 2 }, "3-agree"), null);
+  assert.equal(suggestedType(text, undefined), null);
+});
+
+test("a reported value starts a rule of the kind it came as", () => {
+  assert.deepEqual(ruleForReported("b1", { variable: "rt", value: "512", type: "text" }), {
+    source: "b1",
+    variable: "rt",
+    valueType: "number",
+    operator: "equals",
+  });
+  assert.equal(ruleForReported("b1", { variable: "w", value: "red", type: "text" }).valueType, "text");
+  assert.deepEqual(ruleForReported("b1", { variable: "ok", value: false, type: "yesno" }), {
+    source: "b1",
+    variable: "ok",
+    valueType: "yesno",
+    operator: "equals",
+    value: true,
   });
 });

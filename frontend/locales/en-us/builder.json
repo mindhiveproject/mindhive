@@ -3655,7 +3655,17 @@
 			"notYesNo": "\"{{value}}\" is not yes or no",
 			"ruleNotYesNo": "The rule's value is not yes or no",
 			"notAnOption": "\"{{value}}\" is not an answer on the scale",
-			"operatorNotForType": "The comparison does not suit this kind of answer"
+			"operatorNotForType": "The comparison does not suit this kind of answer",
+			"runPreview": "Run a preview",
+			"runAgain": "Run the preview again",
+			"previewHint": "Take the task as a participant would: the answers it reports fill in below. Nothing is saved.",
+			"nothingReported": "The preview reported no values.",
+			"notReported": "The preview did not report this answer.",
+			"reportedAs": "The preview reported {{value}} ({{kind}}).",
+			"typeHint": "This answer came as {{kind}}, but the rule compares it as {{type}}.",
+			"compareAs": "Compare as {{type}}",
+			"otherValues": "Other values this block reported ({{count}})",
+			"useInBranch": "Test in a new branch"
 		},
 		"yes": "Yes",
 		"no": "No",
@@ -3666,7 +3676,9 @@
 			"text": "text",
 			"yesno": "yes or no",
 			"choice": "an answer option",
-			"scale": "a place on the scale"
+			"scale": "a place on the scale",
+			"list": "a list",
+			"other": "something else"
 		}
 	},
 	"variableType": {

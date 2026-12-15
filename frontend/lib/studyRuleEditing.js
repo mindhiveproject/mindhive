@@ -189,7 +189,67 @@ function ruleWithOperator(rule, operator, known) {
   return editRule(rule, { operator, value }, known);
 }
 
+/** What kind of value a task reported: number, yesno, text, list or other. */
+function reportedType(value) {
+  if (typeof value === "number" && Number.isFinite(value)) return "number";
+  if (typeof value === "boolean") return "yesno";
+  if (typeof value === "string") return "text";
+  if (Array.isArray(value)) return "list";
+  return "other";
+}
+
+/**
+ * The values a task's preview run reported (its summary, `aggregated`), each
+ * with its kind as it arrived: [{ variable, value, type }].
+ */
+function describeReportedValues(aggregated) {
+  if (!aggregated || typeof aggregated !== "object" || Array.isArray(aggregated)) {
+    return [];
+  }
+  return Object.entries(aggregated).map(([variable, value]) => ({
+    variable,
+    value,
+    type: reportedType(value),
+  }));
+}
+
+/**
+ * The type to compare a rule as, when the value a task reported says its
+ * own type is wrong: a number tested as text (when the rule's value is a
+ * number too, or not given yet), text that is no number tested as a number,
+ * true/false tested as a number or text, text that is no yes or no tested
+ * as yes/no. null when the type fits.
+ */
+function suggestedType(rule, value) {
+  const valueType = rule?.valueType;
+  if (isEmpty(value) || Array.isArray(value)) return null;
+  if (typeof value === "boolean") {
+    return ["number", "text"].includes(valueType) ? "yesno" : null;
+  }
+  if (valueType === "text" && isNumberLike(value) && rule.operator !== "oneOf") {
+    return isEmpty(rule.value) || isNumberLike(rule.value) ? "number" : null;
+  }
+  if (valueType === "number" && !isNumberLike(value)) return "text";
+  if (valueType === "yesno" && asYesNo(value) === null) return "text";
+  return null;
+}
+
+/**
+ * A rule on a value a preview reported, typed as it came: true/false as
+ * yes/no, a number (or text that is one: lab.js reports numbers as text) as
+ * a number, other text as text. The value itself is left to choose.
+ */
+function ruleForReported(source, { variable, value, type }) {
+  let valueType = "text";
+  if (type === "yesno") valueType = "yesno";
+  else if (type === "number" || isNumberLike(value)) valueType = "number";
+  return retypeRule({ source, variable }, valueType, null);
+}
+
 module.exports = {
+  describeReportedValues,
+  ruleForReported,
+  suggestedType,
   cleanRule,
   inferValueType,
   ruleTypeFor,
