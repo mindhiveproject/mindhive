@@ -20,6 +20,7 @@ export const EDIT_CONSENT = gql`
     $settings: JSON
     $class: ClassRelateToOneForUpdateInput
     $collaborators: ProfileRelateToManyForUpdateInput
+    $public: Boolean
   ) {
     updateConsent(
       where: { id: $id }
@@ -30,6 +31,7 @@ export const EDIT_CONSENT = gql`
         settings: $settings
         class: $class
         collaborators: $collaborators
+        public: $public
       }
     ) {
       id
@@ -60,6 +62,17 @@ export const REVIEW_CONSENT = gql`
   mutation REVIEW_CONSENT($consentId: ID!, $decision: String!, $note: String) {
     reviewConsent(consentId: $consentId, decision: $decision, note: $note) {
       id
+    }
+  }
+`;
+
+// a student's copy of a protocol shared with their class (or a public one)
+export const COPY_CONSENT_FOR_CLASS = gql`
+  mutation COPY_CONSENT_FOR_CLASS($consentId: ID!, $classId: ID!) {
+    copyConsentForClass(consentId: $consentId, classId: $classId) {
+      id
+      code
+      settings
     }
   }
 `;

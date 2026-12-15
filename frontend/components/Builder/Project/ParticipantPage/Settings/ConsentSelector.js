@@ -1,57 +1,665 @@
-import { useQuery } from "@apollo/client";
+import { useState } from "react";
+import Link from "next/link";
+import { useMutation, useQuery } from "@apollo/client";
+import styled from "styled-components";
 import useTranslation from "next-translate/useTranslation";
 
 import Button from "../../../../DesignSystem/Button";
-import DropdownSelect from "../../../../DesignSystem/DropdownSelect";
+import MessageCard from "../../../../DesignSystem/MessageCard";
+import Modal from "../../../../DesignSystem/Modal";
+import ToggleSwitch from "../../../../DesignSystem/ToggleSwitch";
+import useRefetchOnFocus from "../../../../../lib/useRefetchOnFocus";
+import ConsentProtocolCard from "../../../../Dashboard/Consent/ConsentProtocolCard";
 
-import { GET_CONSENTS } from "../../../../Queries/Consent";
+import { GET_STUDY_CONSENT_OPTIONS } from "../../../../Queries/Consent";
+import { COPY_CONSENT_FOR_CLASS } from "../../../../Mutations/Consent";
+import {
+  canStudentAttach,
+  classConsentLevel,
+  isCopy,
+  isGatedUser,
+  levelRules,
+  isOwnConsent,
+  isSharedWithClass,
+  isTeachingTeamMember,
+  studyConsentRules,
+} from "../../../../Dashboard/Consent/consentProtocolLevel";
 
-export default function ConsentSelector({
+const SEARCH_FROM = 8;
+
+const StyledConsentSelector = styled.div`
+  display: grid;
+  gap: 16px;
+
+  /* the modal body is grey by default: cards set their own colors */
+  color: var(--MH-Theme-Neutrals-Black, #171717);
+
+  .consentGroup {
+    display: grid;
+    gap: 8px;
+  }
+  .consentGroup + .consentGroup {
+    padding-top: 8px;
+  }
+  .consentGroupTitle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: var(--MH-Type-Title-Small, 500 14px/20px Inter);
+    font-weight: 600;
+    color: var(--MH-Theme-Neutrals-Black, #171717);
+  }
+  .consentGroupCount {
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--MH-Theme-Neutrals-Lighter, #f3f3f3);
+    font: var(--MH-Type-Label-Small, 500 12px/16px Inter);
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+    text-align: center;
+  }
+  .consentInlineActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .consentActionNote {
+    font: 500 13px/18px "Inter", sans-serif;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+  }
+  .consentEmpty {
+    margin: 0;
+    padding: 12px 16px;
+    border: 1px dashed var(--MH-Theme-Neutrals-Light, #e6e6e6);
+    border-radius: 12px;
+    font: 400 14px/20px "Inter", sans-serif;
+    color: var(--MH-Theme-Neutrals-Dark, #6a6a6a);
+  }
+  .consentSearch {
+    max-width: 320px;
+    padding: 8px 12px;
+    border: 1px solid var(--MH-Theme-Neutrals-Medium, #a1a1a1);
+    border-radius: 8px;
+    font: inherit;
+  }
+  .consentError {
+    color: var(--MH-Theme-Error-Dark, #b3261e);
+    margin: 0;
+  }
+`;
+
+const idOf = (item) => (item?.id ? String(item.id) : "");
+
+function uniqueById(items) {
+  const seen = new Map();
+  (items || []).forEach((item) => {
+    if (item?.id && !seen.has(item.id)) seen.set(item.id, item);
+  });
+  return [...seen.values()];
+}
+
+// The "Ask for consent" row of the participant page. The study's classes
+// decide whether it can be turned on (Class.settings.consentProtocolLevel):
+// when they don't allow it, the toggle is disabled and the teaching team is
+// sent to the class settings. Attached protocols are listed here; adding one
+// happens in a modal.
+export default function ConsentSettingRow({
   user,
   study,
   handleChange,
-  disabled,
+  title,
+  description,
+  checked,
+  onToggle,
+  hasIRBAccess,
+  isLocked,
 }) {
   const { t } = useTranslation("builder");
-  const { data } = useQuery(GET_CONSENTS);
-  const consents = data?.consents || [];
-  const options = consents.map((consent) => ({
-    value: consent.id,
-    label: consent.title,
-    labelText: consent.title,
-  }));
+  const [pickerOpen, setPickerOpen] = useState(false);
 
-  const value = (study && study?.consent?.map((c) => c?.id)) || [];
+  const classIds = (study?.classes || []).map(idOf).filter(Boolean);
+  const { data, loading, error, refetch } = useQuery(
+    GET_STUDY_CONSENT_OPTIONS,
+    {
+      variables: { userId: user?.id, classIds },
+      skip: !user?.id,
+      fetchPolicy: "cache-and-network",
+    }
+  );
+  // "Manage consent protocols" and the class settings open in another tab
+  useRefetchOnFocus(refetch, !!user?.id);
 
-  const onChange = (next) => {
+  const classes = data?.classes || [];
+  const rules = studyConsentRules(classes);
+  // a study outside any class is not gated
+  const gatedByClass = classIds.length > 0;
+  const turnedOff = gatedByClass && !!data && !rules.enabled;
+  const waiting = gatedByClass && !data && loading;
+  const offClasses = classes.filter((klass) => !levelRules(classConsentLevel(klass)).enabled);
+  const offClassesICanSet = offClasses.filter((klass) =>
+    isTeachingTeamMember(klass, user?.id)
+  );
+
+  const known = new Map(
+    uniqueById([
+      ...(data?.mine || []),
+      ...(data?.classConsents || []),
+      ...(data?.publicConsents || []),
+    ]).map((c) => [c.id, c])
+  );
+  const attachedIds = (study?.consent || []).map(idOf).filter(Boolean);
+  const attached = (study?.consent || [])
+    .filter((c) => idOf(c))
+    .map((c) => known.get(c.id) || c);
+
+  const setAttached = (ids) => {
     handleChange({
-      target: {
-        name: "consent",
-        value: next.map((c) => ({ id: c })),
-      },
+      target: { name: "consent", value: ids.map((id) => ({ id })) },
     });
   };
+  const attach = (consent) => {
+    if (attachedIds.includes(consent.id)) return;
+    setAttached([...attachedIds, consent.id]);
+  };
+  const remove = (consent) =>
+    setAttached(attachedIds.filter((id) => id !== consent.id));
+
+  const offNames = offClasses.map((klass) => klass.title).join(", ");
 
   return (
-    <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
-      <DropdownSelect
-        multiple
-        portal
-        disabled={disabled}
-        ariaLabel={t("settingsBlock.askForConsent")}
-        placeholder={t("consentSelector.typeConsentProtocol")}
-        options={options}
-        value={value}
-        onChange={onChange}
-      />
-      {/* new tab, so unsaved builder changes are kept */}
-      <a href="/dashboard/irb" target="_blank" rel="noopener noreferrer">
-        <Button variant="outline" type="button">
-          {t("consentSelector.manageProtocols", {}, {
-            default: "Manage consent protocols",
-          })}
-        </Button>
-      </a>
+    <div className="settingsRow">
+      <div className="settingsRowMain">
+        <label className="settingsRowText" htmlFor="setting-consentObtained">
+          <span className="settingsRowTitle">{title}</span>
+          <span className="settingsRowDesc">{description}</span>
+        </label>
+        <ToggleSwitch
+          id="setting-consentObtained"
+          aria-label={title}
+          checked={!!checked}
+          disabled={isLocked || turnedOff || waiting}
+          onChange={onToggle}
+        />
+      </div>
+
+      {turnedOff && (
+        <div className="consentArea">
+          <StyledConsentSelector>
+            <MessageCard
+              variant="information"
+              message={
+                offClassesICanSet.length > 0
+                  ? t("consentSelector.offForTeam", { classes: offNames }, {
+                      default: `Consent protocols are turned off for ${offNames}. Turn them on in the class settings to ask participants for consent.`,
+                    })
+                  : t("consentSelector.offInClass", { classes: offNames }, {
+                      default: `Your teacher hasn't turned on consent protocols for ${offNames}, one of this study's classes. A study in several classes follows the strictest of their settings.`,
+                    })
+              }
+            />
+            {offClassesICanSet.length > 0 && (
+              <div className="consentInlineActions">
+                {offClassesICanSet.map((klass) => (
+                  <Link
+                    key={klass.id}
+                    href={{
+                      pathname: `/dashboard/myclasses/${klass.code}`,
+                      query: { page: "settings" },
+                      hash: "settings-consent-protocols",
+                    }}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <Button variant="outline" type="button">
+                      {offClassesICanSet.length > 1
+                        ? t("consentSelector.openSettingsOf", { title: klass.title }, {
+                            default: `Open ${klass.title} settings`,
+                          })
+                        : t("consentSelector.openClassSettings", {}, {
+                            default: "Open class settings",
+                          })}
+                    </Button>
+                  </Link>
+                ))}
+              </div>
+            )}
+            {attached.length > 0 && (
+              <section className="consentGroup">
+                <h4 className="consentGroupTitle">
+                  {t("consentSelector.attached", {}, {
+                    default: "Attached to this study",
+                  })}
+                </h4>
+                {attached.map((consent) => (
+                  <p key={consent.id} className="consentEmpty">
+                    {consent?.title || consent.id}
+                  </p>
+                ))}
+              </section>
+            )}
+          </StyledConsentSelector>
+        </div>
+      )}
+
+      {!turnedOff && checked && (
+        <div className="consentArea">
+          {!hasIRBAccess ? (
+            <p className="settingsSectionNote">
+              {t("settingsBlock.onlyTeachersCanEditIRB")}
+            </p>
+          ) : error ? (
+            <p className="consentError" role="alert">
+              {t("consentSelector.loadError", {}, {
+                default: "We couldn’t load the consent protocols. Please try again.",
+              })}
+            </p>
+          ) : (
+            <StyledConsentSelector>
+              <section className="consentGroup">
+                <h4 className="consentGroupTitle">
+                  {t("consentSelector.attached", {}, {
+                    default: "Attached to this study",
+                  })}
+                </h4>
+                {attached.length === 0 ? (
+                  <p className="consentEmpty">
+                    {t("consentSelector.noneAttached", {}, {
+                      default: "No consent protocol is attached yet.",
+                    })}
+                  </p>
+                ) : (
+                  attached.map((consent) => (
+                    <ConsentProtocolCard
+                      key={consent.id}
+                      consent={consent}
+                      user={user}
+                      compact
+                      forStudent={isGatedUser(user)}
+                      warning={
+                        isGatedUser(user) &&
+                        !canStudentAttach(consent, classes, user?.id)
+                          ? t("consentSelector.noLongerQualifies", {}, {
+                              default:
+                                "No longer allowed by your class settings. You can remove it, but not add it again.",
+                            })
+                          : null
+                      }
+                      action={
+                        <Button
+                          variant="outline"
+                          type="button"
+                          disabled={isLocked}
+                          onClick={() => remove(consent)}
+                        >
+                          {t("consentSelector.remove", {}, { default: "Remove" })}
+                        </Button>
+                      }
+                    />
+                  ))
+                )}
+              </section>
+              <div>
+                <Button
+                  variant="filled"
+                  type="button"
+                  disabled={isLocked || !data}
+                  onClick={() => setPickerOpen(true)}
+                >
+                  {t("consentSelector.addProtocol", {}, {
+                    default: "Add a consent protocol",
+                  })}
+                </Button>
+              </div>
+            </StyledConsentSelector>
+          )}
+        </div>
+      )}
+
+      <Modal
+        open={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        size="large"
+        title={t("consentSelector.addProtocol", {}, {
+          default: "Add a consent protocol",
+        })}
+        actions={
+          <Button variant="filled" type="button" onClick={() => setPickerOpen(false)}>
+            {t("consentSelector.done", {}, { default: "Done" })}
+          </Button>
+        }
+      >
+        {pickerOpen && data && (
+          <ConsentPicker
+            t={t}
+            user={user}
+            data={data}
+            classIds={classIds}
+            attachedIds={attachedIds}
+            attach={attach}
+            refetch={refetch}
+            disabled={isLocked}
+          />
+        )}
+      </Modal>
     </div>
+  );
+}
+
+// Body of the "Add a consent protocol" modal
+function ConsentPicker({
+  t,
+  user,
+  data,
+  classIds,
+  attachedIds,
+  attach,
+  refetch,
+  disabled,
+}) {
+  const [search, setSearch] = useState("");
+  const [copyingId, setCopyingId] = useState(null);
+  const [copyError, setCopyError] = useState(null);
+  const [copyMutation] = useMutation(COPY_CONSENT_FOR_CLASS);
+
+  const classes = data?.classes || [];
+  const classById = new Map(classes.map((klass) => [klass.id, klass]));
+  const mine = data?.mine || [];
+  const classConsents = data?.classConsents || [];
+  const publicConsents = data?.publicConsents || [];
+
+  const gated = isGatedUser(user);
+  const rules = studyConsentRules(classes);
+  const isTeam = classes.some((klass) => isTeachingTeamMember(klass, user?.id));
+
+  const matches = (consent) =>
+    !search.trim() ||
+    (consent?.title || "").toLowerCase().includes(search.trim().toLowerCase());
+  const notAttached = (consent) => !attachedIds.includes(consent.id);
+
+  // the class a student's copy goes to: the shared protocol's class, or for a
+  // public protocol the first of the study's classes they are a student in
+  const copyClassFor = (consent) => {
+    if (consent?.class?.id && classById.has(consent.class.id)) {
+      return consent.class.id;
+    }
+    const studentIn = (user?.studentIn || []).map(idOf);
+    return classIds.find((id) => studentIn.includes(id)) || classIds[0];
+  };
+
+  async function handleCopy(consent) {
+    setCopyError(null);
+    setCopyingId(consent.id);
+    try {
+      const { data: copied } = await copyMutation({
+        variables: { consentId: consent.id, classId: copyClassFor(consent) },
+      });
+      const copy = copied?.copyConsentForClass;
+      if (!copy?.id) return;
+      if (copy?.settings?.review?.status === "approved") {
+        // a locked copy is approved at once: attach it
+        attach(copy);
+      } else {
+        window.open(
+          `/dashboard/irb/${copy.code}?action=edit`,
+          "_blank",
+          "noopener,noreferrer"
+        );
+      }
+      await refetch();
+    } catch (err) {
+      setCopyError(err?.message);
+    } finally {
+      setCopyingId(null);
+    }
+  }
+
+  // opens the protocols area on the study's class (the one a copy goes to)
+  const manageClass = classById.get(copyClassFor(null));
+  const manageHref = manageClass?.code
+    ? `/dashboard/irb?class=${encodeURIComponent(manageClass.code)}`
+    : "/dashboard/irb";
+  const manageButton = (
+    // new tab, so unsaved builder changes are kept
+    <a href={manageHref} target="_blank" rel="noopener noreferrer">
+      <Button variant="outline" type="button">
+        {t("consentSelector.manageProtocols", {}, {
+          default: "Manage consent protocols",
+        })}
+      </Button>
+    </a>
+  );
+
+  const limitedNames = rules.limitedBy.map((klass) => klass.title).join(", ");
+
+  let groups;
+  if (gated) {
+    // copies, plus a protocol the student wrote where the classes allow it
+    const ownCopies = mine.filter(
+      (c) =>
+        classIds.includes(idOf(c.class)) &&
+        (isCopy(c) || rules.allowsOwn) &&
+        notAttached(c)
+    );
+    const copiedSourceIds = mine.map((c) => idOf(c.copiedFrom)).filter(Boolean);
+    const shared = classConsents.filter(
+      (c) =>
+        isSharedWithClass(c, classById.get(idOf(c.class))) && notAttached(c)
+    );
+    groups = [
+      {
+        key: "mine",
+        // where the classes allow it, a protocol the student wrote too
+        title: rules.allowsOwn
+          ? t("consentSelector.yourProtocols", {}, { default: "Your protocols" })
+          : t("consentSelector.yourCopies", {}, { default: "Your copies" }),
+        items: ownCopies,
+        empty: rules.allowsOwn
+          ? t("consentSelector.noOwnOrCopies", {}, {
+              default:
+                "Copy a protocol below, or write one of your own in Consent protocols, to attach it to this study.",
+            })
+          : t("consentSelector.noCopies", {}, {
+              default: "Copy a protocol below to attach it to this study.",
+            }),
+        action: (c) =>
+          canStudentAttach(c, classes, user?.id) ? (
+            <Button
+              variant="filled"
+              type="button"
+              disabled={disabled}
+              onClick={() => attach(c)}
+            >
+              {t("consentSelector.attach", {}, { default: "Attach" })}
+            </Button>
+          ) : (
+            <a
+              href={`/dashboard/irb/${c.code}?action=edit`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {c?.settings?.review?.status === "submitted"
+                ? t("consentSelector.waitingApproval", {}, {
+                    default: "Waiting for approval",
+                  })
+                : t("consentSelector.editAndSubmit", {}, {
+                    default: "Edit and submit for review",
+                  })}
+            </a>
+          ),
+        showStatus: true,
+      },
+      {
+        key: "team",
+        title: t("consentSelector.sharedByTeam", {}, {
+          default: "Shared by your teaching team",
+        }),
+        items: shared,
+        empty: t("consentSelector.noShared", {}, {
+          default: "Your teaching team hasn't shared a protocol with this class yet.",
+        }),
+        action: (c) => copyAction(c, copiedSourceIds),
+      },
+      rules.allowsPublic && {
+        key: "public",
+        title: t("consentSelector.publicProtocols", {}, {
+          default: "Public protocols",
+        }),
+        items: publicConsents.filter(notAttached),
+        empty: t("consentSelector.noPublic", {}, {
+          default: "There are no public protocols yet.",
+        }),
+        action: (c) => copyAction(c, copiedSourceIds),
+      },
+    ].filter(Boolean);
+  } else {
+    const attachButton = (c) => (
+      <Button
+        variant="filled"
+        type="button"
+        disabled={disabled}
+        onClick={() => attach(c)}
+      >
+        {t("consentSelector.attach", {}, { default: "Attach" })}
+      </Button>
+    );
+    groups = [
+      {
+        key: "mine",
+        title: t("consentSelector.myProtocols", {}, {
+          default: "My protocols",
+        }),
+        items: mine.filter(notAttached),
+        empty: t("consentSelector.noProtocols", {}, {
+          default: "You don't have any consent protocols yet.",
+        }),
+        action: attachButton,
+        showStatus: true,
+      },
+      isTeam && {
+        key: "class",
+        title: t("consentSelector.classProtocols", {}, {
+          default: "Class protocols",
+        }),
+        items: classConsents.filter(
+          (c) => notAttached(c) && !isOwnConsent(c, user?.id)
+        ),
+        empty: t("consentSelector.noClassProtocols", {}, {
+          default: "No protocol is linked to this study's classes yet.",
+        }),
+        action: attachButton,
+        showStatus: true,
+      },
+      {
+        key: "public",
+        title: t("consentSelector.publicProtocols", {}, {
+          default: "Public protocols",
+        }),
+        items: publicConsents.filter(notAttached),
+        empty: t("consentSelector.noPublic", {}, {
+          default: "There are no public protocols yet.",
+        }),
+        action: attachButton,
+      },
+    ].filter(Boolean);
+  }
+
+  function copyAction(consent, copiedSourceIds) {
+    if (copiedSourceIds.includes(consent.id)) {
+      return (
+        <span className="consentActionNote">
+          {t("consentSelector.alreadyCopied", {}, {
+            default: "You have a copy",
+          })}
+        </span>
+      );
+    }
+    return (
+      <Button
+        variant="outline"
+        type="button"
+        disabled={disabled || copyingId === consent.id}
+        onClick={() => handleCopy(consent)}
+      >
+        {copyingId === consent.id
+          ? t("consentSelector.copying", {}, { default: "Copying…" })
+          : rules.allowsEdits
+          ? t("consentSelector.copy", {}, { default: "Copy" })
+          : t("consentSelector.copyAndAttach", {}, {
+              default: "Copy and attach",
+            })}
+      </Button>
+    );
+  }
+
+  const optionCount = groups.reduce((sum, g) => sum + g.items.length, 0);
+
+  return (
+    <StyledConsentSelector>
+      {gated && limitedNames && (
+        <MessageCard
+          variant="information"
+          message={t("consentSelector.limitedBy", { classes: limitedNames }, {
+            default: `Some protocols are hidden or locked because of ${limitedNames}. A study in several classes follows the strictest of their settings.`,
+          })}
+        />
+      )}
+
+      {copyError && (
+        <p className="consentError" role="alert">
+          {copyError}
+        </p>
+      )}
+
+      {optionCount > SEARCH_FROM && (
+        <input
+          className="consentSearch"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder={t("consentSelector.typeConsentProtocol")}
+          aria-label={t("consentSelector.searchLabel", {}, {
+            default: "Search consent protocols",
+          })}
+        />
+      )}
+
+      {groups.map((group) => {
+        const items = group.items.filter(matches);
+        return (
+          <section key={group.key} className="consentGroup">
+            <h4 className="consentGroupTitle">
+              {group.title}
+              {items.length > 0 && (
+                <span className="consentGroupCount">{items.length}</span>
+              )}
+            </h4>
+            {items.length === 0 ? (
+              <p className="consentEmpty">
+                {search.trim()
+                  ? t("consentSelector.noMatch", {}, {
+                      default: "No protocol matches your search.",
+                    })
+                  : group.empty}
+              </p>
+            ) : (
+              items.map((consent) => (
+                <ConsentProtocolCard
+                  key={consent.id}
+                  consent={consent}
+                  user={user}
+                  showStatus={group.showStatus}
+                  forStudent={gated}
+                  action={group.action(consent)}
+                />
+              ))
+            )}
+          </section>
+        );
+      })}
+
+      <div>{manageButton}</div>
+    </StyledConsentSelector>
   );
 }

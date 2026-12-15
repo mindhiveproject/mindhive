@@ -8,6 +8,7 @@ const PERMISSION_KEYS = {
   studyCollaborators: "studentsManageStudyCollaborators",
   journalSharing: "allowStudentJournalSharing",
   journalCollaborators: "studentsManageJournalCollaborators",
+  consentCollaborators: "studentsManageConsentCollaborators",
   datasetSharing: "allowStudentDatasetSharing",
   multipleBoardsPerTemplate: "allowStudentMultipleBoardsPerTemplate",
 };

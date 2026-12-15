@@ -9,6 +9,7 @@ export const STUDENT_PERMISSION_KEYS = {
   studyCollaborators: "studentsManageStudyCollaborators",
   journalSharing: "allowStudentJournalSharing",
   journalCollaborators: "studentsManageJournalCollaborators",
+  consentCollaborators: "studentsManageConsentCollaborators",
   datasetSharing: "allowStudentDatasetSharing",
   // Off: one project board per class template per student.
   multipleBoardsPerTemplate: "allowStudentMultipleBoardsPerTemplate",

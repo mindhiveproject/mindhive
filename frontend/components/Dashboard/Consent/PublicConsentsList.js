@@ -1,17 +1,28 @@
 import { useQuery } from "@apollo/client";
-import { useRouter } from "next/router";
 import Link from "next/link";
-import moment from "moment";
 import useTranslation from "next-translate/useTranslation";
 
-import { GET_PUBLIC_CONSENTS } from "../../Queries/Consent";
+import { GET_MY_CONSENTS, GET_PUBLIC_CONSENTS } from "../../Queries/Consent";
 import Button from "../../DesignSystem/Button";
+import useRefetchOnFocus from "../../../lib/useRefetchOnFocus";
+import StudentCopyAction from "./StudentCopyAction";
+import ConsentProtocolCard from "./ConsentProtocolCard";
 
-export default function PublicConsentsList({ user }) {
-  const router = useRouter();
+// Public protocols. Everyone but students customizes one into a new protocol
+// of their own; a student (`studentClass`) copies it for that class instead.
+export default function PublicConsentsList({ user, studentClass }) {
   const { t } = useTranslation("dashboard");
-  const { data, error, loading } = useQuery(GET_PUBLIC_CONSENTS, {
+  const { data, error, loading, refetch } = useQuery(GET_PUBLIC_CONSENTS, {
     fetchPolicy: "cache-and-network",
+  });
+  const mineQuery = useQuery(GET_MY_CONSENTS, {
+    variables: { userId: user?.id },
+    skip: !studentClass || !user?.id,
+    fetchPolicy: "cache-and-network",
+  });
+  useRefetchOnFocus(() => {
+    refetch();
+    if (studentClass && user?.id) mineQuery.refetch();
   });
   const consents = data?.consents || [];
 
@@ -54,60 +65,37 @@ export default function PublicConsentsList({ user }) {
   }
 
   return (
-    <>
-      <div className="consentListContainer">
-        <div className="consentListHeader hasAction">
-          <div>{t("consentAdmin.title", {}, { default: "Title" })}</div>
-          <div>
-            {t("consentAdmin.description", {}, { default: "Description" })}
-          </div>
-          <div>
-            {t("consentAdmin.dateCreated", {}, { default: "Date created" })}
-          </div>
-          <div aria-hidden="true" />
-        </div>
-
-        <div className="consentListBoard">
-          {consents.map((consent) => {
-            const href = `/dashboard/irb/${consent?.code}`;
-            return (
-              <div
-                key={consent.id}
-                className="consentListRow hasAction"
-                onClick={() => router.push(href)}
+    <div className="consentCardGrid">
+      {consents.map((consent) => (
+        <ConsentProtocolCard
+          key={consent.id}
+          consent={consent}
+          user={user}
+          href={`/dashboard/irb/${consent?.code}`}
+          action={
+            studentClass ? (
+              <StudentCopyAction
+                source={consent}
+                klass={studentClass}
+                myConsents={mineQuery.data?.consents}
+                user={user}
+              />
+            ) : (
+              // opens a prefilled new protocol; nothing is copied yet
+              <Link
+                href={{
+                  pathname: "/dashboard/irb/add",
+                  query: { from: consent?.code },
+                }}
               >
-                <div className="consentListRowTitle">
-                  <Link href={href} onClick={(e) => e.stopPropagation()}>
-                    {consent?.title}
-                  </Link>
-                </div>
-                <div className="consentListRowMeta">{consent?.description}</div>
-                <div className="consentListRowMeta">
-                  {moment(consent?.createdAt).format("MMMM D, YYYY")}
-                </div>
-                <div className="consentListRowAction">
-                  {/* opens a prefilled new protocol; nothing is copied yet */}
-                  <Link
-                    href={{
-                      pathname: "/dashboard/irb/add",
-                      query: { from: consent?.code },
-                    }}
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <Button variant="outline" type="button">
-                      {t(
-                        "consentAdmin.customize",
-                        {},
-                        { default: "Customize" }
-                      )}
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-    </>
+                <Button variant="outline" type="button">
+                  {t("consentAdmin.customize", {}, { default: "Customize" })}
+                </Button>
+              </Link>
+            )
+          }
+        />
+      ))}
+    </div>
   );
 }

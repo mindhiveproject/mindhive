@@ -6,6 +6,8 @@ import ReactHtmlParser from "react-html-parser";
 import Button from "../../DesignSystem/Button";
 import BackToProtocols from "./BackToProtocols";
 import TeacherReviewPanel from "./TeacherReviewPanel";
+import { CopyStateChip } from "./ConsentChips";
+import ConsentLockNote from "./ConsentLockNote";
 import useConsentSections from "./useConsentSections";
 import {
   LEGACY_SECTION,
@@ -19,7 +21,14 @@ import {
 
 // Read-only view of a protocol, laid out like the editor: one tab per form
 // type, one card per section. The class teaching team reviews from here.
-export default function ConsentPreview({ consent, user, canEdit, isReviewer }) {
+export default function ConsentPreview({
+  consent,
+  user,
+  canEdit,
+  canEditForms,
+  editBlock,
+  isReviewer,
+}) {
   const { t } = useTranslation("dashboard");
   const info = normalizeInfo(consent?.info);
   const tabs = consentTypesForGroups(
@@ -60,21 +69,38 @@ export default function ConsentPreview({ consent, user, canEdit, isReviewer }) {
                 {t("consentAdmin.settings", {}, { default: "Settings" })}
               </Button>
             </Link>
-            <Link
-              href={{
-                pathname: href,
-                query: { action: "edit", form: currentName },
-              }}
-            >
-              <Button variant="filled" type="button">
-                {t("consentAdmin.editForms", {}, { default: "Edit forms" })}
-              </Button>
-            </Link>
+            {canEditForms && (
+              <Link
+                href={{
+                  pathname: href,
+                  query: { action: "edit", form: currentName },
+                }}
+              >
+                <Button variant="filled" type="button">
+                  {t("consentAdmin.editForms", {}, { default: "Edit forms" })}
+                </Button>
+              </Link>
+            )}
           </div>
         )}
       </div>
-      {consent?.description && (
-        <p className="consentSettingsIntro">{consent.description}</p>
+      {(consent?.copyState || consent?.description || editBlock) && (
+        <div className="consentPanel consentPreviewMeta">
+          {consent?.copyState && (
+            <p className="consentPreviewCopy">
+              <CopyStateChip consent={consent} />
+              {consent?.copiedFrom?.code
+                ? t("consentAdmin.copyOf", { title: consent.copiedFrom.title }, {
+                    default: `Copy of "${consent.copiedFrom.title}"`,
+                  })
+                : null}
+            </p>
+          )}
+          {consent?.description && (
+            <p className="consentSettingsIntro">{consent.description}</p>
+          )}
+          {canEdit && <ConsentLockNote reason={editBlock} />}
+        </div>
       )}
 
       {tabs.length > 0 && (

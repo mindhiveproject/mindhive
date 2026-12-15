@@ -2340,6 +2340,14 @@
 	},
 	"proposalCardsAssignableQuestion": "Should cards be assignable to students?",
 	"settingsSectionNavLabel": "Settings sections",
+	"settingsGroups": {
+		"profile": "Class profile",
+		"people": "People",
+		"projects": "Projects & collaboration",
+		"resources": "Student resources",
+		"research": "Research & data",
+		"danger": "Danger zone"
+	},
 	"resource": {
 		"action": "Action",
 		"actions": "Actions",
@@ -2705,7 +2713,7 @@
 		},
 		"collaborators": {
 			"title": "Collaborators",
-			"description": "Choose whether students may add and remove the collaborators on the boards, studies and data journals they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
+			"description": "Choose whether students may add and remove the collaborators on the boards, studies, data journals and consent protocols they make, and whether they may make more than one project board from the same class template. Collaborators are always picked from the project or study team.",
 			"hint": "Teachers and mentors can always manage collaborators and make boards. Turning a permission off does not remove collaborators students already added or boards they already made.",
 			"columns": {
 				"collaborators": "Add & remove collaborators",
@@ -2714,7 +2722,41 @@
 			"rows": {
 				"boards": "Project boards",
 				"studies": "Studies",
-				"journals": "Data journals"
+				"journals": "Data journals",
+				"consents": "Consent protocols"
+			}
+		}
+	},
+	"consentProtocols": {
+		"title": "Consent protocols",
+		"description": "Which consent protocols students can copy and attach to their studies. Protocols your teaching team links to this class are shared with its students.",
+		"hint": "A study in several classes follows the strictest of their settings. Protocols already attached to studies stay attached when you change this.",
+		"updateError": "Failed to update the consent protocol setting",
+		"own": {
+			"label": "Students may also write their own protocol",
+			"description": "Each student can write one protocol from scratch for this class. Like an edited copy, it needs teacher approval before it can be attached to a study.",
+			"unavailable": "Available when students may edit their copies, since a protocol a student writes needs your review."
+		},
+		"levels": {
+			"off": {
+				"label": "Off",
+				"description": "Students can't attach consent protocols to their studies."
+			},
+			"team-locked": {
+				"label": "Teaching team protocols, no edits",
+				"description": "Students copy protocols the teaching team shared with the class. Copies can't be edited and are approved at once."
+			},
+			"team-editable": {
+				"label": "Teaching team protocols, edits allowed",
+				"description": "Students copy protocols the teaching team shared and may edit them. Edited copies need teacher approval."
+			},
+			"team-public-locked": {
+				"label": "Teaching team and public protocols, no edits",
+				"description": "Students also copy public protocols. Copies can't be edited and are approved at once."
+			},
+			"team-public-editable": {
+				"label": "Teaching team and public protocols, edits allowed",
+				"description": "Students also copy public protocols and may edit them. Edited copies need teacher approval."
 			}
 		}
 	}

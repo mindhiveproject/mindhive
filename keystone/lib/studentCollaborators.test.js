@@ -155,3 +155,29 @@ test("without its own key a kind falls back to the shared key", () => {
   assert.equal(studentsManageCollaborators(open, "study"), true);
   assert.equal(studentsManageCollaborators(locked, "board"), false);
 });
+
+test("consent protocols have their own setting, with no legacy fallback", () => {
+  assert.equal(studentsManageCollaborators(open, "consent"), false);
+  const consentOpen = klass({ studentsManageConsentCollaborators: true });
+  assert.equal(studentsManageCollaborators(consentOpen, "consent"), true);
+  assert.equal(
+    mayChangeCollaborators({
+      kind: "consent",
+      me: "s1",
+      classes: [consentOpen],
+      onObject: true,
+      added: ["s2"],
+    }),
+    true
+  );
+  assert.equal(
+    mayChangeCollaborators({
+      kind: "consent",
+      me: "s1",
+      classes: [open],
+      onObject: true,
+      added: ["s2"],
+    }),
+    false
+  );
+});
