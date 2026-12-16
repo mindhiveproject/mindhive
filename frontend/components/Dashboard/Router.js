@@ -12,6 +12,7 @@ import Journals from "./Journal/Main";
 import TeacherClasses from "./TeacherClasses/Main";
 import StudentClasses from "./StudentClasses/Main";
 import Settings from "./Settings/Router";
+import MediaLibraryMain from "./MediaLibrary/Main";
 import ConsentMain from "./Consent/Main";
 import ProposalsMain from "./Proposals/Main";
 import ResourcesMain from "./Resources/Main";
@@ -67,6 +68,10 @@ export default function DashboardRouter({ query }) {
 
   if (area === "settings") {
     return <Settings query={query} user={user} />;
+  }
+
+  if (area === "media") {
+    return <MediaLibraryMain query={query} user={user} />;
   }
 
   if (area === "myclasses") {

@@ -7,6 +7,7 @@ import {
   GroupIcon,
   ArrowDropDownIcon,
   SettingsIcon,
+  FolderIcon,
   OpenInNewIcon,
 } from "../DesignSystem/Icons";
 import { useSignout } from "../Auth/Signout";
@@ -43,11 +44,11 @@ function roleLabel(user) {
 
 /**
  * Account block at the top of the menu bar: identity row that discloses
- * Settings and Log Off.
+ * Media library, Settings and Log Off.
  *
  * @param {object} user - Current profile from UserContext.
  * @param {boolean} [collapsed=false] - Renders the icon-only rail form.
- * @param {string} [area] - Active dashboard area, so Settings can mark itself current.
+ * @param {string} [area] - Active dashboard area, so Media library and Settings can mark themselves current.
  */
 export default function MenuProfile({ user, collapsed = false, area }) {
   const { t } = useTranslation("navigation");
@@ -97,6 +98,14 @@ export default function MenuProfile({ user, collapsed = false, area }) {
               collapsed={collapsed}
               aria-label={t("account", {}, { default: "Account" })}
             >
+              <NavbarItem
+                as={Link}
+                href="/dashboard/media"
+                selected={area === "media"}
+                leadingIcon={<FolderIcon />}
+              >
+                {t("mediaLibrary", {}, { default: "Media library" })}
+              </NavbarItem>
               <NavbarItem
                 as={Link}
                 href="/dashboard/settings"
