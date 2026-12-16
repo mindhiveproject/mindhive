@@ -25,6 +25,11 @@ import {
   resolveMediaAssetExportDocumentUrl,
 } from "../Mutations/MediaAsset";
 import { isDataToolCanvaAsset } from "../Builder/Project/DataJournal/Export/mediaAssetCanva";
+import {
+  IMAGE_ACCEPT,
+  checkMediaUpload,
+  megabytes,
+} from "../../lib/mediaFileRules";
 
 const FAVORITE_ICON_OUTLINE = (
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
@@ -805,9 +810,18 @@ export default function MediaLibraryModal({
         );
         return;
       }
-      if (!file.type?.startsWith?.("image/")) {
+      const check = checkMediaUpload(file, { imagesOnly: true });
+      if (!check.ok) {
         setUploadError(
-          t("tiptap.mediaNotImage", "Please choose an image file."),
+          check.reason === "size"
+            ? t(
+                "tiptap.mediaImageTooLarge",
+                { max: megabytes(check.maxBytes) },
+                { default: "This image is too large. The limit is {{max}} MB." },
+              )
+            : t("tiptap.mediaNotImage", {}, {
+                default: "Please choose a JPG, PNG, GIF or WebP image.",
+              }),
         );
         return;
       }
@@ -995,7 +1009,7 @@ export default function MediaLibraryModal({
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/*"
+            accept={IMAGE_ACCEPT}
             style={{ display: "none" }}
             onChange={handleFile}
           />
