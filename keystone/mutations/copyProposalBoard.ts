@@ -575,10 +575,23 @@ async function copyProposalBoard(
       ? await context.query.Resource.findMany({
           where: { id: { in: links.map((l: any) => l.sourceId) } },
           query:
-            "id title description content settings tags { id } mediaAssetsUsed { id }",
+            "id title description content settings tags { id }",
         })
       : [];
     const sourceById = new Map(sources.map((r: any) => [String(r.id), r]));
+    // Media links are read as sudo: MediaAsset is private to its author, so a
+    // caller copying someone else's resource would otherwise drop the usage
+    // links to media they cannot read. Only ids of resources read above.
+    if (sources.length) {
+      const mediaRows = await context.sudo().query.Resource.findMany({
+        where: { id: { in: sources.map((r: any) => String(r.id)) } },
+        query: "id mediaAssetsUsed { id }",
+      });
+      for (const row of mediaRows) {
+        const source: any = sourceById.get(String(row.id));
+        if (source) source.mediaAssetsUsed = row.mediaAssetsUsed || [];
+      }
+    }
 
     await forEachLimited(links, 1, async ({ sourceId, cardIds, onBoard }: any) => {
       const r: any = sourceById.get(sourceId);

@@ -7,7 +7,7 @@ import {
   image,
   file,
 } from "@keystone-6/core/fields";
-import { rules } from "../access";
+import { authorFilter } from "../access";
 
 function hasManageUsersPermission(session: any) {
   const permissionRows = Array.isArray(session?.data?.permissions)
@@ -18,6 +18,11 @@ function hasManageUsersPermission(session: any) {
 
 /**
  * Reusable images scoped to a board (or another createdIn* owner, e.g. a task).
+ *
+ * Read access: a media asset is private to its author (admins see all).
+ * Content elsewhere embeds the file URL, so it renders without reading the
+ * record. The files themselves stay reachable by URL (public static route).
+ * TODO: let authors share with a class, its teaching team and mentors.
  *
  * `settings` JSON (expected shape):
  * {
@@ -31,6 +36,9 @@ export const MediaAsset = list({
       create: ({ session }) => !!session?.itemId,
       update: ({ session }) => !!session?.itemId,
       delete: ({ session }) => !!session?.itemId,
+    },
+    filter: {
+      query: authorFilter,
     },
     item: {
       update: ({ session, item }) => {
