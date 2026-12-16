@@ -11,6 +11,11 @@ import {
   MEDIA_LIBRARY_PROFILE_ID,
   resolveMediaAssetUrl,
 } from "../../../Mutations/MediaAsset";
+import {
+  IMAGE_ACCEPT,
+  checkMediaUpload,
+  megabytes,
+} from "../../../../lib/mediaFileRules";
 import { fieldHelper, fieldLabel } from "../i18n";
 import { FieldShell, fieldShellErrorProps } from "../styles";
 
@@ -80,6 +85,21 @@ export default function MediaAssetField({
   const handleUpload = useCallback(
     async (file) => {
       if (!file || !myProfileId) return;
+      const check = checkMediaUpload(file, { imagesOnly: true });
+      if (!check.ok) {
+        setUploadError(
+          check.reason === "size"
+            ? t(
+                "mediaLibrary.imageTooLarge",
+                { max: megabytes(check.maxBytes) },
+                { default: "This image is too large. The limit is {{max}} MB." }
+              )
+            : t("mediaLibrary.imageTypes", {}, {
+                default: "Upload a JPG, PNG, GIF or WebP image.",
+              })
+        );
+        return;
+      }
       setUploadError(null);
       try {
         const result = await createMediaAsset({
@@ -99,7 +119,7 @@ export default function MediaAssetField({
         setUploadError(err?.message || "Upload failed");
       }
     },
-    [createMediaAsset, myProfileId, pick]
+    [createMediaAsset, myProfileId, pick, t]
   );
 
   return (
@@ -193,7 +213,7 @@ export default function MediaAssetField({
               : t("mediaLibrary.upload", {}, { default: "Upload image" })}
             <input
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               hidden
               disabled={uploading || !myProfileId}
               onChange={(e) => {

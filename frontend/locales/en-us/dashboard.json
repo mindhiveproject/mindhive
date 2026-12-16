@@ -352,5 +352,14 @@
 		"parentPermission": "Parent permission required",
 		"preview": "Preview",
 		"usedInOne": "Used in 1 study"
+	},
+	"mediaLibrary": {
+		"classComingSoon": "Soon, media your teachers show to the class, and media classmates choose to share, will appear here.",
+		"classTitle": "Media shared with your class",
+		"intro": "Every image and file you have added across MindHive, in one place. Upload new ones, download copies, and keep names and descriptions tidy.",
+		"linkNote": "Your library is private: only you can browse it. A file's link works for anyone who has it, though, so share links only with people you trust with that file.",
+		"tabClass": "My class",
+		"tabMine": "Mine",
+		"title": "Media library"
 	}
 }

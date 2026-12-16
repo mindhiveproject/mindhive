@@ -3121,7 +3121,8 @@
 		"mediaLibraryLoadingTitle": "Loading your library",
 		"mediaLibraryQueryError": "Could not load your media library.",
 		"mediaLibraryTitle": "Media library",
-		"mediaNotImage": "Please choose an image file.",
+		"mediaImageTooLarge": "This image is too large. The limit is {{max}} MB.",
+		"mediaNotImage": "Please choose a JPG, PNG, GIF or WebP image.",
 		"mediaPreviewTooltipAria": "Hover to see a larger preview",
 		"mediaSaveMeta": "Save",
 		"mediaSaveMetaFailed": "Could not save changes. Try again.",
@@ -3687,5 +3688,32 @@
 		"number": "Number",
 		"text": "Text",
 		"yesno": "Yes/no"
+	},
+	"mediaLibrary": {
+		"colAdded": "Added",
+		"colFavorite": "Favorite (click to sort)",
+		"colFavoriteName": "Favorite",
+		"colFileType": "File type",
+		"colSource": "Source",
+		"createdWith": {
+			"data_tool_canva": "Data Journal PDF exports",
+			"data_journal_paragraph": "Data Journal text",
+			"hypvis": "Hypothesis figures",
+			"hypvis_abdesign": "Hypothesis figures (A/B design)",
+			"hypvis_correlational": "Hypothesis figures (correlational)",
+			"none": "Other",
+			"opportunity_media_list": "Opportunity files",
+			"paste": "Pasted",
+			"upload": "Uploaded"
+		},
+		"download": "Download",
+		"empty": "Nothing here yet. Upload an image or a document to start.",
+		"filterAll": "All ({{count}})",
+		"filterAria": "Filter by source",
+		"open": "Open",
+		"tooLarge": "This file is too large. The limit is {{max}} MB.",
+		"unsupportedType": "Unsupported file type. Upload an image (JPG, PNG, GIF, WebP) or a document (PDF, Word, Excel, PowerPoint, CSV, text, ZIP).",
+		"untitled": "Untitled",
+		"upload": "Upload a file"
 	}
 }

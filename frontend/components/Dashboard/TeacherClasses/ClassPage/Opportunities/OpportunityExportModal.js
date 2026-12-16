@@ -8,13 +8,11 @@ import { jsonToCSV } from "react-papaparse";
 import Button from "../../../../DesignSystem/Button";
 import Modal from "../../../../DesignSystem/Modal";
 import { OPPORTUNITIES_FOR_CSV_EXPORT } from "../../../../Queries/Opportunity";
-import { MEDIA_ASSETS_BY_IDS } from "../../../../Mutations/MediaAsset";
 import {
   EXPORT_COLUMN_GROUPS,
   ALL_EXPORT_COLUMN_IDS,
   buildExportRows,
   buildOpportunityExportFilename,
-  collectMediaAssetIdsFromOpportunities,
   collectOpportunityMediaDownloads,
   getDefaultSelectedColumnIds,
   getSelectedMediaKinds,
@@ -102,9 +100,6 @@ export default function OpportunityExportModal({
   const [fetchDetails, { loading }] = useLazyQuery(OPPORTUNITIES_FOR_CSV_EXPORT, {
     fetchPolicy: "network-only",
   });
-  const [fetchMediaAssets] = useLazyQuery(MEDIA_ASSETS_BY_IDS, {
-    fetchPolicy: "network-only",
-  });
 
   const exporting = Boolean(exportProgress) || loading;
 
@@ -176,22 +171,10 @@ export default function OpportunityExportModal({
 
       const mediaKinds = getSelectedMediaKinds(selectedColumnIds);
 
-      let assetById = new Map();
-      if (mediaKinds.followUp) {
-        const assetIds = collectMediaAssetIdsFromOpportunities(
-          listOpportunities,
-          detailById,
-        );
-        if (assetIds.length > 0) {
-          const { data: assetData, error: assetError } = await fetchMediaAssets({
-            variables: { ids: assetIds },
-          });
-          if (assetError) throw assetError;
-          assetById = new Map(
-            (assetData?.mediaAssets || []).map((asset) => [asset.id, asset]),
-          );
-        }
-      }
+      // Follow-up media are read from the { id, url, fileName, title } saved
+      // in each answer. MediaAsset records are private to their author, so
+      // class staff cannot (and need not) look them up.
+      const assetById = new Map();
 
       const rows = buildExportRows({
         listOpportunities,
@@ -269,7 +252,6 @@ export default function OpportunityExportModal({
   }, [
     canExport,
     fetchDetails,
-    fetchMediaAssets,
     listOpportunities,
     networkTitle,
     onClose,

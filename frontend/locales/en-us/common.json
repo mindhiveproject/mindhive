@@ -143,6 +143,7 @@
 			"replaceUpload": "Upload replacement",
 			"title": "Title",
 			"titlePlaceholder": "Resource name",
+			"tooLarge": "This file is too large. The limit is {{max}} MB.",
 			"unsupportedType": "Unsupported file type. Upload an image or a document (PDF, Word, Excel, PowerPoint, ZIP, etc.).",
 			"upload": "Upload image or document"
 		},
@@ -290,6 +291,8 @@
 	"mediaLibrary": {
 		"choose": "Choose from media library",
 		"empty": "No media yet. Upload an image or PDF to get started.",
+		"imageTooLarge": "This image is too large. The limit is {{max}} MB.",
+		"imageTypes": "Upload a JPG, PNG, GIF or WebP image.",
 		"title": "Media library",
 		"upload": "Upload image",
 		"uploading": "Uploading…"

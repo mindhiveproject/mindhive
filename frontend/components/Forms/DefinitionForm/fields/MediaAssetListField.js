@@ -18,103 +18,10 @@ import { MediaListIcon } from "../../TeacherFormWizard/TypeIcons";
 import { fieldHelper, fieldLabel } from "../i18n";
 import { FieldShell, fieldShellErrorProps } from "../styles";
 import ResourceChipList from "./ResourceChipList";
+import { MEDIA_ACCEPT, checkMediaUpload, megabytes } from "../../../../lib/mediaFileRules";
 
 const MAX_ITEMS = 25;
 const CREATED_WITH = "opportunity_media_list";
-
-const IMAGE_EXTS = new Set(["png", "jpg", "jpeg", "gif", "webp", "svg"]);
-const DOCUMENT_EXTS = new Set([
-  "pdf",
-  "doc",
-  "docx",
-  "odt",
-  "rtf",
-  "txt",
-  "xls",
-  "xlsx",
-  "csv",
-  "ods",
-  "ppt",
-  "pptx",
-  "odp",
-  "zip",
-]);
-
-const IMAGE_MIME_TYPES = new Set([
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/svg+xml",
-]);
-
-const DOCUMENT_MIME_TYPES = new Set([
-  "application/pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  "application/vnd.oasis.opendocument.text",
-  "application/rtf",
-  "text/rtf",
-  "text/plain",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "text/csv",
-  "application/csv",
-  "application/vnd.oasis.opendocument.spreadsheet",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/vnd.oasis.opendocument.presentation",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/x-zip",
-]);
-
-// MIME types plus extensions (Windows often omits MIME).
-const ACCEPT = [
-  "image/png",
-  "image/jpeg",
-  "image/gif",
-  "image/webp",
-  "image/svg+xml",
-  ".png",
-  ".jpg",
-  ".jpeg",
-  ".gif",
-  ".webp",
-  ".svg",
-  "application/pdf",
-  ".pdf",
-  "application/msword",
-  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  ".doc",
-  ".docx",
-  "application/vnd.oasis.opendocument.text",
-  ".odt",
-  "application/rtf",
-  "text/rtf",
-  ".rtf",
-  "text/plain",
-  ".txt",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  ".xls",
-  ".xlsx",
-  "text/csv",
-  "application/csv",
-  ".csv",
-  "application/vnd.oasis.opendocument.spreadsheet",
-  ".ods",
-  "application/vnd.ms-powerpoint",
-  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  ".ppt",
-  ".pptx",
-  "application/vnd.oasis.opendocument.presentation",
-  ".odp",
-  "application/zip",
-  "application/x-zip-compressed",
-  "application/x-zip",
-  ".zip",
-].join(",");
 
 const MEDIA_CHIP_LEADING = (
   <MediaListIcon width={18} height={18} style={{ display: "block" }} />
@@ -148,22 +55,6 @@ const LABEL_SPAN_STYLE = {
 function extensionFromName(name) {
   const match = String(name || "").match(/\.([a-z0-9]{2,5})$/i);
   return match ? match[1].toLowerCase() : "";
-}
-
-function isImageFile(file) {
-  if (!file) return false;
-  if (file.type && IMAGE_MIME_TYPES.has(file.type)) return true;
-  return IMAGE_EXTS.has(extensionFromName(file.name));
-}
-
-function isDocumentFile(file) {
-  if (!file) return false;
-  if (file.type && DOCUMENT_MIME_TYPES.has(file.type)) return true;
-  return DOCUMENT_EXTS.has(extensionFromName(file.name));
-}
-
-function isAllowedUploadFile(file) {
-  return isImageFile(file) || isDocumentFile(file);
 }
 
 /** Uppercase extension badge for non-image assets (PDF, DOCX, …). */
@@ -392,18 +283,25 @@ export default function MediaAssetListField({
     async (file, rowIndex) => {
       if (!file || !myProfileId) return;
       if (rowIndex < 0 || rowIndex >= rows.length) return;
-      if (!isAllowedUploadFile(file)) {
+      const check = checkMediaUpload(file);
+      if (!check.ok) {
         setUploadError(
-          t("definitionForm.mediaAssetList.unsupportedType", {}, {
-            default:
-              "Unsupported file type. Upload an image or a document (PDF, Word, Excel, PowerPoint, ZIP, etc.).",
-          })
+          check.reason === "size"
+            ? t(
+                "definitionForm.mediaAssetList.tooLarge",
+                { max: megabytes(check.maxBytes) },
+                { default: "This file is too large. The limit is {{max}} MB." }
+              )
+            : t("definitionForm.mediaAssetList.unsupportedType", {}, {
+                default:
+                  "Unsupported file type. Upload an image or a document (PDF, Word, Excel, PowerPoint, ZIP, etc.).",
+              })
         );
         return;
       }
       setUploadError(null);
       setUploadingRowIndex(rowIndex);
-      const asImage = isImageFile(file);
+      const asImage = check.kind === "image";
       const row = rows[rowIndex];
       const title = row?.title?.trim() || file.name;
       const comment = row?.comment?.trim() || "";
@@ -670,7 +568,7 @@ export default function MediaAssetListField({
                           })}
                       <input
                         type="file"
-                        accept={ACCEPT}
+                        accept={MEDIA_ACCEPT}
                         hidden
                         disabled={uploading || !myProfileId}
                         onChange={(e) => {
@@ -724,7 +622,7 @@ export default function MediaAssetListField({
                         })}
                     <input
                       type="file"
-                      accept={ACCEPT}
+                      accept={MEDIA_ACCEPT}
                       hidden
                       disabled={uploading || !myProfileId}
                       onChange={(e) => {

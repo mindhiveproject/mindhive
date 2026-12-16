@@ -25,6 +25,11 @@ export interface FavoriteButtonProps
   disabled?: boolean;
   /** Optional extra class on the root button. */
   className?: string;
+  /**
+   * Colour of the active star: `accent` (yellow, cards) or `primary` (blue,
+   * e.g. the media library grid). @default "accent"
+   */
+  tone?: "accent" | "primary";
 }
 
 /**
@@ -33,7 +38,8 @@ export interface FavoriteButtonProps
  * appears on hover.
  *
  *  - inactive: transparent + black outline star; hover fills Neutrals/Lighter.
- *  - active:   transparent + filled Accent star; hover fills Accent/Light.
+ *  - active:   transparent + filled Accent star; hover fills Accent/Light
+ *              (`tone="primary"`: Primary/Dark star, Primary/Light hover).
  *
  * Controlled and data-free: the caller owns `active` and `onToggle`. It also
  * stops the event so the button can sit on top of a clickable card without
@@ -70,6 +76,14 @@ const ACTIVE_HOVER: React.CSSProperties = {
   background: "var(--MH-Theme-Accent-Light, #fdf2d0)",
 };
 
+const ACTIVE_PRIMARY: React.CSSProperties = {
+  background: "transparent",
+  color: "var(--MH-Theme-Primary-Dark, #336f8a)",
+};
+const ACTIVE_PRIMARY_HOVER: React.CSSProperties = {
+  background: "var(--MH-Theme-Primary-Light, #def8fb)",
+};
+
 const DISABLED: React.CSSProperties = {
   background: "transparent",
   color: "var(--MH-Theme-Neutrals-Medium, #a1a1a1)",
@@ -95,15 +109,18 @@ export default function FavoriteButton({
   removeLabel,
   disabled = false,
   className,
+  tone = "accent",
   ...rest
 }: FavoriteButtonProps) {
   const [hovered, setHovered] = useState(false);
 
-  let style: React.CSSProperties = { ...BASE_STYLE, ...(active ? ACTIVE : INACTIVE) };
+  const activeStyle = tone === "primary" ? ACTIVE_PRIMARY : ACTIVE;
+  const activeHover = tone === "primary" ? ACTIVE_PRIMARY_HOVER : ACTIVE_HOVER;
+  let style: React.CSSProperties = { ...BASE_STYLE, ...(active ? activeStyle : INACTIVE) };
   if (disabled) {
     style = { ...style, ...DISABLED };
   } else if (hovered) {
-    style = { ...style, ...(active ? ACTIVE_HOVER : INACTIVE_HOVER) };
+    style = { ...style, ...(active ? activeHover : INACTIVE_HOVER) };
   }
 
   return (
